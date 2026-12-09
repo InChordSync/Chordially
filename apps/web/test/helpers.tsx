@@ -18,11 +18,15 @@ export async function mount(
   state: NetState,
   hash = '#/',
   existing?: LocalStore,
-): Promise<{ store: LocalStore; unmount(): void; findByRole: typeof screen.findByRole }> {
+): Promise<{
+  store: LocalStore;
+  unmount(): void;
+  findByRole(...args: Parameters<typeof screen.findByRole>): Promise<HTMLElement>;
+}> {
   window.location.hash = hash;
   const store = existing ?? new LocalStore(await openAppDb(`app-${(n += 1)}-${Date.now()}`));
   const view = render(<App deps={{ store, fetchFn: makeFetch(state) }} />);
-  return { store, unmount: view.unmount, findByRole: view.findByRole };
+  return { store, unmount: view.unmount, findByRole: (...args) => view.findByRole(...args) };
 }
 
 export const items: {
