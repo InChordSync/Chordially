@@ -37,6 +37,18 @@ export class MemoryStore implements Store {
   async deviceRegisteredAt(profileId: string, deviceId: string) {
     return this.profiles.get(profileId)?.get(deviceId);
   }
+  private exposures: { profileId: string; experimentKey: string; variant: string; at: Date }[] = [];
+  async recordExposure(profileId: string, experimentKey: string, variant: string, at: Date) {
+    if (this.exposures.some((e) => e.profileId === profileId && e.experimentKey === experimentKey))
+      return false;
+    this.exposures.push({ profileId, experimentKey, variant, at });
+    return true;
+  }
+  async listExposures(profileId: string) {
+    return this.exposures
+      .filter((e) => e.profileId === profileId)
+      .map(({ experimentKey, variant, at }) => ({ experimentKey, variant, at }));
+  }
   async ping() {}
 
   async countEvidenceSince(profileId: string, since: Date) {

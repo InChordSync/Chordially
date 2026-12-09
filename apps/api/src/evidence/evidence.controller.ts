@@ -2,12 +2,14 @@ import { Body, Controller, HttpCode, Inject, Post, Req, UseGuards } from '@nestj
 import { IngestRequest } from '@chordially/contracts';
 import type { IngestResponse } from '@chordially/contracts';
 import { AuthGuard } from '../auth/auth.guard';
+import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { fromZod } from '../common/problem.filter';
 import { EvidenceService } from './evidence.service';
 
 @Controller('v1/evidence')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, EntitlementGuard)
+@RequiresEntitlement('free')
 export class EvidenceController {
   constructor(@Inject(EvidenceService) private readonly evidence: EvidenceService) {}
 

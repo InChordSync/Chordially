@@ -16,6 +16,7 @@ import { fromZod } from '../common/problem.filter';
 import { CONFIG, STORE } from '../common/tokens';
 import type { AppConfig } from '../config/config';
 import { AuthGuard } from '../auth/auth.guard';
+import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { TokenService } from '../auth/token.service';
 import type { Store } from '../store/store';
@@ -44,7 +45,8 @@ export class ProfilesController {
 
 /** Guest device identity: a signed-in profile registers a further device. A device id belongs to one profile for good. */
 @Controller('v1/devices')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, EntitlementGuard)
+@RequiresEntitlement('free')
 export class DevicesController {
   constructor(@Inject(STORE) private readonly store: Store) {}
 

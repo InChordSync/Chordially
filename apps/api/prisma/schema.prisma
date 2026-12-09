@@ -15,6 +15,7 @@ model Profile {
   batches     IngestBatch[]
   evidence    Evidence[]
   transitions ProgressTransition[]
+  exposures ExperimentExposure[]
 }
 
 model Device {
@@ -260,4 +261,16 @@ model ContentPointer {
   updatedBy String
 
   @@id([subjectId, unitId])
+}
+
+/// One exposure per profile and experiment: the learner actually saw the assigned variant.
+model ExperimentExposure {
+  id            Int      @id @default(autoincrement())
+  profileId     String   @db.Uuid
+  experimentKey String
+  variant       String
+  at            DateTime
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, experimentKey])
 }

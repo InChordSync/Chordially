@@ -1,9 +1,11 @@
 import { Controller, Get, Header, Inject, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
+import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import { ContentRepository } from './content.repository';
 
 @Controller('v1/pack')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, EntitlementGuard)
+@RequiresEntitlement('free')
 export class ContentController {
   constructor(@Inject(ContentRepository) private readonly content: ContentRepository) {}
 

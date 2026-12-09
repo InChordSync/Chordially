@@ -1,10 +1,12 @@
 import { Controller, Get, Inject, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
+import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { ProgressService } from './progress.service';
 
 @Controller('v1/progress')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, EntitlementGuard)
+@RequiresEntitlement('free')
 export class ProgressController {
   constructor(@Inject(ProgressService) private readonly progress: ProgressService) {}
 

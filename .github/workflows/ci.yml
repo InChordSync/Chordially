@@ -41,8 +41,20 @@ jobs:
         run: pnpm --filter "./packages/*" run build && pnpm run content:build
       - name: Apply database migrations
         run: pnpm --filter @chordially/api exec prisma migrate deploy
+      - name: Database schema matches the migrations
+        run: pnpm --filter @chordially/api exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: pnpm run lint
       - run: pnpm run format:check
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
+      - name: Record and verify release checksums
+        run: |
+          node scripts/release-checksums.mjs generate apps/web/dist release-web.sha256
+          node scripts/release-checksums.mjs verify apps/web/dist release-web.sha256
+          node scripts/release-checksums.mjs generate apps/api/dist release-api.sha256
+          node scripts/release-checksums.mjs verify apps/api/dist release-api.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-checksums
+          path: release-*.sha256

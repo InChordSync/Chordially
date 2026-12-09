@@ -92,5 +92,13 @@ export interface Store {
   lastStates(profileId: string): Promise<Map<string, MasteryState>>;
   appendTransitions(profileId: string, rows: TransitionRow[]): Promise<void>;
   listTransitions(profileId: string): Promise<(TransitionRow & { profileId: string })[]>;
+  /** Records an experiment exposure once per profile and experiment. Returns false if already recorded. */
+  recordExposure(
+    profileId: string,
+    experimentKey: string,
+    variant: string,
+    at: Date,
+  ): Promise<boolean>;
+  listExposures(profileId: string): Promise<{ experimentKey: string; variant: string; at: Date }[]>;
   ping(): Promise<void>;
 }

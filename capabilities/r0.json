@@ -1,0 +1,276 @@
+{
+  "release": "R0",
+  "statuses": {
+    "implemented": "Built, with passing automated tests listed under evidence.",
+    "partial": "Part is built and tested; the notes say what is not.",
+    "designed_only": "A contract or design exists; nothing is built beyond what the evidence shows.",
+    "not_done": "Required by R0 and not delivered. The notes give the reason."
+  },
+  "capabilities": [
+    {
+      "id": "R0-F.verifier",
+      "workstream": "R0-F",
+      "title": "Exact TypeScript verifier for the golden unit, 309 checks, parity with the Python oracle, mutation tests (AC-R0-1)",
+      "status": "implemented",
+      "evidence": [
+        "packages/extension-math/test/parity.test.ts",
+        "packages/extension-math/test/binding.test.ts"
+      ],
+      "notes": "The unit is imported as a draft version through the Studio; there is no separate provenance=import field."
+    },
+    {
+      "id": "R0-F.binding-gate",
+      "workstream": "R0-F",
+      "title": "Verifier-to-content binding gates pack build and every lifecycle step",
+      "status": "implemented",
+      "evidence": ["packages/content-tools/test/build.test.ts", "apps/api/test/studio.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-H.evidence",
+      "workstream": "R0-H",
+      "title": "Evidence ingestion with server re-marking, trust levels P/L/X, reason codes, time bounds, anomaly hold, append-only verification",
+      "status": "implemented",
+      "evidence": [
+        "apps/api/test/verification.test.ts",
+        "apps/api/test/ingest-chaos.test.ts",
+        "apps/api/test/store.contract.test.ts"
+      ],
+      "notes": "Thresholds (10 minute window, 5 minute skew, 300 ms floor, 600 per hour) are recommended defaults and are configurable. Ordering rules O-2 to O-4 beyond submission-time spacing are covered by the mastery engine tests, not by separate ingest tests."
+    },
+    {
+      "id": "R0-H.projection",
+      "workstream": "R0-H",
+      "title": "Progress projection reproducible by replay, with a transition log (late_evidence trigger)",
+      "status": "implemented",
+      "evidence": [
+        "apps/api/test/ingest-chaos.test.ts",
+        "packages/mastery-engine/test/mastery.test.ts"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R0-H.signing",
+      "workstream": "R0-H",
+      "title": "Manifest signing",
+      "status": "designed_only",
+      "evidence": [],
+      "notes": "Deferred by the SAD to before R1 general availability. Pack integrity is by SHA-256 hashes only, which detect corruption, not a tampered manifest."
+    },
+    {
+      "id": "R0-C.staff",
+      "workstream": "R0-C",
+      "title": "Staff accounts with TOTP MFA; a no-MFA session is refused by Studio and Console (AC-R0-2)",
+      "status": "implemented",
+      "evidence": ["apps/api/test/staff.test.ts"],
+      "notes": "TOTP only. Passkeys are not built."
+    },
+    {
+      "id": "R0-C.rbac",
+      "workstream": "R0-C",
+      "title": "RBAC with subject scope, time-bound and revocable assignments",
+      "status": "implemented",
+      "evidence": ["apps/api/test/staff.test.ts", "apps/api/test/studio.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-C.audit",
+      "workstream": "R0-C",
+      "title": "Append-only audit log, searchable, database-enforced immutability",
+      "status": "implemented",
+      "evidence": ["apps/api/test/staff.test.ts", "apps/api/test/platform.store.test.ts"],
+      "notes": "The immutability test runs only when TEST_DATABASE_URL is set (CI sets it). State change and audit entry are separate writes, so a crash between them could lose the entry."
+    },
+    {
+      "id": "R0-C.flags",
+      "workstream": "R0-C",
+      "title": "Feature flags with audited changes",
+      "status": "implemented",
+      "evidence": ["apps/api/test/staff.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-C.guest-device",
+      "workstream": "R0-C",
+      "title": "Guest device identity API (profile, further devices)",
+      "status": "implemented",
+      "evidence": ["apps/api/test/platform.store.test.ts", "apps/api/test/api.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-C.token-epoch",
+      "workstream": "R0-C",
+      "title": "Token epoch claim reserved",
+      "status": "not_done",
+      "evidence": [],
+      "notes": "Reserved in the design (SAD 16.13.6) but not added to the token format."
+    },
+    {
+      "id": "R0-I.console",
+      "workstream": "R0-I",
+      "title": "Operations Console API: staff and roles, audit search, flags; every admin action carries an audited reason",
+      "status": "partial",
+      "evidence": ["apps/api/test/staff.test.ts"],
+      "notes": "API only. There is no Console user interface."
+    },
+    {
+      "id": "R0-E.lifecycle",
+      "workstream": "R0-E",
+      "title": "Content lifecycle: two-person rule, blind-solve gate, no AI approval path, releases, pointers with rollback",
+      "status": "implemented",
+      "evidence": [
+        "apps/api/test/rules.test.ts",
+        "apps/api/test/studio.test.ts",
+        "apps/api/test/content.store.test.ts"
+      ],
+      "notes": "Every transition requires an MFA-verified staff session, so none can occur without a human actor. The served pack is still read from files at startup; the release pointer is recorded and audited but does not yet select what is served."
+    },
+    {
+      "id": "R0-G.studio",
+      "workstream": "R0-G",
+      "title": "Minimal Studio: the golden unit passes the full lifecycle with two staff users",
+      "status": "partial",
+      "evidence": ["apps/api/test/studio.test.ts"],
+      "notes": "API only. Not built: structured editors, preview through content-render, review queue screens, micro-lesson/media/blueprint kinds. Content is submitted as a whole unit document (request size limit 256 KB)."
+    },
+    {
+      "id": "R0-D.sdk",
+      "workstream": "R0-D",
+      "title": "extension-sdk contract, registry and conformance; maths extension and a fixture subject conform",
+      "status": "implemented",
+      "evidence": [
+        "packages/extension-sdk/test/sdk.test.ts",
+        "packages/extension-fixture/test/fixture.test.ts",
+        "packages/extension-math/test/binding.test.ts"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R0-D.engines",
+      "workstream": "R0-D",
+      "title": "assessment-core (MC, numeric) and mastery-engine with shared vectors",
+      "status": "partial",
+      "evidence": [
+        "packages/assessment-core/test/marking.test.ts",
+        "packages/mastery-engine/test/mastery.test.ts"
+      ],
+      "notes": "Vectors run in Node only. The Chromium and WebKit runs required by the exit gate were not performed."
+    },
+    {
+      "id": "R0-D.marking-HA",
+      "workstream": "R0-D",
+      "title": "Marking classes H and A",
+      "status": "designed_only",
+      "evidence": ["packages/extension-sdk/test/sdk.test.ts"],
+      "notes": "The SDK refuses them, so they cannot be used by accident."
+    },
+    {
+      "id": "R0-D.stimulus",
+      "workstream": "R0-D",
+      "title": "Stimulus non-preclusion tests",
+      "status": "partial",
+      "evidence": ["packages/contracts/test/nonpreclusion.test.ts"],
+      "notes": "NP-S2 and NP-S5 done. NP-S1 (migration dry run), NP-S3 (content-render in a non-lesson container) and NP-S4 (assembler ordered group) are not done."
+    },
+    {
+      "id": "R0-J.offline-sync",
+      "workstream": "R0-J",
+      "title": "offline-sync package: outbox settlement, retry rules, pack hash verification, client chaos tests",
+      "status": "implemented",
+      "evidence": [
+        "packages/offline-sync/test/outbox.test.ts",
+        "packages/offline-sync/test/pack.test.ts",
+        "apps/web/test/harness.test.tsx"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R0-J.harness",
+      "workstream": "R0-J",
+      "title": "Test-harness route recording synthetic evidence through the real outbox",
+      "status": "implemented",
+      "evidence": ["apps/web/test/harness.test.tsx"],
+      "notes": "On in dev and test builds; in production only with VITE_ENABLE_HARNESS=true."
+    },
+    {
+      "id": "R0-J.shell",
+      "workstream": "R0-J",
+      "title": "Installable shell that loads offline after first visit (AC-R0-5)",
+      "status": "partial",
+      "evidence": ["apps/web/test/harness.test.tsx"],
+      "notes": "Manifest and service worker precache were checked in desktop Chrome, and the page loaded with the server stopped. Not verified on Chrome for Android, and no automated browser test is in CI."
+    },
+    {
+      "id": "R0-J.recovery-safety",
+      "workstream": "R0-J",
+      "title": "Service-worker and app code never clear IndexedDB",
+      "status": "implemented",
+      "evidence": ["apps/web/test/harness.test.tsx"],
+      "notes": "A source scan. The recovery worker and safe recovery state themselves are designed only (R1)."
+    },
+    {
+      "id": "R0-K.entitlements",
+      "workstream": "R0-K",
+      "title": "Single free entitlement checked in every gated learner path",
+      "status": "implemented",
+      "evidence": ["apps/api/test/experiments.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-K.experiments",
+      "workstream": "R0-K",
+      "title": "Deterministic experiment assignment and once-only exposure recording",
+      "status": "implemented",
+      "evidence": ["apps/api/test/experiments.test.ts", "apps/api/test/store.contract.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-B.boundaries",
+      "workstream": "R0-B",
+      "title": "Lint rules: subject-blind core, layering, database client confined to adapters",
+      "status": "implemented",
+      "evidence": ["apps/api/test/boundaries.test.ts"],
+      "notes": ""
+    },
+    {
+      "id": "R0-B.observability",
+      "workstream": "R0-B",
+      "title": "Request ids, structured logs without personal data, route-labelled metrics",
+      "status": "implemented",
+      "evidence": ["apps/api/test/observability.test.ts"],
+      "notes": "No log shipping, tracing or alerting is configured."
+    },
+    {
+      "id": "R0-B.ci",
+      "workstream": "R0-B",
+      "title": "CI gates: lint, format, types, tests, build, migration drift, release checksums",
+      "status": "partial",
+      "evidence": [],
+      "notes": "Defined in .github/workflows/ci.yml and run locally; not yet observed running on the hosted runner. Budget and cross-browser gates are not added."
+    },
+    {
+      "id": "R0-B.release-integrity",
+      "workstream": "R0-B",
+      "title": "Release integrity: checksums, provenance, immutable paths, short-lived deploy credentials, trust-roots check",
+      "status": "partial",
+      "evidence": [],
+      "notes": "Only checksum generation and verification exist (scripts/release-checksums.mjs, exercised by hand). Provenance, immutable release paths, deploy credentials and the trust-roots check are not built."
+    },
+    {
+      "id": "R0-B.iac",
+      "workstream": "R0-B",
+      "title": "Infrastructure as code for internal and staging; secret store",
+      "status": "not_done",
+      "evidence": [],
+      "notes": "Blocked on the open hosting-provider and domain decisions (SD-01, SD-05). Only the local docker-compose database exists."
+    },
+    {
+      "id": "R0-A.transition",
+      "workstream": "R0-A",
+      "title": "Repository transition (AC-R0-3)",
+      "status": "implemented",
+      "evidence": [],
+      "notes": "Completed and merged before R0 implementation; not re-verified by a script in this change."
+    }
+  ]
+}

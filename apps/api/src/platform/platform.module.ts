@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { AuditService } from '../audit/audit.service';
 import { CONFIG, CONTENT_STORE, PLATFORM_STORE } from '../common/tokens';
 import type { AppConfig } from '../config/config';
@@ -7,6 +8,7 @@ import { FlagsService } from '../flags/flags.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { MemoryContentStore } from '../lifecycle/memory.content.store';
 import { PrismaContentStore } from '../lifecycle/prisma.content.store';
+import { ExperimentsController } from '../experiments/experiments.controller';
 import { StudioController } from '../studio/studio.controller';
 import { StaffController } from '../staff/staff.controller';
 import { StaffGuard } from '../staff/staff.guard';
@@ -17,7 +19,8 @@ import { PrismaPlatformStore } from './prisma.platform.store';
 /** Identity, access control, audit and feature flags (R0-C). Shares no tables with learner profiles. */
 @Global()
 @Module({
-  controllers: [StaffController, ConsoleController, StudioController],
+  imports: [AuthModule],
+  controllers: [StaffController, ConsoleController, StudioController, ExperimentsController],
   providers: [
     {
       provide: PLATFORM_STORE,

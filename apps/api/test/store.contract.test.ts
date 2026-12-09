@@ -126,6 +126,17 @@ function contract(name: string, make: () => Store, enabled: boolean, close?: () 
       expect(await store().countEvidenceSince(profile, new Date(Date.now() + 60_000))).toBe(0);
     });
 
+    it('records an experiment exposure once per profile and experiment', async () => {
+      const profile = randomUUID();
+      await store().createProfile(profile, randomUUID());
+      expect(await store().recordExposure(profile, 'x', 'control', new Date())).toBe(true);
+      expect(await store().recordExposure(profile, 'x', 'other', new Date())).toBe(false);
+      expect(await store().recordExposure(profile, 'y', 'control', new Date())).toBe(true);
+      expect(
+        (await store().listExposures(profile)).map((e) => `${e.experimentKey}:${e.variant}`),
+      ).toEqual(['x:control', 'y:control']);
+    });
+
     it('logs state transitions append-only and reports the last state per objective', async () => {
       const profile = randomUUID();
       await store().createProfile(profile, randomUUID());

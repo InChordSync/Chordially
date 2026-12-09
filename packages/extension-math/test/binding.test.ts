@@ -125,3 +125,12 @@ describe('mutation tests: corrupted data makes the checks fail', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+import { conformanceProblems } from '@chordially/extension-sdk';
+import { mathExtension } from '../src';
+
+describe('maths extension against the SDK contract', () => {
+  it('conforms', () => {
+    expect(conformanceProblems(mathExtension)).toEqual([]);
+  });
+});

@@ -1,13 +1,15 @@
 import { buildPack, UnitSourceSchema, validateSource } from '@chordially/content-tools';
 import type { ExtensionValidator, UnitSource } from '@chordially/content-tools';
-import { verifyContentBinding } from '@chordially/extension-math';
+import { mathExtension } from '@chordially/extension-math';
+import { ExtensionRegistry } from '@chordially/extension-sdk';
 import { ItemKey, PackItem, PackItems, PackKeys } from '@chordially/contracts';
 import type { ValidationResult } from './content.store';
 
-/** Subject extensions that gate publication. A subject without one is gated by the core checks alone. */
-const EXTENSION_VALIDATORS: Record<string, ExtensionValidator[]> = {
-  mathematics: [(src) => verifyContentBinding(src.items)],
-};
+/** The extensions this deployment runs. A subject without one is gated by the core checks alone. */
+export const extensions = new ExtensionRegistry();
+extensions.register(mathExtension);
+const validatorsFor = (subjectId: string): ExtensionValidator[] =>
+  extensions.get(subjectId) ? [(src) => extensions.check(subjectId, src)] : [];
 
 export const parseSource = (input: unknown) => UnitSourceSchema.safeParse(input);
 
@@ -15,7 +17,7 @@ export const parseSource = (input: unknown) => UnitSourceSchema.safeParse(input)
 export function analyse(source: UnitSource): ValidationResult {
   const problems = [
     ...validateSource(source),
-    ...(EXTENSION_VALIDATORS[source.unit.subject.id] ?? []).flatMap((v) => v(source)),
+    ...validatorsFor(source.unit.subject.id).flatMap((v) => v(source)),
   ];
   return { ok: problems.length === 0, problems };
 }
@@ -27,7 +29,7 @@ export interface BuiltView {
 
 /** The public items and the answer keys for a source that has passed validation. */
 export function buildView(source: UnitSource, builtAt: Date): BuiltView {
-  const pack = buildPack(source, builtAt, EXTENSION_VALIDATORS[source.unit.subject.id] ?? []);
+  const pack = buildPack(source, builtAt, validatorsFor(source.unit.subject.id));
   const file = (set: { path: string; content: string }[], name: string) =>
     JSON.parse((set.find((f) => f.path === name) as { content: string }).content);
   return {

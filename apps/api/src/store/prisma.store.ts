@@ -45,6 +45,20 @@ export class PrismaStore implements Store, OnModuleDestroy {
   async onModuleDestroy() {
     await this.db.$disconnect();
   }
+  async recordExposure(profileId: string, experimentKey: string, variant: string, at: Date) {
+    const r = await this.db.experimentExposure.createMany({
+      data: [{ profileId, experimentKey, variant, at }],
+      skipDuplicates: true,
+    });
+    return r.count === 1;
+  }
+  async listExposures(profileId: string) {
+    const rows = await this.db.experimentExposure.findMany({
+      where: { profileId },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ experimentKey, variant, at }) => ({ experimentKey, variant, at }));
+  }
   async ping() {
     await this.db.$queryRaw`SELECT 1`;
   }

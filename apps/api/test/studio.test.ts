@@ -6,6 +6,7 @@ import {
   FakeClock,
   correctResponse,
   items as publicItems,
+  newProfile,
   startApp,
   wrongResponse,
 } from './helpers';
@@ -224,6 +225,25 @@ describe('gates', () => {
     const id = (await create(author.token)).body.id as string;
     await act(author.token, id, 'submit');
     expect((await solve(reviewer.token, id, { 'NOPE.1': 'a' })).status).toBe(400);
+  });
+});
+
+describe('no transition without a human actor', () => {
+  it('lifecycle routes refuse anonymous callers, learner tokens and forged tokens', async () => {
+    const { author } = await team();
+    const id = (await create(author.token)).body.id as string;
+    const learner = await newProfile(ctx.http);
+    const paths = ['submit', 'approve', 'reject', 'publish', 'withdraw'].map(
+      (a) => `${base}/versions/${id}/${a}`,
+    );
+    for (const path of paths) {
+      expect((await ctx.http().post(path).send({ reason: 'automated' })).status, path).toBe(401);
+      expect((await kit.post(path, learner.token, { reason: 'automated' })).status, path).toBe(401);
+      expect((await kit.post(path, 'forged', { reason: 'automated' })).status, path).toBe(401);
+    }
+    expect((await kit.get(`${base}/versions/${id}`, author.token)).body.version.state).toBe(
+      'draft',
+    );
   });
 });
 

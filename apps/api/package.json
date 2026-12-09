@@ -18,6 +18,7 @@
     "@chordially/content-tools": "workspace:*",
     "@chordially/contracts": "workspace:*",
     "@chordially/extension-math": "workspace:*",
+    "@chordially/extension-sdk": "workspace:*",
     "@chordially/mastery-engine": "workspace:*",
     "@nestjs/common": "^11.0.3",
     "@nestjs/core": "^11.0.3",
