@@ -138,7 +138,7 @@ contract(
 );
 
 (url ? describe : describe.skip)('audit log is immutable in PostgreSQL', () => {
-  it('refuses UPDATE and DELETE even from a direct SQL connection', async () => {
+  it('refuses UPDATE, DELETE and TRUNCATE even from a direct SQL connection', async () => {
     const { PrismaClient } = await import('@prisma/client');
     const db = new PrismaClient({ datasources: { db: { url: url as string } } });
     try {
@@ -158,6 +158,7 @@ contract(
       await expect(db.$executeRaw`DELETE FROM "AuditEvent" WHERE id = ${row.id}`).rejects.toThrow(
         /append-only/,
       );
+      await expect(db.$executeRawUnsafe('TRUNCATE "AuditEvent"')).rejects.toThrow(/append-only/);
       expect((await db.auditEvent.findUnique({ where: { id: row.id } }))?.action).toBe('x');
     } finally {
       await db.$disconnect();

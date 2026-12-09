@@ -193,7 +193,10 @@ export class StaffService implements OnModuleInit {
       // One message for every cause, so the response does not reveal which accounts exist.
       throw new UnauthorizedException('Invalid credentials');
     }
-    await this.store.updateStaff(staff.id, { failedLogins: 0, lockedUntil: null });
+    // With MFA enrolled the counter is cleared only by a correct code, so signing in again cannot reset the
+    // attempts an attacker with the password has spent guessing codes.
+    if (!staff.mfaEnrolledAt)
+      await this.store.updateStaff(staff.id, { failedLogins: 0, lockedUntil: null });
     const token = randomToken();
     const session: SessionRecord = {
       id: randomUUID(),
@@ -272,6 +275,9 @@ export class StaffService implements OnModuleInit {
   async verifyMfa(ctx: StaffContext, code: string) {
     if (!ctx.staff.mfaEnrolledAt || !ctx.staff.totpSecretEnc)
       throw new ForbiddenException('mfa_enrolment_required');
+    const now = this.clock.now();
+    if (ctx.staff.lockedUntil && ctx.staff.lockedUntil > now)
+      throw new ForbiddenException('locked');
     const counter = verifyTotp(
       this.box.open(ctx.staff.totpSecretEnc),
       code,
@@ -286,9 +292,33 @@ export class StaffService implements OnModuleInit {
         targetType: 'session',
         targetId: ctx.session.id,
       });
+      // Failed codes count towards the same lockout as failed passwords (SEC-010: abuse-resistant sign-in).
+      const failed = ctx.staff.failedLogins + 1;
+      const lock = failed >= this.config.STAFF_MAX_FAILED_LOGINS;
+      await this.store.updateStaff(ctx.staff.id, {
+        failedLogins: lock ? 0 : failed,
+        lockedUntil: lock
+          ? new Date(now.getTime() + this.config.STAFF_LOCKOUT_MINUTES * 60_000)
+          : null,
+      });
+      if (lock) {
+        await this.store.revokeSessionsFor(ctx.staff.id, now);
+        await this.audit.record({
+          actorType: 'staff',
+          actorId: ctx.staff.id,
+          action: 'staff.locked',
+          targetType: 'staff',
+          targetId: ctx.staff.id,
+          metadata: { cause: 'mfa_failures' },
+        });
+      }
       throw new ForbiddenException('invalid_code');
     }
-    await this.store.updateStaff(ctx.staff.id, { totpLastCounter: counter });
+    await this.store.updateStaff(ctx.staff.id, {
+      totpLastCounter: counter,
+      failedLogins: 0,
+      lockedUntil: null,
+    });
     await this.store.updateSession(ctx.session.id, { mfaVerified: true });
     await this.audit.record({
       actorType: 'staff',

@@ -2,9 +2,32 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryContentStore } from '../src/lifecycle/memory.content.store';
 import { PrismaContentStore } from '../src/lifecycle/prisma.content.store';
-import type { ContentStore, VersionRecord } from '../src/lifecycle/content.store';
+import type { ContentStore, ReleaseRecord, VersionRecord } from '../src/lifecycle/content.store';
+import type { NewAudit } from '../src/platform/platform.store';
 
 const url = process.env['TEST_DATABASE_URL'];
+const audit = (action = 'test'): NewAudit => ({
+  at: new Date(),
+  actorType: 'staff',
+  actorId: 'a',
+  action,
+  targetType: 't',
+  targetId: 'x',
+  reason: null,
+  metadata: {},
+});
+const release = (v: VersionRecord, sequence: number): ReleaseRecord => ({
+  id: randomUUID(),
+  subjectId: v.subjectId,
+  unitId: v.unitId,
+  versionId: v.id,
+  contentHash: 'h',
+  sequence,
+  restoresReleaseId: null,
+  createdAt: new Date(),
+  createdBy: 'p',
+  withdrawnAt: null,
+});
 const version = (over: Partial<VersionRecord> = {}): VersionRecord => ({
   id: randomUUID(),
   subjectId: `s-${randomUUID().slice(0, 8)}`,
@@ -45,7 +68,7 @@ function contract(
 
     it('stores a version with its source and validation intact', async () => {
       const v = version();
-      await store.createVersion(v);
+      await store.createVersion(v, audit());
       const got = await store.getVersion(v.id);
       expect(got?.source).toEqual({ a: [1, 2] });
       expect(got?.validation).toEqual({ ok: true, problems: [] });
@@ -53,76 +76,146 @@ function contract(
     });
     it('changes state only from the expected state, so two racing actors cannot both win', async () => {
       const v = version();
-      await store.createVersion(v);
+      await store.createVersion(v, audit());
       const results = await Promise.all([
-        store.transition(v.id, 'draft', 'in_review', { submittedAt: new Date() }),
-        store.transition(v.id, 'draft', 'in_review', { submittedAt: new Date() }),
+        store.transition(
+          v.id,
+          'draft',
+          'in_review',
+          { submittedAt: new Date() },
+          { audits: [audit()] },
+        ),
+        store.transition(
+          v.id,
+          'draft',
+          'in_review',
+          { submittedAt: new Date() },
+          { audits: [audit()] },
+        ),
       ]);
       expect(results.filter(Boolean)).toHaveLength(1);
-      expect(await store.transition(v.id, 'draft', 'approved', {})).toBe(false);
+      expect(await store.transition(v.id, 'draft', 'approved', {}, { audits: [audit()] })).toBe(
+        false,
+      );
       expect((await store.getVersion(v.id))?.state).toBe('in_review');
     });
     it('keeps blind solves and notes per version', async () => {
       const v = version();
-      await store.createVersion(v);
-      await store.addBlindSolve({
-        id: randomUUID(),
-        versionId: v.id,
-        solverId: 'r',
-        contentHash: 'h',
-        createdAt: new Date(),
-        total: 3,
-        matched: 2,
-        covered: 3,
-        required: 3,
-        mismatchedItemIds: ['Q1'],
-      });
-      await store.addNote({
-        id: randomUUID(),
-        versionId: v.id,
-        authorId: 'r',
-        source: 'ai',
-        text: 'x',
-        createdAt: new Date(),
-      });
+      await store.createVersion(v, audit());
+      await store.addBlindSolve(
+        {
+          id: randomUUID(),
+          versionId: v.id,
+          solverId: 'r',
+          contentHash: 'h',
+          createdAt: new Date(),
+          total: 3,
+          matched: 2,
+          covered: 3,
+          required: 3,
+          mismatchedItemIds: ['Q1'],
+        },
+        audit(),
+      );
+      await store.addNote(
+        {
+          id: randomUUID(),
+          versionId: v.id,
+          authorId: 'r',
+          source: 'ai',
+          text: 'x',
+          createdAt: new Date(),
+        },
+        audit(),
+      );
       expect((await store.listBlindSolves(v.id))[0]).toMatchObject({
         matched: 2,
         mismatchedItemIds: ['Q1'],
       });
       expect((await store.listNotes(v.id))[0]?.source).toBe('ai');
     });
-    it('records releases and moves a unit pointer', async () => {
-      const v = version();
-      await store.createVersion(v);
-      const rel = {
-        id: randomUUID(),
-        subjectId: v.subjectId,
-        unitId: 'u',
-        versionId: v.id,
-        contentHash: 'h',
-        createdAt: new Date(),
-        createdBy: 'p',
-        withdrawnAt: null,
-      };
-      await store.createRelease(rel);
-      await store.setPointer({
-        subjectId: v.subjectId,
-        unitId: 'u',
-        releaseId: rel.id,
-        updatedAt: new Date(),
-        updatedBy: 'p',
+    it('publishes atomically: state, release and pointer commit together', async () => {
+      const v = version({ state: 'approved' });
+      await store.createVersion(v, audit());
+      const rel = release(v, 1);
+      const ok = await store.transition(
+        v.id,
+        'approved',
+        'published',
+        { publishedBy: 'p', publishedAt: new Date() },
+        {
+          release: rel,
+          pointers: [
+            {
+              subjectId: v.subjectId,
+              unitId: 'u',
+              environment: 'staging',
+              releaseId: rel.id,
+              updatedAt: new Date(),
+              updatedBy: 'p',
+            },
+          ],
+          audits: [audit('content.version.publish')],
+        },
+      );
+      expect(ok).toBe(true);
+      expect((await store.getPointer(v.subjectId, 'u', 'staging'))?.releaseId).toBe(rel.id);
+      expect(await store.getPointer(v.subjectId, 'u', 'production')).toBeUndefined();
+      expect((await store.listReleases(v.subjectId))[0]).toMatchObject({
+        sequence: 1,
+        restoresReleaseId: null,
       });
-      await store.setPointer({
-        subjectId: v.subjectId,
-        unitId: 'u',
-        releaseId: null,
-        updatedAt: new Date(),
-        updatedBy: 'p',
-      });
-      expect((await store.getPointer(v.subjectId, 'u'))?.releaseId).toBeNull();
-      await store.withdrawRelease(rel.id, new Date());
-      expect((await store.getRelease(rel.id))?.withdrawnAt).toBeInstanceOf(Date);
+    });
+    it('a release sequence can be used once per unit, and a refused change leaves nothing behind', async () => {
+      const v = version({ state: 'approved' });
+      await store.createVersion(v, audit());
+      await store.applyReleaseChange({ release: release(v, 1), pointers: [], audits: [audit()] });
+      await expect(
+        store.transition(
+          v.id,
+          'approved',
+          'published',
+          {},
+          { release: release(v, 1), pointers: [], audits: [audit()] },
+        ),
+      ).rejects.toThrow();
+      expect((await store.getVersion(v.id))?.state).toBe('approved');
       expect(await store.listReleases(v.subjectId)).toHaveLength(1);
+    });
+    it('withdraws releases and moves pointers in one change', async () => {
+      const v = version();
+      await store.createVersion(v, audit());
+      const rel = release(v, 1);
+      await store.applyReleaseChange({
+        release: rel,
+        pointers: [
+          {
+            subjectId: v.subjectId,
+            unitId: 'u',
+            environment: 'production',
+            releaseId: rel.id,
+            updatedAt: new Date(),
+            updatedBy: 'p',
+          },
+        ],
+        audits: [audit()],
+      });
+      await store.applyReleaseChange({
+        withdrawReleaseIds: { ids: [rel.id], at: new Date() },
+        pointers: [
+          {
+            subjectId: v.subjectId,
+            unitId: 'u',
+            environment: 'production',
+            releaseId: null,
+            updatedAt: new Date(),
+            updatedBy: 'p',
+          },
+        ],
+        audits: [audit()],
+      });
+      expect((await store.getRelease(rel.id))?.withdrawnAt).toBeInstanceOf(Date);
+      expect((await store.getPointer(v.subjectId, 'u', 'production'))?.releaseId).toBeNull();
     });
   });
 }

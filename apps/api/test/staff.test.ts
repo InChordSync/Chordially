@@ -248,6 +248,40 @@ describe('login hardening', () => {
     clock.time = new Date(clock.time.getTime() + 16 * 60_000);
     expect((await post('/v1/staff/login', null, ADMIN)).status).toBe(200);
   });
+  it('wrong MFA codes lock the account and revoke sessions; signing in again does not reset the count', async () => {
+    const first = await signIn(ADMIN.email, ADMIN.password);
+    await post('/v1/staff/logout', first.token);
+    let attempts = 0;
+    const bad = async (token: string) => {
+      attempts += 1;
+      return (await post('/v1/staff/mfa/verify', token, { code: '000000' })).status;
+    };
+    // Spend three guesses, sign in again, and spend the rest: the budget is shared across sessions.
+    let t = (await post('/v1/staff/login', null, ADMIN)).body.sessionToken as string;
+    for (let i = 0; i < 3; i += 1) expect(await bad(t)).toBe(403);
+    t = (await post('/v1/staff/login', null, ADMIN)).body.sessionToken as string;
+    expect(await bad(t)).toBe(403);
+    expect(await bad(t)).toBe(403); // fifth failure locks
+    expect(attempts).toBe(5);
+    // The session is revoked and the account is locked, so even the right password and a right code fail.
+    expect((await get('/v1/console/staff', t)).status).toBe(401);
+    expect((await post('/v1/staff/login', null, ADMIN)).status).toBe(401);
+    clock.time = new Date(clock.time.getTime() + 16 * 60_000);
+    const again = await post('/v1/staff/login', null, ADMIN);
+    expect(again.status).toBe(200);
+    nextStep();
+    expect(
+      (
+        await post('/v1/staff/mfa/verify', again.body.sessionToken, {
+          code: totpCode(first.secret, clock.now().getTime()),
+        })
+      ).status,
+    ).toBe(204);
+    const log = (await get('/v1/console/audit?action=staff.locked', again.body.sessionToken)).body
+      .events;
+    expect(log).toHaveLength(1);
+    expect(log[0].metadata).toMatchObject({ cause: 'mfa_failures' });
+  });
   it('validates the shape strictly', async () => {
     expect((await post('/v1/staff/login', null, { email: 'x' })).status).toBe(400);
     expect((await post('/v1/staff/login', null, { ...ADMIN, extra: 1 })).status).toBe(400);

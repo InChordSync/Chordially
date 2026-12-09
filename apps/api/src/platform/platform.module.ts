@@ -13,6 +13,7 @@ import { StudioController } from '../studio/studio.controller';
 import { StaffController } from '../staff/staff.controller';
 import { StaffGuard } from '../staff/staff.guard';
 import { StaffService } from '../staff/staff.service';
+import type { PlatformStore } from './platform.store';
 import { MemoryPlatformStore } from './memory.platform.store';
 import { PrismaPlatformStore } from './prisma.platform.store';
 
@@ -32,10 +33,10 @@ import { PrismaPlatformStore } from './prisma.platform.store';
     },
     {
       provide: CONTENT_STORE,
-      inject: [CONFIG],
-      useFactory: (config: AppConfig) =>
+      inject: [CONFIG, PLATFORM_STORE],
+      useFactory: (config: AppConfig, platform: PlatformStore) =>
         config.STORE === 'memory'
-          ? new MemoryContentStore()
+          ? new MemoryContentStore((e) => platform.appendAudit(e))
           : new PrismaContentStore(config.DATABASE_URL as string),
     },
     LifecycleService,

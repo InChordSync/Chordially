@@ -1,17 +1,25 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-import type { Prisma } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+import type { NewAudit } from '../platform/platform.store';
 import type { VersionState } from './rules';
+import { ReleaseConflict } from './content.store';
 import type {
   BlindSolveRecord,
   ContentStore,
+  Environment,
   NoteRecord,
   PointerRecord,
+  ReleaseChange,
   ReleaseRecord,
   ValidationResult,
   VersionPatch,
   VersionRecord,
 } from './content.store';
+
+const auditData = (a: NewAudit): Prisma.AuditEventCreateManyInput => ({
+  ...a,
+  metadata: a.metadata as Prisma.InputJsonValue,
+});
 
 @Injectable()
 export class PrismaContentStore implements ContentStore, OnModuleDestroy {
@@ -30,15 +38,21 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
       validation: r.validation as unknown as ValidationResult,
     };
   }
+  private toPointer(r: Prisma.ContentPointerGetPayload<object>): PointerRecord {
+    return { ...r, environment: r.environment as Environment };
+  }
 
-  async createVersion(rec: VersionRecord) {
-    await this.db.contentVersion.create({
-      data: {
-        ...rec,
-        source: rec.source as Prisma.InputJsonValue,
-        validation: rec.validation as unknown as Prisma.InputJsonValue,
-      },
-    });
+  async createVersion(rec: VersionRecord, audit: NewAudit) {
+    await this.db.$transaction([
+      this.db.contentVersion.create({
+        data: {
+          ...rec,
+          source: rec.source as Prisma.InputJsonValue,
+          validation: rec.validation as unknown as Prisma.InputJsonValue,
+        },
+      }),
+      this.db.auditEvent.create({ data: auditData(audit) }),
+    ]);
   }
   async getVersion(id: string) {
     const r = await this.db.contentVersion.findUnique({ where: { id } });
@@ -49,16 +63,64 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
       await this.db.contentVersion.findMany({ where: { subjectId }, orderBy: { createdAt: 'asc' } })
     ).map((r) => this.toVersion(r));
   }
-  async transition(id: string, from: VersionState, to: VersionState, patch: VersionPatch) {
-    const r = await this.db.contentVersion.updateMany({
-      where: { id, state: from },
-      data: { ...patch, state: to },
-    });
-    return r.count === 1;
+
+  private async writeChange(tx: Prisma.TransactionClient, change: ReleaseChange) {
+    if (change.release) await tx.contentRelease.create({ data: change.release });
+    if (change.withdrawReleaseIds?.ids.length)
+      await tx.contentRelease.updateMany({
+        where: { id: { in: change.withdrawReleaseIds.ids } },
+        data: { withdrawnAt: change.withdrawReleaseIds.at },
+      });
+    for (const p of change.pointers)
+      await tx.contentPointer.upsert({
+        where: {
+          subjectId_unitId_environment: {
+            subjectId: p.subjectId,
+            unitId: p.unitId,
+            environment: p.environment,
+          },
+        },
+        create: p,
+        update: p,
+      });
+    if (change.audits.length)
+      await tx.auditEvent.createMany({ data: change.audits.map(auditData) });
+  }
+  private async guarded<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+        throw new ReleaseConflict('release sequence already taken');
+      throw e;
+    }
   }
 
-  async addBlindSolve(rec: BlindSolveRecord) {
-    await this.db.contentBlindSolve.create({ data: rec });
+  async transition(
+    id: string,
+    from: VersionState,
+    to: VersionState,
+    patch: VersionPatch,
+    change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
+  ) {
+    return this.guarded(() =>
+      this.db.$transaction(async (tx) => {
+        const r = await tx.contentVersion.updateMany({
+          where: { id, state: from },
+          data: { ...patch, state: to },
+        });
+        if (r.count !== 1) return false;
+        await this.writeChange(tx, { ...change, pointers: change.pointers ?? [] });
+        return true;
+      }),
+    );
+  }
+
+  async addBlindSolve(rec: BlindSolveRecord, audit: NewAudit) {
+    await this.db.$transaction([
+      this.db.contentBlindSolve.create({ data: rec }),
+      this.db.auditEvent.create({ data: auditData(audit) }),
+    ]);
   }
   async listBlindSolves(versionId: string) {
     return this.db.contentBlindSolve.findMany({
@@ -66,8 +128,11 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
       orderBy: { createdAt: 'asc' },
     });
   }
-  async addNote(rec: NoteRecord) {
-    await this.db.contentNote.create({ data: rec });
+  async addNote(rec: NoteRecord, audit: NewAudit) {
+    await this.db.$transaction([
+      this.db.contentNote.create({ data: rec }),
+      this.db.auditEvent.create({ data: auditData(audit) }),
+    ]);
   }
   async listNotes(versionId: string) {
     return (
@@ -75,30 +140,27 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
     ).map((n) => ({ ...n, source: n.source as 'human' | 'ai' }));
   }
 
-  async createRelease(rec: ReleaseRecord) {
-    await this.db.contentRelease.create({ data: rec });
-  }
   async getRelease(id: string) {
     return (await this.db.contentRelease.findUnique({ where: { id } })) ?? undefined;
   }
-  async listReleases(subjectId: string) {
-    return this.db.contentRelease.findMany({ where: { subjectId }, orderBy: { createdAt: 'asc' } });
+  async listReleases(subjectId: string): Promise<ReleaseRecord[]> {
+    return this.db.contentRelease.findMany({
+      where: { subjectId },
+      orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
+    });
   }
-  async withdrawRelease(id: string, at: Date) {
-    await this.db.contentRelease.update({ where: { id }, data: { withdrawnAt: at } });
+  async getPointer(subjectId: string, unitId: string, environment: Environment) {
+    const r = await this.db.contentPointer.findUnique({
+      where: { subjectId_unitId_environment: { subjectId, unitId, environment } },
+    });
+    return r ? this.toPointer(r) : undefined;
   }
-  async getPointer(subjectId: string, unitId: string) {
-    return (
-      (await this.db.contentPointer.findUnique({
-        where: { subjectId_unitId: { subjectId, unitId } },
-      })) ?? undefined
+  async listPointers(subjectId: string) {
+    return (await this.db.contentPointer.findMany({ where: { subjectId } })).map((r) =>
+      this.toPointer(r),
     );
   }
-  async setPointer(rec: PointerRecord) {
-    await this.db.contentPointer.upsert({
-      where: { subjectId_unitId: { subjectId: rec.subjectId, unitId: rec.unitId } },
-      create: rec,
-      update: rec,
-    });
+  async applyReleaseChange(change: ReleaseChange) {
+    await this.guarded(() => this.db.$transaction((tx) => this.writeChange(tx, change)));
   }
 }

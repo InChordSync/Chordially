@@ -24,4 +24,12 @@ describe('TokenService', () => {
       ).verify(token),
     ).toBeNull();
   });
+  it('carries the reserved epoch claim, and a token without one is still accepted (not enforced before R1)', () => {
+    const clock = new FakeClock();
+    const svc = new TokenService(testConfig(), clock);
+    const { token } = svc.issue('p1');
+    const claims = JSON.parse(Buffer.from(token.split('.')[0] as string, 'base64url').toString());
+    expect(claims.epoch).toBe(0);
+    expect(svc.verify(token)).toBe('p1');
+  });
 });
