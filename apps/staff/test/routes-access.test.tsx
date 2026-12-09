@@ -122,9 +122,12 @@ describe('sidebar navigation follows the roles', () => {
   it('marks the current page with aria-current', async () => {
     await enter(person([role('editor')]));
     const nav = await screen.findByRole('navigation', { name: 'Studio navigation' });
-    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    // The shell renders before the landing redirect settles, so the current page is polled for.
+    await waitFor(() =>
+      expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
     );
   });
   it('sends someone with no usable role to a clear no-access state', async () => {
