@@ -42,6 +42,12 @@ export class ContentRepository {
   allKeys(): ItemKey[] {
     return [...this.keys.values()];
   }
+  /** Release facts for an item version: server-observed lower bound and withdrawal state. */
+  release(itemId: string): { publishedAt: Date; withdrawn: boolean } | undefined {
+    return this.items.has(itemId)
+      ? { publishedAt: new Date(this.manifest.builtAt), withdrawn: false }
+      : undefined;
+  }
   item(id: string) {
     return this.items.get(id);
   }

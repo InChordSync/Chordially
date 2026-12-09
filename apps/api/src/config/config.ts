@@ -20,6 +20,10 @@ const schema = z
     PACK_KEYS_DIR: z.string().min(1),
     STORE: z.enum(['prisma', 'memory']).default('prisma'),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    EVIDENCE_RECEIPT_WINDOW_MINUTES: z.coerce.number().positive().default(10),
+    EVIDENCE_SKEW_THRESHOLD_MINUTES: z.coerce.number().positive().default(5),
+    EVIDENCE_ACTIVE_FLOOR_MS: z.coerce.number().int().min(0).default(300),
+    EVIDENCE_ANOMALY_PER_HOUR: z.coerce.number().int().positive().default(600),
     PROFILE_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
   })
   .superRefine((c, ctx) => {

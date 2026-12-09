@@ -8,6 +8,11 @@ import { ProgressService } from './progress.service';
 export class ProgressController {
   constructor(@Inject(ProgressService) private readonly progress: ProgressService) {}
 
+  @Get('transitions')
+  async transitions(@Req() req: AuthedRequest) {
+    return { transitions: await this.progress.transitions(req.profileId as string) };
+  }
+
   @Get()
   get(@Req() req: AuthedRequest) {
     return this.progress.forProfile(req.profileId as string);

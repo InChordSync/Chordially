@@ -133,36 +133,68 @@ export type PackManifest = z.infer<typeof PackManifest>;
 
 export const MAX_EVIDENCE_BATCH = 200;
 
-export const EvidenceRecord = z.object({
-  evidenceId: z.string().uuid(),
-  deviceId: z.string().uuid(),
-  deviceSeq: z.number().int().nonnegative(),
-  itemId: Id,
-  packVersion: z.string().max(64),
-  mode: ExperienceMode,
-  /** The learner's response: a choice id, or the text typed for a numeric item. */
-  response: z.string().max(100),
-  /** Client claims. The server re-marks the response and can only be restricted by these flags. */
-  assisted: z.boolean(),
-  guessed: z.boolean(),
-  /** Client-claimed time. Never used to establish order, spacing or history (SAD §14.11). */
-  answeredAt: z.string().datetime({ offset: true }),
-});
+/**
+ * One evidence record as the device reports it (SAD §14.11.1). Every field here is a client-asserted
+ * fact. The schema is strict: server-observed facts, server-derived facts and server decisions
+ * (receivedAt, ingestSeq, trust level, eligibility, objective links) are rejected if a client sends them.
+ */
+export const EvidenceRecord = z
+  .object({
+    evidenceId: z.string().uuid(),
+    deviceId: z.string().uuid(),
+    deviceSeq: z.number().int().nonnegative(),
+    itemId: Id,
+    packVersion: z.string().max(64),
+    mode: ExperienceMode,
+    /** The learner's response: a choice id, or the text typed for a numeric item. */
+    response: z.string().max(100),
+    presentedAt: z.string().datetime({ offset: true }),
+    /** Client-claimed time. Never used to establish order, spacing or history. */
+    answeredAt: z.string().datetime({ offset: true }),
+    activeMs: z.number().int().nonnegative().max(86_400_000),
+    /** The device's own clock at upload, used only to measure clock skew. */
+    deviceNow: z.string().datetime({ offset: true }).optional(),
+    /** Restrictive only: a client can lower eligibility, never raise it. */
+    assisted: z.boolean(),
+    guessed: z.boolean(),
+    /** Informational: the server always re-marks. A mismatch is a metric, never a decision. */
+    clientMark: z.boolean().optional(),
+    /** Informational consistency check against the item's own objective links. */
+    objectiveIds: z.array(Id).max(8).optional(),
+  })
+  .strict();
 export type EvidenceRecord = z.infer<typeof EvidenceRecord>;
 
+/** The batch envelope. Records are validated one by one so a single bad record cannot sink the batch. */
 export const IngestRequest = z.object({
-  records: z.array(EvidenceRecord).min(1).max(MAX_EVIDENCE_BATCH),
+  records: z.array(z.unknown()).min(1).max(MAX_EVIDENCE_BATCH),
 });
 export type IngestRequest = z.infer<typeof IngestRequest>;
 
 export const TrustLevel = z.enum(['P', 'L', 'X']);
 export type TrustLevel = z.infer<typeof TrustLevel>;
+export const EligibilityStatus = z.enum(['eligible', 'excluded', 'held']);
+export type EligibilityStatus = z.infer<typeof EligibilityStatus>;
+
+export const IngestStatus = z.enum([
+  'accepted',
+  'duplicate',
+  'rejected_conflict',
+  'rejected_malformed',
+  'unknown_item',
+]);
+export type IngestStatus = z.infer<typeof IngestStatus>;
 
 export const IngestResult = z.object({
-  evidenceId: z.string().uuid(),
-  status: z.enum(['accepted', 'duplicate', 'rejected']),
-  trust: TrustLevel.optional(),
+  /** Null when the record was too malformed to carry an id. */
+  evidenceId: z.string().nullable(),
+  status: IngestStatus,
   reasonCode: z.string().optional(),
+  /** For unknown_item: the device should keep the record queued and retry. */
+  retryable: z.boolean().optional(),
+  trust: TrustLevel.optional(),
+  eligibility: EligibilityStatus.optional(),
+  reasons: z.array(z.string()).optional(),
   serverCorrect: z.boolean().optional(),
 });
 export type IngestResult = z.infer<typeof IngestResult>;

@@ -29,8 +29,13 @@ export const testConfig = (over: Record<string, string> = {}): AppConfig =>
     ...over,
   });
 
+const manifest = JSON.parse(readFileSync(join(PUBLIC_DIR, 'manifest.json'), 'utf8')) as {
+  builtAt: string;
+};
+
+/** Starts an hour after the pack was published, so answers are inside the server-known time bounds. */
 export class FakeClock implements Clock {
-  constructor(public time = new Date('2026-12-09T10:00:00.000Z')) {}
+  constructor(public time = new Date(new Date(manifest.builtAt).getTime() + 3_600_000)) {}
   now() {
     return new Date(this.time);
   }
@@ -77,24 +82,25 @@ export function wrongResponse(itemId: string): string {
   return String((key.accepted[0]?.value as number) + 1000);
 }
 
-export function record(
-  deviceId: string,
-  itemId: string,
-  seq: number,
-  over: Record<string, unknown> = {},
-) {
-  return {
-    evidenceId: randomUUID(),
-    deviceId,
-    deviceSeq: seq,
-    itemId,
-    packVersion: '1.0.0-draft.1',
-    mode: 'practise',
-    response: correctResponse(itemId),
-    assisted: false,
-    guessed: false,
-    answeredAt: '2026-12-09T09:59:00.000Z',
-    ...over,
+/** Builds a well-formed record claiming it was answered a minute before the clock's current time. */
+export function recorder(clock: Clock) {
+  return (deviceId: string, itemId: string, seq: number, over: Record<string, unknown> = {}) => {
+    const answered = new Date(clock.now().getTime() - 60_000);
+    return {
+      evidenceId: randomUUID(),
+      deviceId,
+      deviceSeq: seq,
+      itemId,
+      packVersion: '1.0.0-draft.1',
+      mode: 'practise',
+      response: correctResponse(itemId),
+      presentedAt: new Date(answered.getTime() - 30_000).toISOString(),
+      answeredAt: answered.toISOString(),
+      activeMs: 20_000,
+      assisted: false,
+      guessed: false,
+      ...over,
+    };
   };
 }
 

@@ -15,6 +15,8 @@ export function ExamPrep() {
   const [result, setResult] = useState<ExamResult>();
   const [error, setError] = useState<string>();
   const submitted = useRef(false);
+  // First time each question was shown and the last time its answer changed, for the evidence timing fields.
+  const touched = useRef<Record<string, { first: number; last: number }>>({});
 
   const items = useMemo(
     () => (set && pack ? set.itemIds.map((id) => pack.items.get(id)!).filter(Boolean) : []),
@@ -34,6 +36,8 @@ export function ExamPrep() {
             mode: 'exam',
             assisted: false,
             guessed: false,
+            presentedAt: touched.current[r.itemId]?.first ?? started ?? Date.now(),
+            answeredAt: touched.current[r.itemId]?.last ?? Date.now(),
           });
       }
       setResult(scored);
@@ -140,6 +144,7 @@ export function ExamPrep() {
   }
 
   const item = items[index]!;
+  touched.current[item.id] ??= { first: Date.now(), last: Date.now() };
   return (
     <article>
       <div className="row">
@@ -154,7 +159,11 @@ export function ExamPrep() {
         <ItemView
           item={item}
           value={answers[item.id] ?? ''}
-          onChange={(v) => setAnswers((a) => ({ ...a, [item.id]: v }))}
+          onChange={(v) => {
+            const now = Date.now();
+            touched.current[item.id] = { first: touched.current[item.id]?.first ?? now, last: now };
+            setAnswers((a) => ({ ...a, [item.id]: v }));
+          }}
         />
       </section>
       {error && <p role="alert">{error}</p>}

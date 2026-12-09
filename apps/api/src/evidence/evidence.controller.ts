@@ -11,7 +11,7 @@ import { EvidenceService } from './evidence.service';
 export class EvidenceController {
   constructor(@Inject(EvidenceService) private readonly evidence: EvidenceService) {}
 
-  /** Idempotent upload: re-sending a record by its evidenceId reports "duplicate" and changes nothing. */
+  /** Idempotent upload: re-sending an identical record reports "duplicate"; a different payload under the same id is a conflict. */
   @Post()
   @HttpCode(200)
   async ingest(@Body() body: unknown, @Req() req: AuthedRequest): Promise<IngestResponse> {

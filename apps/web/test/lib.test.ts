@@ -112,6 +112,8 @@ const evidence = (seq: number, over: Partial<LocalEvidence> = {}): LocalEvidence
   response: 'a',
   assisted: false,
   guessed: false,
+  presentedAt: new Date(Date.now() - 20_000).toISOString(),
+  activeMs: 20_000,
   answeredAt: new Date().toISOString(),
   correct: true,
   misconceptionId: null,
@@ -191,7 +193,7 @@ describe('offline outbox', () => {
         receivedAt: new Date().toISOString(),
         results: body.records.map((r: { evidenceId: string }) => ({
           evidenceId: r.evidenceId,
-          status: 'rejected',
+          status: 'rejected_malformed',
           reasonCode: 'unknown_item',
         })),
       });
@@ -206,6 +208,32 @@ describe('offline outbox', () => {
     await s.addEvidence(evidence(0, { synced: 1 }));
     await s.markAllUnsynced();
     expect(await s.unsynced(10)).toHaveLength(1);
+  });
+
+  it('keeps a retryable unknown_item queued, parks a permanent one, and does not loop', async () => {
+    const s = await newStore();
+    await s.addEvidence(evidence(0));
+    await s.addEvidence(evidence(1));
+    const [first, second] = await s.allEvidence();
+    let calls = 0;
+    const fetchFn = async () => {
+      calls += 1;
+      return jsonResponse({
+        batchId: 'b',
+        receivedAt: new Date().toISOString(),
+        results: [
+          { evidenceId: first!.evidenceId, status: 'unknown_item', retryable: true },
+          { evidenceId: second!.evidenceId, status: 'unknown_item', retryable: false },
+        ],
+      });
+    };
+    const api = new ApiClient(() => 'tok', fetchFn as unknown as typeof fetch);
+    await syncOutbox(s, api);
+    expect(calls).toBeLessThan(5);
+    const left = await s.unsynced(10);
+    expect(left.map((e) => e.evidenceId)).toEqual([first!.evidenceId]);
+    const parked = (await s.allEvidence()).find((e) => e.evidenceId === second!.evidenceId);
+    expect(parked).toMatchObject({ synced: 1, rejectedReason: 'unknown_item' });
   });
 
   it('sends the bearer token and surfaces HTTP errors', async () => {

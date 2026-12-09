@@ -9,11 +9,12 @@ datasource db {
 
 /// An anonymous learner profile. No personal data is held in R0.
 model Profile {
-  id        String        @id @db.Uuid
-  createdAt DateTime      @default(now())
-  devices   Device[]
-  batches   IngestBatch[]
-  evidence  Evidence[]
+  id          String               @id @db.Uuid
+  createdAt   DateTime             @default(now())
+  devices     Device[]
+  batches     IngestBatch[]
+  evidence    Evidence[]
+  transitions ProgressTransition[]
 }
 
 model Device {
@@ -39,28 +40,74 @@ model IngestBatch {
 }
 
 /// Append-only evidence log. Rows are never updated; progress is derived by replaying them.
+/// Every column below is either a client-asserted fact (as reported) or a server-observed or server-derived fact.
 model Evidence {
-  evidenceId     String      @id @db.Uuid
-  ingestSeq      Int         @unique @default(autoincrement())
-  batchId        String      @db.Uuid
-  profileId      String      @db.Uuid
-  deviceId       String      @db.Uuid
-  deviceSeq      Int
-  itemId         String
-  packVersion    String
-  mode           String
-  response       String
-  correct        Boolean
+  evidenceId      String                 @id @db.Uuid
+  /// Server-observed: order of acceptance. Records in one batch are co-received.
+  ingestSeq       Int                    @unique @default(autoincrement())
+  batchId         String                 @db.Uuid
+  profileId       String                 @db.Uuid
+  /// SHA-256 of the canonical record, so a retry (same hash) can be told from a conflict (different hash).
+  payloadHash     String
+  deviceId        String                 @db.Uuid
+  deviceSeq       Int
+  itemId          String
+  packVersion     String
+  mode            String
+  response        String
+  presentedAt     DateTime
+  /// Client-asserted. Never used to establish order, spacing or history.
+  claimedAt       DateTime
+  activeMs        Int
+  deviceNow       DateTime?
+  assisted        Boolean
+  guessed         Boolean
+  clientMark      Boolean?
+  /// Server-derived: the server's own marking of the response (the effective mark).
+  correct         Boolean
   misconceptionId String?
-  /// P = counts toward mastery, L = learn-mode check (shown, not counted), X = excluded (assisted or guessed)
-  trust          String
-  assisted       Boolean
-  guessed        Boolean
-  /// Client-claimed time. Untrusted: never used to establish order, spacing or history.
-  claimedAt      DateTime
-  receivedAt     DateTime
-  batch          IngestBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  profile        Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// Server-observed: when the batch reached the server.
+  receivedAt      DateTime
+  batch           IngestBatch            @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  profile         Profile                @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  verifications   EvidenceVerification[]
 
   @@index([profileId, ingestSeq])
+  @@index([profileId, receivedAt])
+}
+
+/// Append-only server decisions about each record (SAD 14.11.4). The latest row is effective.
+/// Re-verification, withdrawal and an audited release of a held record each add a row.
+model EvidenceVerification {
+  id           Int      @id @default(autoincrement())
+  evidenceId   String   @db.Uuid
+  rulesVersion String
+  verifiedAt   DateTime
+  /// P = promptly received, L = late received, X = held or excluded
+  trustLevel   String
+  /// eligible | excluded | held
+  status       String
+  reasons      String[]
+  lowerBound   DateTime
+  upperBound   DateTime
+  evidence     Evidence @relation(fields: [evidenceId], references: [evidenceId], onDelete: Cascade)
+
+  @@index([evidenceId, id])
+}
+
+/// Append-only log of mastery state changes per profile and objective.
+model ProgressTransition {
+  id            Int      @id @default(autoincrement())
+  profileId     String   @db.Uuid
+  objectiveId   String
+  fromState     String
+  toState       String
+  reasonCode    String
+  /// ingest | late_evidence
+  trigger       String
+  paramsVersion String
+  at            DateTime
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, objectiveId, id])
 }

@@ -18,13 +18,27 @@ export async function syncOutbox(store: LocalStore, api: ApiClient): Promise<Syn
             record,
         ),
       });
-      await store.markSynced(
-        response.results.map((r) => ({
-          evidenceId: r.evidenceId,
-          ...(r.status === 'rejected' ? { rejectedReason: r.reasonCode ?? 'rejected' } : {}),
-        })),
+      // unknown_item with retryable=true stays queued (the pack may not have reached the server yet).
+      // Every other outcome is final: accepted, duplicate, or rejected (parked with its reason).
+      const sentIds = new Set(batch.map((b) => b.evidenceId));
+      const settled = response.results.flatMap((r) =>
+        r.evidenceId === null ||
+        !sentIds.has(r.evidenceId) ||
+        (r.status === 'unknown_item' && r.retryable)
+          ? []
+          : [
+              {
+                evidenceId: r.evidenceId,
+                ...(r.status.startsWith('rejected') || r.status === 'unknown_item'
+                  ? { rejectedReason: r.reasonCode ?? r.status }
+                  : {}),
+              },
+            ],
       );
-      sent += batch.length;
+      await store.markSynced(settled);
+      // Everything left in the batch is retryable: stop now rather than resend it in a tight loop.
+      if (settled.length === 0) return sent > 0 ? 'synced' : 'nothing';
+      sent += settled.length;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return 'unauthorised';
       if (

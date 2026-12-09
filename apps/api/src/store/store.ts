@@ -1,46 +1,94 @@
-import type { ExperienceMode, TrustLevel } from '@chordially/contracts';
+import type {
+  EligibilityStatus,
+  ExperienceMode,
+  MasteryState,
+  TrustLevel,
+} from '@chordially/contracts';
 
+/** What the device reported, plus the server's own marking of it. */
 export interface NewEvidence {
   evidenceId: string;
+  payloadHash: string;
   deviceId: string;
   deviceSeq: number;
   itemId: string;
   packVersion: string;
   mode: ExperienceMode;
   response: string;
-  correct: boolean;
-  misconceptionId: string | null;
-  trust: TrustLevel;
+  presentedAt: Date;
+  claimedAt: Date;
+  activeMs: number;
+  deviceNow: Date | null;
   assisted: boolean;
   guessed: boolean;
-  claimedAt: Date;
+  clientMark: boolean | null;
+  /** Server re-mark (effective mark). */
+  correct: boolean;
+  misconceptionId: string | null;
 }
+
+export interface VerificationRow {
+  rulesVersion: string;
+  verifiedAt: Date;
+  trustLevel: TrustLevel;
+  status: EligibilityStatus;
+  reasons: string[];
+  lowerBound: Date;
+  upperBound: Date;
+}
+
+export interface NewRecord {
+  evidence: NewEvidence;
+  verification: VerificationRow;
+}
+
 export interface StoredEvidence extends NewEvidence {
   profileId: string;
   batchId: string;
   batchSeq: number;
   ingestSeq: number;
   receivedAt: Date;
+  /** The latest (effective) verification row. */
+  verification: VerificationRow;
 }
+
 export interface IngestOutcome {
   batchId: string;
   inserted: string[];
-  /** Already stored for this profile: a retry. */
+  /** Same id, same payload: a retry. */
   duplicates: string[];
-  /** The evidence id belongs to a different profile. */
+  /** Same id with a different payload, or an id owned by another profile. The original is kept. */
   conflicts: string[];
 }
 
-/** Persistence port. The evidence log is append-only: there is no update or delete. */
+export interface TransitionRow {
+  objectiveId: string;
+  fromState: MasteryState;
+  toState: MasteryState;
+  reasonCode: string;
+  trigger: string;
+  paramsVersion: string;
+  at: Date;
+}
+
+/** Persistence port. The evidence log and verification table are append-only: no update, no delete. */
 export interface Store {
   createProfile(profileId: string, deviceId: string): Promise<void>;
   profileExists(profileId: string): Promise<boolean>;
+  /** When the device credential was registered to this profile, or undefined if it is not registered. */
+  deviceRegisteredAt(profileId: string, deviceId: string): Promise<Date | undefined>;
+  countEvidenceSince(profileId: string, since: Date): Promise<number>;
   ingest(
     profileId: string,
     batchId: string,
-    records: NewEvidence[],
+    records: NewRecord[],
     receivedAt: Date,
   ): Promise<IngestOutcome>;
+  /** Appends a new verification row (re-verification, or an audited release of a held record). */
+  appendVerification(evidenceId: string, row: VerificationRow): Promise<void>;
   listEvidence(profileId: string): Promise<StoredEvidence[]>;
+  lastStates(profileId: string): Promise<Map<string, MasteryState>>;
+  appendTransitions(profileId: string, rows: TransitionRow[]): Promise<void>;
+  listTransitions(profileId: string): Promise<(TransitionRow & { profileId: string })[]>;
   ping(): Promise<void>;
 }

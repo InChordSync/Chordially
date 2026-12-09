@@ -1,11 +1,46 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { countByState, DEFAULT_PARAMS, evaluateObjective } from '@chordially/mastery-engine';
 import type { EngineAttempt } from '@chordially/mastery-engine';
-import type { ProgressResponse } from '@chordially/contracts';
+import type { ObjectiveProgress, ProgressResponse } from '@chordially/contracts';
 import type { Clock } from '../common/clock';
 import { CLOCK, STORE } from '../common/tokens';
 import { ContentRepository } from '../content/content.repository';
-import type { Store } from '../store/store';
+import { RESTRICTIVE_ONLY } from '../evidence/verification';
+import type { Store, StoredEvidence } from '../store/store';
+
+/** Evidence the mastery engine may see: eligible, or ineligible only because of assistance or a guess. */
+export function engineInput(
+  evidence: StoredEvidence[],
+  content: ContentRepository,
+): Map<string, EngineAttempt[]> {
+  const byObjective = new Map<string, EngineAttempt[]>();
+  for (const e of evidence) {
+    const v = e.verification;
+    const usable =
+      v.status === 'eligible' ||
+      (v.status === 'excluded' && v.reasons.every((r) => RESTRICTIVE_ONLY.has(r)));
+    const item = content.item(e.itemId);
+    if (!usable || !item) continue;
+    const attempt: EngineAttempt = {
+      evidenceId: e.evidenceId,
+      itemId: e.itemId,
+      correct: e.correct,
+      assisted: e.assisted,
+      guessed: e.guessed,
+      difficulty: item.difficulty,
+      misconceptionId: e.misconceptionId,
+      targetsMisconceptions: item.targetsMisconceptions,
+      receivedAtMs: e.receivedAt.getTime(),
+      batchSeq: e.batchSeq,
+      ingestSeq: e.ingestSeq,
+      claimedAtMs: e.claimedAt.getTime(),
+      deviceId: e.deviceId,
+      deviceSeq: e.deviceSeq,
+    };
+    byObjective.set(item.objectiveId, [...(byObjective.get(item.objectiveId) ?? []), attempt]);
+  }
+  return byObjective;
+}
 
 @Injectable()
 export class ProgressService {
@@ -15,34 +50,9 @@ export class ProgressService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** Progress is always derived by replaying the evidence log; nothing here is stored or editable. */
-  async forProfile(profileId: string): Promise<ProgressResponse> {
-    const now = this.clock.now();
-    const evidence = await this.store.listEvidence(profileId);
-    const byObjective = new Map<string, EngineAttempt[]>();
-    for (const e of evidence) {
-      if (e.trust === 'L') continue;
-      const item = this.content.item(e.itemId);
-      if (!item) continue;
-      const attempt: EngineAttempt = {
-        evidenceId: e.evidenceId,
-        itemId: e.itemId,
-        correct: e.correct,
-        assisted: e.assisted,
-        guessed: e.guessed,
-        difficulty: item.difficulty,
-        misconceptionId: e.misconceptionId,
-        targetsMisconceptions: item.targetsMisconceptions,
-        receivedAtMs: e.receivedAt.getTime(),
-        batchSeq: e.batchSeq,
-        ingestSeq: e.ingestSeq,
-        claimedAtMs: e.claimedAt.getTime(),
-        deviceId: e.deviceId,
-        deviceSeq: e.deviceSeq,
-      };
-      byObjective.set(item.objectiveId, [...(byObjective.get(item.objectiveId) ?? []), attempt]);
-    }
-    const objectives = this.content.unit.objectives.map((o) => {
+  private async project(profileId: string, now: Date): Promise<ObjectiveProgress[]> {
+    const byObjective = engineInput(await this.store.listEvidence(profileId), this.content);
+    return this.content.unit.objectives.map((o) => {
       const m = evaluateObjective(
         byObjective.get(o.id) ?? [],
         { id: o.id, highestDifficulty: o.highestDifficulty },
@@ -60,11 +70,45 @@ export class ProgressService {
         persistentMisconceptions: m.persistentMisconceptions,
       };
     });
+  }
+
+  /** Progress is always derived by replaying the evidence log; nothing here is stored or editable. */
+  async forProfile(profileId: string): Promise<ProgressResponse> {
+    const now = this.clock.now();
+    const objectives = await this.project(profileId, now);
     return {
       asOf: now.toISOString(),
       paramsVersion: DEFAULT_PARAMS.version,
       objectives,
       counts: countByState(objectives),
     };
+  }
+
+  /** Appends a transition row for every objective whose state changed (O-5: trigger=late_evidence for late records). */
+  async recordTransitions(profileId: string, trigger: 'ingest' | 'late_evidence') {
+    const now = this.clock.now();
+    const objectives = await this.project(profileId, now);
+    const last = await this.store.lastStates(profileId);
+    const rows = objectives.flatMap((o) => {
+      const from = last.get(o.objectiveId) ?? 'not_started';
+      return from === o.state
+        ? []
+        : [
+            {
+              objectiveId: o.objectiveId,
+              fromState: from,
+              toState: o.state,
+              reasonCode: o.reasonCode,
+              trigger,
+              paramsVersion: DEFAULT_PARAMS.version,
+              at: now,
+            },
+          ];
+    });
+    await this.store.appendTransitions(profileId, rows);
+  }
+
+  transitions(profileId: string) {
+    return this.store.listTransitions(profileId);
   }
 }

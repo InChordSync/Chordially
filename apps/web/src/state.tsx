@@ -27,6 +27,10 @@ export interface AnswerInput {
   mode: ExperienceMode;
   assisted: boolean;
   guessed: boolean;
+  /** When the question was shown (ms since epoch). The server bounds-checks it; it is never proof. */
+  presentedAt: number;
+  /** When the learner answered (ms since epoch). Defaults to now. */
+  answeredAt?: number;
 }
 export interface AnswerOutcome extends MarkResult {
   key: ItemKey;
@@ -157,6 +161,9 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       if (!key)
         throw new Error('Answer keys are not on this device yet. Connect once to download them.');
       const marked = mark(key, input.response);
+      const answeredAt = input.answeredAt ?? Date.now();
+      // Elapsed time the question was on screen. A best-effort figure; the server only bounds-checks it.
+      const activeMs = Math.max(0, Math.min(answeredAt - input.presentedAt, 86_400_000));
       if (marked.recognised) {
         await store.addEvidence({
           evidenceId: crypto.randomUUID(),
@@ -168,7 +175,11 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
           response: input.response,
           assisted: input.assisted,
           guessed: input.guessed,
-          answeredAt: new Date().toISOString(),
+          presentedAt: new Date(input.presentedAt).toISOString(),
+          answeredAt: new Date(answeredAt).toISOString(),
+          activeMs,
+          deviceNow: new Date().toISOString(),
+          clientMark: marked.correct,
           correct: marked.correct,
           misconceptionId: marked.misconceptionId,
           synced: 0,
