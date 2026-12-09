@@ -86,6 +86,50 @@ const answers = () =>
     expect((await act(team.author, second.id as string, 'submit')).status).toBe(200);
   });
 
+  it('persists normalised statuses, withholds in-review sources and stores the source-read audit entry', async () => {
+    const src = golden(`sec-${run}`) as unknown as {
+      unit: { status: string };
+      items: { status: string }[];
+    };
+    src.unit.status = 'approved';
+    src.items.forEach((i) => (i.status = 'approved'));
+    const created = await kit.post(`${base}/versions`, team.author, {
+      source: src,
+      reason: 'pg status probe',
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+    const draftRead = await kit.get(`${base}/versions/${id}/source`, team.editor);
+    expect(draftRead.status).toBe(200);
+    expect(draftRead.body.source.unit.status).toBe('draft');
+    expect(draftRead.body.source.items.every((i: { status: string }) => i.status === 'draft')).toBe(
+      true,
+    );
+    expect(draftRead.headers['cache-control']).toBe('no-store');
+
+    await act(team.author, id, 'submit');
+    // The editor holds content.edit and content.review; the source is still withheld from them.
+    expect((await kit.get(`${base}/versions/${id}/source`, team.editor)).status).toBe(403);
+    expect((await kit.get(`${base}/versions/${id}/source`, team.author)).status).toBe(200);
+
+    const log = (await kit.get(`/v1/console/audit?targetId=${id}&limit=50`, team.admin)).body
+      .events as { action: string; metadata: Record<string, unknown> }[];
+    const reads = log.filter((e) => e.action === 'content.version.source_read');
+    expect(reads).toHaveLength(2); // the editor's draft read and the author's own read
+    expect(JSON.stringify(reads)).not.toContain('correct');
+    expect(reads[0]?.metadata).toMatchObject({ subjectId: 'mathematics', unitId: UNIT });
+
+    const moved = golden(`sec-${run}-moved`) as unknown as { unit: { id: string } };
+    moved.unit.id = 'mathematics.elsewhere';
+    const refused = await kit.post(`${base}/versions`, team.author, {
+      source: moved,
+      reason: 'pg unit move',
+      basedOn: id,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.title).toBe('unit_mismatch');
+  });
+
   const act = (token: string, id: string, action: string) =>
     kit.post(`${base}/versions/${id}/${action}`, token, { reason: 'lifecycle step' });
   async function publish(label: string) {

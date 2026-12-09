@@ -170,6 +170,128 @@ describe('creating a draft', () => {
   });
 });
 
+describe('source access and hardening', () => {
+  const IN_REVIEW = ver({ id: 'r1', state: 'in_review', authorId: 'someone-else' });
+  const open = async (id: string, versions: VersionSummary[]) =>
+    signInThen(author([role('editor')]), `/studio/authoring/mathematics/${id}`, {
+      studio: { versions },
+    });
+  it('does not offer another author’s version in review as a base, and starts from a readable one', async () => {
+    const view = await signInThen(author([role('editor')]), '/studio/authoring', {
+      studio: { versions: [PUBLISHED, IN_REVIEW] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'New draft from a version' }));
+    const dialog = screen.getByRole('dialog');
+    const select = within(dialog).getByLabelText('Start from') as HTMLSelectElement;
+    const options = within(select).getAllByRole('option') as HTMLOptionElement[];
+    const review = options.find((o) => o.textContent?.includes('in review'))!;
+    expect(review).toBeDisabled();
+    expect(review).toHaveTextContent('only its author can copy it');
+    expect(select.value).toBe('p1');
+    fireEvent.change(within(dialog).getByLabelText('Why this draft?'), {
+      target: { value: 'start a revision' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(view.api.posted).toHaveLength(1));
+    expect(view.api.posted[0]).toMatchObject({ basedOn: 'p1' });
+  });
+  it('cannot create a draft when the only version is another author’s, in review', async () => {
+    await signInThen(author([role('editor')]), '/studio/authoring', {
+      studio: { versions: [IN_REVIEW] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'New draft from a version' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Why this draft?'), {
+      target: { value: 'start a revision' },
+    });
+    expect(within(dialog).getByRole('button', { name: 'Create draft' })).toBeDisabled();
+  });
+  it('opening a version in review by another author shows a clear withheld state, not the source', async () => {
+    await open('r1', [IN_REVIEW]);
+    expect(
+      await screen.findByRole('heading', { name: 'Source withheld during review' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/only its author can open its source/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Editor' })).not.toBeInTheDocument();
+  });
+  it('the author can still open their own version in review', async () => {
+    await open('r1', [{ ...IN_REVIEW, authorId: 'u1' }]);
+    expect(await screen.findByRole('region', { name: 'Editor' })).toBeInTheDocument();
+  });
+  it('explains a 413 on save as a document that is too large', async () => {
+    await signInThen(author(), '/studio/authoring', {
+      studio: {
+        versions: [PUBLISHED],
+        failWrites: { status: 413, title: 'Request body too large' },
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Import unit JSON' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Unit JSON/), {
+      target: { value: JSON.stringify(UNIT) },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Why this draft?'), {
+      target: { value: 'a large import' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Import|Create draft/ }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'larger than the server accepts',
+    );
+  });
+  it('sends the version it was based on, so the server can keep the draft in its unit', async () => {
+    const view = await signInThen(author(), '/studio/authoring', {
+      studio: { versions: [PUBLISHED] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'New draft from a version' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Why this draft?'), {
+      target: { value: 'start the next revision' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(view.api.posted).toHaveLength(1));
+    expect(view.api.posted[0]).toMatchObject({ basedOn: 'p1' });
+  });
+  it('changing the unit id is refused by the server and explained, and nothing is filed', async () => {
+    const view = await signInThen(author(), '/studio/authoring/mathematics/d1', {
+      studio: { versions: [MINE] },
+    });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Jump to' }), {
+      target: { value: 'unit' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /JSON/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Source JSON' }), {
+      target: { value: JSON.stringify({ ...UNIT.unit, id: 'mathematics.other' }) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply JSON' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save draft' });
+    fireEvent.change(within(dialog).getByLabelText('What changed?'), {
+      target: { value: 'try another unit id' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("can't change its unit id");
+    expect(view.api.posted).toHaveLength(0);
+  });
+  it('warns when newer versions of the unit exist, and says nothing is overwritten', async () => {
+    const NEWER = ver({
+      id: 'n1',
+      state: 'draft',
+      authorId: 'someone-else',
+      createdAt: '2026-12-08T10:00:00.000Z',
+    });
+    await signInThen(author(), '/studio/authoring/mathematics/d1', {
+      studio: { versions: [MINE, NEWER] },
+    });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Jump to' }), {
+      target: { value: 'item:Q1.1' },
+    });
+    fireEvent.change(textbox('Question stem'), { target: { value: 'Another stem' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save draft' });
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Nothing is overwritten');
+  });
+});
+
 describe('version detail', () => {
   it('opens a published version read-only, with its checks and a way to start a new draft', async () => {
     await signInThen(author(), '/studio/authoring/mathematics/p1', {

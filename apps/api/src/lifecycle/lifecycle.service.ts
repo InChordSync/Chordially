@@ -14,7 +14,7 @@ import { canonical, sha256Hex } from '../common/canonical';
 import type { Clock } from '../common/clock';
 import { fromZod } from '../common/problem.filter';
 import { CLOCK, CONTENT_STORE } from '../common/tokens';
-import { analyse, buildReleasePack, buildView, parseSource } from './analysis';
+import { analyse, buildReleasePack, buildView, parseSource, withStatus } from './analysis';
 import { ReleaseConflict } from './content.store';
 import type {
   BlindSolveRecord,
@@ -80,12 +80,23 @@ export class LifecycleService {
     actorId: string,
     input: unknown,
     reason: string,
+    basedOn?: string,
   ): Promise<VersionRecord> {
     const parsed = parseSource(input);
     if (!parsed.success) throw fromZod(parsed.error);
-    const source = parsed.data as UnitSource;
+    // A new version is a draft, so its content is a draft whatever the document claims about itself.
+    const source = withStatus(parsed.data as UnitSource, 'draft');
     // The route's subject is what RBAC checked, so the content must belong to it.
     if (source.unit.subject.id !== subjectId) throw new BadRequestException('subject_mismatch');
+    // A draft made by editing an existing version stays in that version's unit: the unit id is not editable.
+    let siblings = 0;
+    if (basedOn) {
+      const parent = await this.load(subjectId, basedOn);
+      if (parent.unitId !== source.unit.id) throw new BadRequestException('unit_mismatch');
+      siblings = (await this.store.listVersions(subjectId)).filter(
+        (v) => v.unitId === parent.unitId && v.createdAt > parent.createdAt,
+      ).length;
+    }
     const rec: VersionRecord = {
       id: randomUUID(),
       subjectId,
@@ -93,7 +104,7 @@ export class LifecycleService {
       label: source.unit.packVersion,
       state: 'draft',
       contentHash: sha256Hex(canonical(source)),
-      source: parsed.data,
+      source,
       validation: analyse(source),
       authorId: actorId,
       createdAt: this.clock.now(),
@@ -114,6 +125,7 @@ export class LifecycleService {
         label: rec.label,
         contentHash: rec.contentHash,
         validationOk: rec.validation.ok,
+        ...(basedOn ? { basedOn, newerVersionsAtSave: siblings } : {}),
       }),
     );
     return rec;
@@ -130,6 +142,28 @@ export class LifecycleService {
       this.store.listNotes(id),
     ]);
     return { version, solves, notes };
+  }
+
+  /**
+   * The stored source, answer keys included. While a version is in review only its author may read it, so a reviewer
+   * who also holds content.edit cannot learn the keys they are about to be tested on. Every read is audited, by
+   * reference to the version only: never its content. The audit entry is written before the source is released, so a
+   * failed write means no read.
+   */
+  async readSource(subjectId: string, actorId: string, id: string) {
+    const v = await this.load(subjectId, id);
+    if (v.state === 'in_review' && v.authorId !== actorId)
+      throw new ForbiddenException('source_withheld_in_review');
+    await this.audit.record({
+      actorType: 'staff',
+      actorId,
+      action: 'content.version.source_read',
+      targetType: 'content_version',
+      targetId: id,
+      reason: null,
+      metadata: { subjectId, unitId: v.unitId, state: v.state, contentHash: v.contentHash },
+    });
+    return v.source;
   }
 
   /** The unit as a solver sees it: questions only, no keys and no solutions. */
