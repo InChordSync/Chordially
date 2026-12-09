@@ -5,7 +5,11 @@ import type {
   BlindSolveRecord,
   ContentStore,
   Environment,
+  FindingPatch,
+  FindingRecord,
   NoteRecord,
+  ReviewOutcome,
+  ReviewRecord,
   PointerRecord,
   ReleaseChange,
   ReleaseRecord,
@@ -17,6 +21,8 @@ export class MemoryContentStore implements ContentStore {
   private versions = new Map<string, VersionRecord>();
   private solves: BlindSolveRecord[] = [];
   private notes: NoteRecord[] = [];
+  private reviews: ReviewRecord[] = [];
+  private findings: FindingRecord[] = [];
   private releases = new Map<string, ReleaseRecord>();
   private pointers = new Map<string, PointerRecord>();
 
@@ -71,6 +77,44 @@ export class MemoryContentStore implements ContentStore {
   }
   async listNotes(versionId: string) {
     return this.notes.filter((n) => n.versionId === versionId);
+  }
+
+  async startReview(rec: ReviewRecord, audit: NewAudit) {
+    const existing = this.reviews.find(
+      (r) => r.versionId === rec.versionId && r.reviewerId === rec.reviewerId,
+    );
+    if (existing) return { review: { ...existing }, created: false };
+    this.reviews.push({ ...rec });
+    await this.audit(audit);
+    return { review: { ...rec }, created: true };
+  }
+  async listReviews(versionId: string) {
+    return this.reviews.filter((r) => r.versionId === versionId).map((r) => ({ ...r }));
+  }
+  async submitReview(id: string, outcome: ReviewOutcome, at: Date, audit: NewAudit) {
+    const r = this.reviews.find((x) => x.id === id);
+    if (!r || r.status !== 'in_progress') return false;
+    r.status = 'submitted';
+    r.outcome = outcome;
+    r.submittedAt = at;
+    await this.audit(audit);
+    return true;
+  }
+  async addFinding(rec: FindingRecord, audit: NewAudit) {
+    this.findings.push({ ...rec });
+    await this.audit(audit);
+  }
+  async updateFinding(id: string, patch: FindingPatch, at: Date, audit: NewAudit) {
+    const f = this.findings.find((x) => x.id === id);
+    const review =
+      f && this.reviews.find((r) => r.versionId === f.versionId && r.reviewerId === f.reviewerId);
+    if (!f || !review || review.status !== 'in_progress') return false;
+    Object.assign(f, patch, { updatedAt: at });
+    await this.audit(audit);
+    return true;
+  }
+  async listFindings(versionId: string) {
+    return this.findings.filter((f) => f.versionId === versionId).map((f) => ({ ...f }));
   }
 
   async getRelease(id: string) {

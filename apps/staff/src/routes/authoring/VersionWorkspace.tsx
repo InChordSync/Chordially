@@ -31,6 +31,7 @@ import {
   UnitEditor,
 } from './editors';
 import { allEntities, Outline } from './Outline';
+import { FeedbackPanel } from './Feedback';
 import { Preview } from './Preview';
 
 interface Loaded {
@@ -226,6 +227,13 @@ function Workspace({
           This version is <b>{STATE_LABEL[version.state].toLowerCase()}</b> and cannot be changed.
           Use “Edit as new draft” to start a new version from it; this one stays as it is.
         </div>
+      ) : null}
+      {isAuthor && version.state !== 'draft' ? (
+        <FeedbackPanel
+          subjectId={subjectId}
+          versionId={version.id}
+          titleOf={(kind, id) => `${KIND_LABEL[kind as keyof typeof KIND_LABEL] ?? kind} ${id}`}
+        />
       ) : null}
       {!isAuthor && version.state === 'draft' ? (
         <div className="alert info" role="status">

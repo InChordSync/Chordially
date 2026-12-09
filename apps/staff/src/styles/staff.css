@@ -1198,3 +1198,17 @@ ul.plain {
 .tree .tree-link .n {
   float: right;
 }
+
+/* L1.3: review queue rows and card heads stack on narrow screens instead of overflowing */
+@media (max-width: 599px) {
+  .ver-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-head {
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .segmented {
+    flex-wrap: wrap;
+  }
+}

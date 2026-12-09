@@ -1,0 +1,174 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, goInApp, signInUi, test } from './fixtures';
+
+const unitDir = join(process.cwd(), '../../content/mathematics/quadratic-equations');
+const items = JSON.parse(readFileSync(join(unitDir, 'items.json'), 'utf8')) as {
+  id: string;
+  bank: string;
+  responseType: string;
+  choices?: { id: string; correct: boolean }[];
+  accepted?: { value: number }[];
+}[];
+const main = items.filter((i) => i.bank === 'main');
+
+/** The author drafts from the seeded unit, saves and submits it, and returns the workspace path. */
+async function submitDraft(page: Page, note: string) {
+  await page
+    .getByRole('navigation', { name: 'Studio navigation' })
+    .getByRole('link', { name: 'Authoring' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Quadratic equations' })).toBeVisible();
+  await page.getByRole('button', { name: 'New draft from a version' }).click();
+  await page.getByLabel('Why this draft?').fill(note);
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('region', { name: 'Editor' })).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  await page.getByRole('button', { name: 'Submit for review' }).first().click();
+  await page.getByLabel('Note for the reviewer').fill('ready for review');
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit for review' }).click();
+  await expect(page.getByText(/is in review and cannot be changed/)).toBeVisible();
+  return { path, versionId: path.split('/').pop() as string };
+}
+
+/** Answers every question as the golden unit's author intended; the reviewer's screen never shows the key. */
+async function answerAll(page: Page) {
+  for (const item of main) {
+    const card = page
+      .getByTestId('blind-item')
+      .filter({ hasText: `Question ${item.id}` })
+      .first();
+    if (item.responseType === 'multiple_choice') {
+      const key = (item.choices ?? []).find((c) => c.correct)!.id.toUpperCase();
+      await card.getByRole('radio', { name: new RegExp(`^${key}`) }).click();
+    } else {
+      await card.getByLabel(`Your answer for ${item.id}`).fill(String(item.accepted![0]!.value));
+    }
+  }
+}
+
+test.describe('Studio blind review', () => {
+  test('a reviewer solves blind, records findings, submits, and the author sees the feedback', async ({
+    page,
+    browser,
+    staff,
+  }) => {
+    await signInUi(page, await staff('author'));
+    const { path, versionId } = await submitDraft(page, 'e2e: a draft for blind review');
+
+    const rev = await browser.newContext();
+    const rp = await rev.newPage();
+    const seen: { url: string; body: string }[] = [];
+    rp.on('response', async (r) => {
+      if (r.url().includes('/v1/studio/'))
+        seen.push({ url: r.url(), body: await r.text().catch(() => '') });
+    });
+    await rp.goto('/');
+    await signInUi(rp, await staff('reviewer'));
+    await rp
+      .getByRole('navigation', { name: 'Studio navigation' })
+      .getByRole('link', { name: 'Review' })
+      .click();
+    const row = rp.getByRole('list', { name: 'Review queue' }).getByRole('listitem').first();
+    await expect(row).toContainText('Not started');
+    await row.getByRole('link', { name: 'Start review' }).click();
+    await expect(rp.getByRole('heading', { name: /Solve it without seeing/ })).toBeVisible();
+
+    // Nothing on the screen or in what it received names a key.
+    await rp.getByRole('button', { name: 'Start review' }).click();
+    await expect(rp.getByText('In progress', { exact: true }).first()).toBeVisible();
+    await answerAll(rp);
+    await rp.getByRole('button', { name: 'Submit my solve' }).click();
+    await expect(rp.getByText(/agreed with/)).toBeVisible();
+    await expect(rp.getByText('Differs from the key')).toHaveCount(0);
+
+    await rp.getByTestId('blind-item').first().getByRole('button', { name: 'Add finding' }).click();
+    await rp
+      .getByLabel('What did you find?')
+      .fill('The wording of this question could be tighter.');
+    await rp.getByLabel('Severity').selectOption('minor');
+    await rp.getByRole('dialog').getByRole('button', { name: 'Save finding' }).click();
+    await expect(rp.getByRole('list', { name: 'Your findings' })).toContainText('tighter');
+    await rp.getByRole('button', { name: 'Add', exact: true }).click();
+    await rp.getByLabel(/Private note/).check();
+    await rp.getByLabel('What did you find?').fill('PRIVATE-REVIEWER-NOTE');
+    await rp.getByRole('dialog').getByRole('button', { name: 'Save finding' }).click();
+    await expect(rp.getByText('Private note', { exact: true })).toBeVisible();
+
+    await rp.getByRole('button', { name: 'Submit review' }).first().click();
+    await rp.getByRole('dialog').getByRole('button', { name: 'Submit review' }).click();
+    await expect(rp.getByText(/complete, no blocking findings/)).toBeVisible();
+
+    const wire = seen.map((s) => s.body).join('\n');
+    for (const leak of ['correctChoiceId', '"accepted"', 'solutionHtml', '"correct"'])
+      expect(wire, leak).not.toContain(leak);
+    expect(seen.some((s) => s.url.includes('/source'))).toBe(false);
+    await expect(rp.locator('body')).not.toContainText('correctChoiceId');
+
+    // The author sees the outcome and the shared finding, never the private note.
+    await goInApp(page, path);
+    const panel = page.getByRole('region', { name: 'Review feedback' });
+    await panel.getByRole('button', { name: 'Refresh' }).click();
+    await expect(panel).toContainText('Complete');
+    await expect(panel).toContainText('Reviewer 1');
+    await expect(panel).toContainText('tighter');
+    await expect(page.locator('body')).not.toContainText('PRIVATE-REVIEWER-NOTE');
+    void versionId;
+    await rev.close();
+  });
+
+  test('an author cannot review their own version, even with the editor role', async ({
+    page,
+    staff,
+  }) => {
+    await signInUi(page, await staff('editor'));
+    const { versionId } = await submitDraft(page, 'e2e: editor drafts and submits');
+    await goInApp(page, `/studio/review/mathematics/${versionId}`);
+    await expect(
+      page.getByRole('heading', { name: 'You cannot review your own version' }),
+    ).toBeVisible();
+    await expect(page.getByTestId('blind-item')).toHaveCount(0);
+    // Their own queue never lists it.
+    await goInApp(page, '/studio/review');
+    await expect(
+      page.getByRole('list', { name: 'Review queue' }).getByRole('link', { name: /Start review/ }),
+    ).toHaveCount(0);
+  });
+
+  test('an author-role user is refused the review screens', async ({ page, staff }) => {
+    await signInUi(page, await staff('author'));
+    await goInApp(page, '/studio/review');
+    await expect(page.getByRole('heading', { name: 'Review queue' })).toHaveCount(0);
+  });
+});
+
+for (const [name, width, height] of [
+  ['desktop', 1360, 900],
+  ['tablet', 820, 1180],
+  ['mobile', 390, 844],
+] as const) {
+  test(`review queue and workspace never overflow horizontally at ${name} (${width}px)`, async ({
+    page,
+    browser,
+    staff,
+  }) => {
+    await signInUi(page, await staff('author'));
+    await submitDraft(page, 'e2e: responsive review check');
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const rp = await ctx.newPage();
+    await rp.goto('/');
+    await signInUi(rp, await staff('reviewer'));
+    await goInApp(rp, '/studio/review');
+    await expect(rp.getByRole('heading', { name: 'Review queue' })).toBeVisible();
+    const overflow = () =>
+      rp.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    expect(await overflow(), 'queue overflows').toBeLessThanOrEqual(0);
+    await rp.getByRole('link', { name: 'Start review' }).first().click();
+    await expect(rp.getByTestId('blind-item').first()).toBeVisible();
+    expect(await overflow(), 'workspace overflows').toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+}

@@ -57,6 +57,87 @@ export interface VersionSummary {
   createdAt: string;
   submittedAt: string | null;
 }
+export type ReviewLabel = 'not_started' | 'in_progress' | 'returned' | 'complete';
+export interface ReviewQueueRow {
+  id: string;
+  unitId: string;
+  label: string;
+  state: VersionState;
+  submittedAt: string | null;
+  validation: { ok: boolean; problems: number };
+  review: ReviewLabel;
+  solved: boolean;
+}
+export interface BlindItem {
+  id: string;
+  objectiveId: string;
+  difficulty: string;
+  responseType: 'multiple_choice' | 'numeric';
+  stemHtml: string;
+  choices?: { id: string; html: string }[];
+}
+export interface BlindView {
+  versionId: string;
+  contentHash: string;
+  unit: {
+    id: string;
+    title: string;
+    objectives: { id: string; title: string; titleHtml: string }[];
+    lessons: {
+      id: string;
+      title: string;
+      sections: { title: string; html: string }[];
+      workedExamples: { id: string; promptHtml: string; answeredHtml: string }[];
+    }[];
+    misconceptions: { id: string; label: string }[];
+  };
+  items: BlindItem[];
+}
+export type LocationKind = 'unit' | 'item' | 'lesson' | 'example' | 'misconception';
+export type Category = 'accuracy' | 'clarity' | 'notation' | 'pedagogy' | 'other';
+export type Severity = 'blocking' | 'major' | 'minor' | 'suggestion';
+export interface Finding {
+  id: string;
+  locationKind: LocationKind;
+  locationId: string;
+  category: Category;
+  severity: Severity;
+  text: string;
+  visibility: 'author' | 'internal';
+  resolved: boolean;
+  createdAt: string;
+}
+export interface SolveResult {
+  contentHash: string;
+  total: number;
+  matched: number;
+  covered: number;
+  required: number;
+  mismatchedItemIds: string[];
+  clean: boolean;
+}
+export interface MyReview {
+  versionId: string;
+  contentHash: string;
+  state: VersionState;
+  status: ReviewLabel;
+  outcome: 'clean' | 'changes_requested' | null;
+  startedAt: string | null;
+  submittedAt: string | null;
+  solve: SolveResult | null;
+  attempts: number;
+  findings: Finding[];
+}
+export interface Feedback {
+  versionId: string;
+  status: ReviewLabel;
+  reviews: {
+    label: string;
+    outcome: 'clean' | 'changes_requested';
+    submittedAt: string;
+    findings: Omit<Finding, 'visibility' | 'createdAt'>[];
+  }[];
+}
 export interface VersionDetail {
   version: VersionSummary;
   solves: { id: string; solverId: string }[];
@@ -180,6 +261,60 @@ export class StaffApi {
     return this.post<{ state: VersionState }>(
       `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/submit`,
       { reason },
+    );
+  }
+  reviewQueue(subjectId: string) {
+    return this.call<{ reviews: ReviewQueueRow[] }>(`${this.subject(subjectId)}/review-queue`);
+  }
+  /** The server's key-free representation of a version. There is no fallback to the source. */
+  blindView(subjectId: string, id: string) {
+    return this.call<BlindView>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/blind-view`,
+    );
+  }
+  private review(subjectId: string, id: string) {
+    return `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/review`;
+  }
+  myReview(subjectId: string, id: string) {
+    return this.call<MyReview>(this.review(subjectId, id));
+  }
+  startReview(subjectId: string, id: string) {
+    return this.post<MyReview>(this.review(subjectId, id));
+  }
+  /** Only the answers go to the server, with the hash of the content shown; marking is the server's. */
+  solve(subjectId: string, id: string, answers: Record<string, string>, contentHash: string) {
+    return this.post<SolveResult>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/blind-solves`,
+      { answers, contentHash },
+    );
+  }
+  addFinding(
+    subjectId: string,
+    id: string,
+    f: Pick<
+      Finding,
+      'locationKind' | 'locationId' | 'category' | 'severity' | 'text' | 'visibility'
+    >,
+  ) {
+    return this.post<Finding>(`${this.review(subjectId, id)}/findings`, f);
+  }
+  updateFinding(
+    subjectId: string,
+    id: string,
+    findingId: string,
+    change: Partial<Pick<Finding, 'category' | 'severity' | 'text' | 'visibility' | 'resolved'>>,
+  ) {
+    return this.post<Finding>(
+      `${this.review(subjectId, id)}/findings/${encodeURIComponent(findingId)}`,
+      change,
+    );
+  }
+  submitReview(subjectId: string, id: string) {
+    return this.post<MyReview>(`${this.review(subjectId, id)}/submit`);
+  }
+  feedback(subjectId: string, id: string) {
+    return this.call<Feedback>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/feedback`,
     );
   }
   releases(subjectId: string) {

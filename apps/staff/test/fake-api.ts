@@ -1,4 +1,11 @@
-import type { Assignment, Me, VersionSummary } from '../src/lib/api';
+import type {
+  Assignment,
+  Feedback,
+  Finding,
+  Me,
+  ReviewLabel,
+  VersionSummary,
+} from '../src/lib/api';
 import type { UnitSource } from '../src/lib/unit';
 
 export interface FakeUser {
@@ -134,6 +141,10 @@ export function createFakeApi(
     studioFails?: boolean;
     /** Make a write fail with this status and title, to test error handling. */
     failWrites?: { status: number; title: string };
+    /** What the author's feedback route returns. */
+    feedback?: Feedback;
+    /** Fail review queue reads with this status. */
+    queueFails?: number;
     /** Delay version reads, to test loading states. */
     latencyMs?: number;
   } = {},
@@ -147,6 +158,45 @@ export function createFakeApi(
       (r) => ['author', 'editor', 'platform_admin'].includes(r.role) && r.role !== 'platform_admin',
     );
 
+  /** The one reviewer's work, by version: what the real server stores per reviewer. */
+  const reviews = new Map<
+    string,
+    {
+      status: 'in_progress' | 'submitted';
+      outcome: string | null;
+      findings: Finding[];
+      solves: number;
+      lastSolve: unknown;
+    }
+  >();
+  const canReview = (user: FakeUser) =>
+    user.roles.some((r) => ['reviewer', 'sme', 'editor'].includes(r.role));
+  const labelOf = (id: string): ReviewLabel => {
+    const r = reviews.get(id);
+    return !r
+      ? 'not_started'
+      : r.status === 'in_progress'
+        ? 'in_progress'
+        : r.outcome === 'clean'
+          ? 'complete'
+          : 'returned';
+  };
+  const mineOf = (id: string) => {
+    const v = versions.get(id) as VersionSummary;
+    const r = reviews.get(id);
+    return {
+      versionId: id,
+      contentHash: v.contentHash,
+      state: v.state,
+      status: labelOf(id),
+      outcome: r?.outcome ?? null,
+      startedAt: r ? '2026-12-08T10:00:00.000Z' : null,
+      submittedAt: r?.status === 'submitted' ? '2026-12-08T11:00:00.000Z' : null,
+      solve: r?.lastSolve ?? null,
+      attempts: r?.solves ?? 0,
+      findings: r?.findings ?? [],
+    };
+  };
   const sessions = new Map<string, Session>();
   const calls: string[] = [];
   /** Bodies of accepted create-version requests. */
@@ -203,6 +253,158 @@ export function createFakeApi(
     if (!session.mfaVerified) return problem(403, 'mfa_required');
     if (url.startsWith('/v1/studio/')) {
       if (opts.studioFails) return problem(500, 'Internal server error');
+      const rv = url.match(
+        /^\/v1\/studio\/subjects\/([^/]+)\/(?:(review-queue)|versions\/([^/]+)\/(blind-view|review|blind-solves|feedback)(?:\/(findings|submit)(?:\/([^/]+))?)?)$/,
+      );
+      if (rv) {
+        const [, subject, queue, id, what, sub, fid] = rv;
+        if (subject !== 'mathematics') return problem(403, 'forbidden');
+        if (queue) {
+          if (opts.queueFails) return problem(opts.queueFails, 'forbidden');
+          if (!canReview(user)) return problem(403, 'forbidden');
+          return json(200, {
+            reviews: [...versions.values()]
+              .filter((v) => v.authorId !== 'u1' && (v.state === 'in_review' || reviews.has(v.id)))
+              .map((v) => ({
+                id: v.id,
+                unitId: v.unitId,
+                label: v.label,
+                state: v.state,
+                submittedAt: v.submittedAt,
+                validation: { ok: v.validation.ok, problems: v.validation.problems.length },
+                review: labelOf(v.id),
+                solved: (reviews.get(v.id)?.solves ?? 0) > 0,
+              })),
+          });
+        }
+        const v = versions.get(id as string);
+        if (!v) return problem(404, 'Version not found');
+        if (what === 'feedback') {
+          if (v.authorId !== 'u1') return problem(403, 'only_author_may_read_feedback');
+          return json(
+            200,
+            opts.feedback ?? { versionId: v.id, status: 'not_started', reviews: [] },
+          );
+        }
+        if (!canReview(user)) return problem(403, 'forbidden');
+        if (v.authorId === 'u1') return problem(403, 'two_person_rule');
+        const src = sources.get(v.id) as UnitSource;
+        if (what === 'blind-view')
+          return json(200, {
+            versionId: v.id,
+            contentHash: v.contentHash,
+            unit: {
+              id: src.unit.id,
+              title: src.unit.title,
+              objectives: src.unit.objectives.map((o) => ({
+                id: o.id,
+                title: o.title,
+                titleHtml: o.title,
+              })),
+              lessons: src.lessons.map((l) => ({
+                id: l.id,
+                title: l.title,
+                sections: l.sections.map((x) => ({ title: x.title, html: x.body })),
+                workedExamples: src.workedExamples
+                  .filter((w) => l.workedExampleIds.includes(w.id))
+                  .map((w) => ({ id: w.id, promptHtml: w.prompt, answeredHtml: w.answered })),
+              })),
+              misconceptions: src.misconceptions,
+            },
+            items: src.items
+              .filter((i) => i.bank === 'main')
+              .map((i) => ({
+                id: i.id,
+                objectiveId: i.objectiveId,
+                difficulty: i.difficulty,
+                responseType: i.responseType,
+                stemHtml: i.stem,
+                ...(i.responseType === 'multiple_choice'
+                  ? { choices: i.choices.map((c) => ({ id: c.id, html: c.text })) }
+                  : {}),
+              })),
+          });
+        if (what === 'review' && !sub && method === 'GET') return json(200, mineOf(v.id));
+        if (what === 'review' && !sub && method === 'POST') {
+          if (opts.failWrites) return problem(opts.failWrites.status, opts.failWrites.title);
+          if (v.state !== 'in_review') return problem(409, `invalid_transition:${v.state}->review`);
+          if (!reviews.has(v.id))
+            reviews.set(v.id, {
+              status: 'in_progress',
+              outcome: null,
+              findings: [],
+              solves: 0,
+              lastSolve: null,
+            });
+          return json(200, mineOf(v.id));
+        }
+        const r = reviews.get(v.id);
+        if (what === 'blind-solves') {
+          if (opts.failWrites) return problem(opts.failWrites.status, opts.failWrites.title);
+          const b = body as unknown as {
+            answers: Record<string, string>;
+            contentHash?: string;
+            [k: string]: unknown;
+          };
+          if (Object.keys(b).some((k) => !['answers', 'contentHash'].includes(k)))
+            return problem(400, 'Request validation failed');
+          if (!r) return problem(409, 'review_not_started');
+          if (r.solves >= 5) return problem(409, 'blind_solve_attempts_exhausted');
+          const main = src.items.filter((i) => i.bank === 'main');
+          const wrong = main
+            .filter((i) =>
+              i.responseType === 'multiple_choice'
+                ? i.choices.find((c) => c.correct)?.id !== b.answers[i.id]
+                : Number(b.answers[i.id]) !== i.accepted[0]?.value,
+            )
+            .map((i) => i.id);
+          r.solves += 1;
+          r.lastSolve = {
+            contentHash: v.contentHash,
+            total: main.length,
+            matched: main.length - wrong.length,
+            covered: main.length,
+            required: main.length,
+            mismatchedItemIds: wrong,
+            clean: wrong.length === 0,
+          };
+          return json(201, r.lastSolve);
+        }
+        if (what === 'review' && sub === 'findings') {
+          if (!r) return problem(409, 'review_not_started');
+          if (r.status === 'submitted') return problem(409, 'review_already_submitted');
+          if (fid) {
+            const f = r.findings.find((x) => x.id === fid);
+            if (!f) return problem(404, 'Finding not found');
+            Object.assign(f, body);
+            return json(200, f);
+          }
+          const f = {
+            ...(body as unknown as Finding),
+            id: `f${r.findings.length + 1}`,
+            resolved: false,
+            createdAt: '2026-12-08T10:30:00.000Z',
+          };
+          posted.push(f);
+          r.findings.push(f);
+          return json(201, f);
+        }
+        if (what === 'review' && sub === 'submit') {
+          if (!r || r.solves === 0) return problem(409, 'blind_solve_required');
+          if (r.status === 'submitted') return problem(409, 'review_already_submitted');
+          const open = r.findings.some(
+            (f) =>
+              f.visibility === 'author' &&
+              !f.resolved &&
+              ['blocking', 'major'].includes(f.severity),
+          );
+          r.status = 'submitted';
+          r.outcome =
+            (r.lastSolve as { clean: boolean }).clean && !open ? 'clean' : 'changes_requested';
+          return json(200, mineOf(v.id));
+        }
+        return problem(404, 'Not found');
+      }
       const m = url.match(
         /^\/v1\/studio\/subjects\/([^/]+)\/versions(?:\/([^/]+?)(?:\/(source|submit))?)?$/,
       );

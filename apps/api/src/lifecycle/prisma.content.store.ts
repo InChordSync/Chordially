@@ -7,7 +7,11 @@ import type {
   BlindSolveRecord,
   ContentStore,
   Environment,
+  FindingPatch,
+  FindingRecord,
   NoteRecord,
+  ReviewOutcome,
+  ReviewRecord,
   PointerRecord,
   ReleaseChange,
   ReleaseRecord,
@@ -138,6 +142,72 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
     return (
       await this.db.contentNote.findMany({ where: { versionId }, orderBy: { createdAt: 'asc' } })
     ).map((n) => ({ ...n, source: n.source as 'human' | 'ai' }));
+  }
+
+  private toReview(r: Prisma.ContentReviewGetPayload<object>): ReviewRecord {
+    return {
+      ...r,
+      status: r.status as ReviewRecord['status'],
+      outcome: r.outcome as ReviewOutcome | null,
+    };
+  }
+  async startReview(rec: ReviewRecord, audit: NewAudit) {
+    try {
+      await this.db.$transaction([
+        this.db.contentReview.create({ data: rec }),
+        this.db.auditEvent.create({ data: auditData(audit) }),
+      ]);
+      return { review: rec, created: true };
+    } catch (e) {
+      // The (version, reviewer) unique key: a concurrent or repeated start returns the review that exists.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        const r = await this.db.contentReview.findUniqueOrThrow({
+          where: { versionId_reviewerId: { versionId: rec.versionId, reviewerId: rec.reviewerId } },
+        });
+        return { review: this.toReview(r), created: false };
+      }
+      throw e;
+    }
+  }
+  async listReviews(versionId: string) {
+    return (
+      await this.db.contentReview.findMany({ where: { versionId }, orderBy: { startedAt: 'asc' } })
+    ).map((r) => this.toReview(r));
+  }
+  async submitReview(id: string, outcome: ReviewOutcome, at: Date, audit: NewAudit) {
+    return this.db.$transaction(async (tx) => {
+      const n = await tx.contentReview.updateMany({
+        where: { id, status: 'in_progress' },
+        data: { status: 'submitted', outcome, submittedAt: at },
+      });
+      if (n.count === 0) return false;
+      await tx.auditEvent.create({ data: auditData(audit) });
+      return true;
+    });
+  }
+  async addFinding(rec: FindingRecord, audit: NewAudit) {
+    await this.db.$transaction([
+      this.db.contentFinding.create({ data: rec }),
+      this.db.auditEvent.create({ data: auditData(audit) }),
+    ]);
+  }
+  async updateFinding(id: string, patch: FindingPatch, at: Date, audit: NewAudit) {
+    return this.db.$transaction(async (tx) => {
+      const f = await tx.contentFinding.findUnique({ where: { id } });
+      if (!f) return false;
+      const open = await tx.contentReview.count({
+        where: { versionId: f.versionId, reviewerId: f.reviewerId, status: 'in_progress' },
+      });
+      if (open === 0) return false;
+      await tx.contentFinding.update({ where: { id }, data: { ...patch, updatedAt: at } });
+      await tx.auditEvent.create({ data: auditData(audit) });
+      return true;
+    });
+  }
+  async listFindings(versionId: string) {
+    return (
+      await this.db.contentFinding.findMany({ where: { versionId }, orderBy: { createdAt: 'asc' } })
+    ).map((f) => f as FindingRecord);
   }
 
   async getRelease(id: string) {

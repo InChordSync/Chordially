@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { mark } from '@chordially/assessment-core';
+import { PackUnit } from '@chordially/contracts';
 import type { UnitSource } from '@chordially/content-tools';
 import { AuditService } from '../audit/audit.service';
 import { canonical, sha256Hex } from '../common/canonical';
@@ -30,6 +31,8 @@ import { ACTIONS, gate, TRANSITIONS } from './rules';
 import type { BlindSolveSummary, LifecycleAction } from './rules';
 
 const MAIN = 'main';
+/** Independent solves one reviewer may record for one version. */
+export const MAX_SOLVE_ATTEMPTS = 5;
 
 export const summarise = (s: BlindSolveRecord): BlindSolveSummary => ({
   solverId: s.solverId,
@@ -166,13 +169,34 @@ export class LifecycleService {
     return v.source;
   }
 
-  /** The unit as a solver sees it: questions only, no keys and no solutions. */
-  async blindView(subjectId: string, id: string) {
+  /**
+   * The unit as a solver sees it: the learner-facing lessons and questions, no keys and no solutions. The author has
+   * the source and so never reviews their own version through this route.
+   */
+  async blindView(subjectId: string, actorId: string, id: string) {
     const v = await this.load(subjectId, id);
+    if (v.authorId === actorId) throw new ForbiddenException('two_person_rule');
     if (!v.validation.ok) throw new ConflictException('validation_failed');
+    const pack = buildReleasePack(v.source, v.createdAt);
+    const unit = PackUnit.parse(
+      JSON.parse(
+        (pack.publicFiles.find((f) => f.path === 'unit.json') as { content: string }).content,
+      ),
+    );
     return {
       versionId: v.id,
       contentHash: v.contentHash,
+      unit: {
+        id: unit.id,
+        title: unit.title,
+        objectives: unit.objectives.map((o) => ({
+          id: o.id,
+          title: o.title,
+          titleHtml: o.titleHtml,
+        })),
+        lessons: unit.lessons,
+        misconceptions: unit.misconceptions,
+      },
       items: buildView(v.source as UnitSource, v.createdAt).items.filter((i) => i.bank === MAIN),
     };
   }
@@ -186,12 +210,20 @@ export class LifecycleService {
     actorId: string,
     id: string,
     answers: Record<string, string>,
+    expectedHash?: string,
   ) {
     const v = await this.load(subjectId, id);
+    // The solve belongs to exactly the content the reviewer was shown.
+    if (expectedHash && expectedHash !== v.contentHash)
+      throw new ConflictException('version_changed');
     if (v.state !== 'in_review')
       throw new ConflictException(`invalid_transition:${v.state}->blind_solve`);
     if (actorId === v.authorId) throw new ForbiddenException('two_person_rule');
     if (!v.validation.ok) throw new ConflictException('validation_failed');
+    // Marking feedback names the items that disagreed, so attempts are limited: it cannot be used to search for keys.
+    const attempts = (await this.store.listBlindSolves(id)).filter((s) => s.solverId === actorId);
+    if (attempts.length >= MAX_SOLVE_ATTEMPTS)
+      throw new ConflictException('blind_solve_attempts_exhausted');
     const view = buildView(v.source as UnitSource, v.createdAt);
     const main = view.items.filter((i) => i.bank === MAIN);
     const mainIds = new Set(main.map((i) => i.id));
