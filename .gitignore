@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build-content/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.vite/
+apps/web/dev-dist/
+apps/web/public/content/

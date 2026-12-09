@@ -1,0 +1,50 @@
+import { DynamicModule, Global, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import type { Clock } from './common/clock';
+import { CLOCK, CONFIG } from './common/tokens';
+import type { AppConfig } from './config/config';
+import { ContentModule } from './content/content.module';
+import { EvidenceModule } from './evidence/evidence.module';
+import { HealthModule } from './health/health.module';
+import { ProfilesModule } from './profiles/profiles.module';
+import { ProgressModule } from './progress/progress.module';
+import { StoreModule } from './store/store.module';
+
+@Global()
+@Module({})
+class CoreModule {
+  static forRoot(config: AppConfig, clock: Clock): DynamicModule {
+    return {
+      module: CoreModule,
+      providers: [
+        { provide: CONFIG, useValue: config },
+        { provide: CLOCK, useValue: clock },
+      ],
+      exports: [CONFIG, CLOCK],
+    };
+  }
+}
+
+@Module({})
+export class AppModule {
+  static register(config: AppConfig, clock: Clock): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        CoreModule.forRoot(config, clock),
+        ThrottlerModule.forRoot([
+          { name: 'default', ttl: 60_000, limit: config.RATE_LIMIT_PER_MINUTE },
+          { name: 'profiles', ttl: 60_000, limit: config.PROFILE_RATE_LIMIT_PER_MINUTE },
+        ]),
+        StoreModule,
+        ContentModule,
+        ProfilesModule,
+        EvidenceModule,
+        ProgressModule,
+        HealthModule,
+      ],
+      providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+    };
+  }
+}

@@ -1,0 +1,121 @@
+[
+  {
+    "id": "WE1.1",
+    "objectiveId": "QE1",
+    "faded": false,
+    "prompt": "Write $3x^2 - 7 = 4x$ in standard form.\n1. Subtract $4x$ from both sides: $3x^2 - 4x - 7 = 0$.\n2. Read off: $a = 3$, $b = -4$, $c = -7$.",
+    "answered": "Write $3x^2 - 7 = 4x$ in standard form.\n1. Subtract $4x$ from both sides: $3x^2 - 4x - 7 = 0$.\n2. Read off: $a = 3$, $b = -4$, $c = -7$."
+  },
+  {
+    "id": "WE1.2",
+    "objectiveId": "QE1",
+    "faded": true,
+    "prompt": "Write $3x(x+1) = 2 - x$ in standard form.\n1. Expand the left side: $3x^2 + ▢x$.\n2. Add $x$ to both sides and subtract 2: $3x^2 + ▢x - ▢ = 0$.\n3. $a=3$, $b=▢$, $c=▢$.",
+    "answered": "Write $3x(x+1) = 2 - x$ in standard form.\n1. Expand the left side: $3x^2 + ▢x$ [3].\n2. Add $x$ to both sides and subtract 2: $3x^2 + ▢x - ▢ = 0$ [4, 2].\n3. $a=3$, $b=▢$, $c=▢$ [4, −2]."
+  },
+  {
+    "id": "WE2.1",
+    "objectiveId": "QE2",
+    "faded": false,
+    "prompt": "Solve $x^2 - 7x + 12 = 0$.\n1. Find two numbers that **multiply to $+12$** and **add to $-7$**: $-3$ and $-4$.\n2. Factorise: $(x-3)(x-4) = 0$.\n3. Set each factor to zero: $x = 3$ or $x = 4$.\n4. Check: $9 - 21 + 12 = 0$ ✓; $16 - 28 + 12 = 0$ ✓.",
+    "answered": "Solve $x^2 - 7x + 12 = 0$.\n1. Find two numbers that **multiply to $+12$** and **add to $-7$**: $-3$ and $-4$.\n2. Factorise: $(x-3)(x-4) = 0$.\n3. Set each factor to zero: $x = 3$ or $x = 4$.\n4. Check: $9 - 21 + 12 = 0$ ✓; $16 - 28 + 12 = 0$ ✓."
+  },
+  {
+    "id": "WE2.2",
+    "objectiveId": "QE2",
+    "faded": false,
+    "prompt": "Solve $x^2 = -5x$.\n1. Make one side 0: $x^2 + 5x = 0$. **Don't divide by $x$**, because $x$ might be 0.\n2. Factorise: $x(x+5) = 0$.\n3. So $x = 0$ or $x = -5$.",
+    "answered": "Solve $x^2 = -5x$.\n1. Make one side 0: $x^2 + 5x = 0$. **Don't divide by $x$**, because $x$ might be 0.\n2. Factorise: $x(x+5) = 0$.\n3. So $x = 0$ or $x = -5$."
+  },
+  {
+    "id": "WE2.3",
+    "objectiveId": "QE2",
+    "faded": true,
+    "prompt": "Solve $3x^2 - x - 2 = 0$.\n1. $a \\times c = 3 \\times (-2) = ▢$. We need two numbers that multiply to $-6$ and add to $-1$: ▢ and ▢.\n2. Split the middle term: $3x^2 - 3x + 2x - 2 = 0$.\n3. Group: $3x(x-1) + 2(x-1) = 0$, so $(3x+2)(x-1) = 0$.\n4. $3x + 2 = 0 \\Rightarrow x = ▢$ [$-\\tfrac23$]. $\\;x - 1 = 0 \\Rightarrow x = ▢$.",
+    "answered": "Solve $3x^2 - x - 2 = 0$.\n1. $a \\times c = 3 \\times (-2) = ▢$ [−6]. We need two numbers that multiply to $-6$ and add to $-1$: ▢ and ▢ [−3, 2].\n2. Split the middle term: $3x^2 - 3x + 2x - 2 = 0$.\n3. Group: $3x(x-1) + 2(x-1) = 0$, so $(3x+2)(x-1) = 0$.\n4. $3x + 2 = 0 \\Rightarrow x = ▢$ [$-\\tfrac23$]. $\\;x - 1 = 0 \\Rightarrow x = ▢$ [1]."
+  },
+  {
+    "id": "WE3.1",
+    "objectiveId": "QE3",
+    "faded": false,
+    "prompt": "Solve $x^2 - 6x + 4 = 0$ by completing the square.\n1. $x^2 - 6x = -4$.\n2. Half of $-6$ is $-3$, and $(-3)^2 = 9$. Add 9 to **both** sides: $x^2 - 6x + 9 = 5$.\n3. $(x-3)^2 = 5$.\n4. $x - 3 = \\pm\\sqrt5$.\n5. $x = 3 \\pm \\sqrt5$.",
+    "answered": "Solve $x^2 - 6x + 4 = 0$ by completing the square.\n1. $x^2 - 6x = -4$.\n2. Half of $-6$ is $-3$, and $(-3)^2 = 9$. Add 9 to **both** sides: $x^2 - 6x + 9 = 5$.\n3. $(x-3)^2 = 5$.\n4. $x - 3 = \\pm\\sqrt5$.\n5. $x = 3 \\pm \\sqrt5$."
+  },
+  {
+    "id": "WE3.2",
+    "objectiveId": "QE3",
+    "faded": false,
+    "prompt": "Solve $3x^2 + 6x - 2 = 0$.\n1. Divide **every** term by 3: $x^2 + 2x - \\tfrac23 = 0$.\n2. $x^2 + 2x = \\tfrac23$.\n3. Add $1^2 = 1$ to both sides: $(x+1)^2 = \\tfrac53$.\n4. $x + 1 = \\pm\\sqrt{\\tfrac53} = \\pm\\dfrac{\\sqrt{15}}{3}$ (multiply top and bottom inside by 3: $\\sqrt{\\tfrac{15}{9}}$).\n5. $x = -1 \\pm \\dfrac{\\sqrt{15}}{3}$.",
+    "answered": "Solve $3x^2 + 6x - 2 = 0$.\n1. Divide **every** term by 3: $x^2 + 2x - \\tfrac23 = 0$.\n2. $x^2 + 2x = \\tfrac23$.\n3. Add $1^2 = 1$ to both sides: $(x+1)^2 = \\tfrac53$.\n4. $x + 1 = \\pm\\sqrt{\\tfrac53} = \\pm\\dfrac{\\sqrt{15}}{3}$ (multiply top and bottom inside by 3: $\\sqrt{\\tfrac{15}{9}}$).\n5. $x = -1 \\pm \\dfrac{\\sqrt{15}}{3}$."
+  },
+  {
+    "id": "WE3.3",
+    "objectiveId": "QE3",
+    "faded": true,
+    "prompt": "Write $x^2 + 6x - 2$ as $(x+p)^2 + q$.\n1. Half of 6 is ▢; its square is ▢.\n2. $x^2 + 6x - 2 = (x+3)^2 - ▢ - 2$.\n3. $= (x+3)^2 - ▢$.",
+    "answered": "Write $x^2 + 6x - 2$ as $(x+p)^2 + q$.\n1. Half of 6 is ▢ [3]; its square is ▢ [9].\n2. $x^2 + 6x - 2 = (x+3)^2 - ▢ - 2$ [9].\n3. $= (x+3)^2 - ▢$ [11]."
+  },
+  {
+    "id": "WE4.1",
+    "objectiveId": "QE4",
+    "faded": false,
+    "prompt": "Solve $x^2 + 6x - 3 = 0$.\n1. $a = 1$, $b = 6$, $c = -3$.\n2. $b^2 - 4ac = 36 - 4(1)(-3) = 36 + 12 = 48$.\n3. Simplify the surd: $\\sqrt{48} = \\sqrt{16 \\times 3} = 4\\sqrt3$.\n4. $x = \\dfrac{-6 \\pm 4\\sqrt3}{2} = \\dfrac{-6}{2} \\pm \\dfrac{4\\sqrt3}{2} = -3 \\pm 2\\sqrt3$.\n5. **Notice:** both the $-6$ and the $4\\sqrt3$ were divided by 2.",
+    "answered": "Solve $x^2 + 6x - 3 = 0$.\n1. $a = 1$, $b = 6$, $c = -3$.\n2. $b^2 - 4ac = 36 - 4(1)(-3) = 36 + 12 = 48$.\n3. Simplify the surd: $\\sqrt{48} = \\sqrt{16 \\times 3} = 4\\sqrt3$.\n4. $x = \\dfrac{-6 \\pm 4\\sqrt3}{2} = \\dfrac{-6}{2} \\pm \\dfrac{4\\sqrt3}{2} = -3 \\pm 2\\sqrt3$.\n5. **Notice:** both the $-6$ and the $4\\sqrt3$ were divided by 2."
+  },
+  {
+    "id": "WE4.2",
+    "objectiveId": "QE4",
+    "faded": false,
+    "prompt": "Solve $2x^2 - 7x + 2 = 0$, correct to 2 decimal places.\n1. $a = 2$, $b = -7$, $c = 2$.\n2. $b^2 - 4ac = 49 - 16 = 33$.\n3. $x = \\dfrac{7 \\pm \\sqrt{33}}{4}$. Since $\\sqrt{33} \\approx 5.7446$, $x \\approx \\dfrac{12.7446}{4} = 3.19$ or $x \\approx \\dfrac{1.2554}{4} = 0.31$.\n4. **Round only at the last step.**",
+    "answered": "Solve $2x^2 - 7x + 2 = 0$, correct to 2 decimal places.\n1. $a = 2$, $b = -7$, $c = 2$.\n2. $b^2 - 4ac = 49 - 16 = 33$.\n3. $x = \\dfrac{7 \\pm \\sqrt{33}}{4}$. Since $\\sqrt{33} \\approx 5.7446$, $x \\approx \\dfrac{12.7446}{4} = 3.19$ or $x \\approx \\dfrac{1.2554}{4} = 0.31$.\n4. **Round only at the last step.**"
+  },
+  {
+    "id": "WE4.3",
+    "objectiveId": "QE4",
+    "faded": true,
+    "prompt": "Solve $3x^2 + 5x - 4 = 0$, exact.\n1. $a=3$, $b=▢$, $c=▢$.\n2. $b^2 - 4ac = 25 - 4(3)(▢) = 25 + ▢ = ▢$.\n3. $x = \\dfrac{-5 \\pm \\sqrt{▢}}{▢}$.",
+    "answered": "Solve $3x^2 + 5x - 4 = 0$, exact.\n1. $a=3$, $b=▢$, $c=▢$ [5, −4].\n2. $b^2 - 4ac = 25 - 4(3)(▢) = 25 + ▢ = ▢$ [−4, 48, 73].\n3. $x = \\dfrac{-5 \\pm \\sqrt{▢}}{▢}$ [73, 6]."
+  },
+  {
+    "id": "WE5.1",
+    "objectiveId": "QE5",
+    "faded": false,
+    "prompt": "Form the equation with roots $-1$ and $6$.\n1. The factors are $(x+1)$ and $(x-6)$.\n2. Multiply: $x^2 - 6x + x - 6 = x^2 - 5x - 6$.\n3. The equation is $x^2 - 5x - 6 = 0$.",
+    "answered": "Form the equation with roots $-1$ and $6$.\n1. The factors are $(x+1)$ and $(x-6)$.\n2. Multiply: $x^2 - 6x + x - 6 = x^2 - 5x - 6$.\n3. The equation is $x^2 - 5x - 6 = 0$."
+  },
+  {
+    "id": "WE5.2",
+    "objectiveId": "QE5",
+    "faded": true,
+    "prompt": "Form the equation with roots $5$ and $-\\tfrac23$.\n1. Root $5 \\to (x-5)$. Root $-\\tfrac23 \\to (3x+▢)$.\n2. $(x-5)(3x+2) = 3x^2 + 2x - 15x - 10 = 3x^2 - ▢x - 10$.",
+    "answered": "Form the equation with roots $5$ and $-\\tfrac23$.\n1. Root $5 \\to (x-5)$. Root $-\\tfrac23 \\to (3x+▢)$ [2].\n2. $(x-5)(3x+2) = 3x^2 + 2x - 15x - 10 = 3x^2 - ▢x - 10$ [13]."
+  },
+  {
+    "id": "WE6.1",
+    "objectiveId": "QE6",
+    "faded": false,
+    "prompt": "A rectangular plot is 4 m longer than it is wide. Its area is 60 m². Find the width.\n1. **Let** the width be $w$ m, so the length is $(w+4)$ m.\n2. **Equation:** $w(w+4) = 60 \\Rightarrow w^2 + 4w - 60 = 0$.\n3. **Solve:** $(w+10)(w-6) = 0$, so $w = -10$ or $w = 6$.\n4. **Sense-check:** a width cannot be negative, so the width is **6 m** (length 10 m, and $6 \\times 10 = 60$ ✓).",
+    "answered": "A rectangular plot is 4 m longer than it is wide. Its area is 60 m². Find the width.\n1. **Let** the width be $w$ m, so the length is $(w+4)$ m.\n2. **Equation:** $w(w+4) = 60 \\Rightarrow w^2 + 4w - 60 = 0$.\n3. **Solve:** $(w+10)(w-6) = 0$, so $w = -10$ or $w = 6$.\n4. **Sense-check:** a width cannot be negative, so the width is **6 m** (length 10 m, and $6 \\times 10 = 60$ ✓)."
+  },
+  {
+    "id": "WE6.2",
+    "objectiveId": "QE6",
+    "faded": true,
+    "prompt": "A ball's height is $h = 30t - 5t^2$ metres after $t$ seconds. When is it 40 m high?\n1. $30t - 5t^2 = 40 \\Rightarrow 5t^2 - 30t + 40 = 0 \\Rightarrow t^2 - ▢t + 8 = 0$.\n2. $(t-2)(t-▢) = 0$.\n3. **Both roots make sense:** at $t = 2$ s on the way up, and $t = ▢$ s on the way down.",
+    "answered": "A ball's height is $h = 30t - 5t^2$ metres after $t$ seconds. When is it 40 m high?\n1. $30t - 5t^2 = 40 \\Rightarrow 5t^2 - 30t + 40 = 0 \\Rightarrow t^2 - ▢t + 8 = 0$ [6].\n2. $(t-2)(t-▢) = 0$ [4].\n3. **Both roots make sense:** at $t = 2$ s on the way up, and $t = ▢$ s on the way down [4]."
+  },
+  {
+    "id": "WE7.1",
+    "objectiveId": "QE7",
+    "faded": false,
+    "prompt": "Nature of the roots of $x^2 - 6x + 9 = 0$?\n1. $\\Delta = 36 - 36 = 0$.\n2. One repeated root: $x = 3$.",
+    "answered": "Nature of the roots of $x^2 - 6x + 9 = 0$?\n1. $\\Delta = 36 - 36 = 0$.\n2. One repeated root: $x = 3$."
+  },
+  {
+    "id": "WE7.2",
+    "objectiveId": "QE7",
+    "faded": true,
+    "prompt": "Find $k$ so that $4x^2 + kx + 1 = 0$ has equal roots.\n1. Equal roots means $\\Delta = ▢$.\n2. $k^2 - 4(4)(1) = 0 \\Rightarrow k^2 = ▢$.\n3. $k = ▢$ [±4]. **Both signs work.**",
+    "answered": "Find $k$ so that $4x^2 + kx + 1 = 0$ has equal roots.\n1. Equal roots means $\\Delta = ▢$ [0].\n2. $k^2 - 4(4)(1) = 0 \\Rightarrow k^2 = ▢$ [16].\n3. $k = ▢$ [±4]. **Both signs work.**"
+  }
+]

@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// An anonymous learner profile. No personal data is held in R0.
+model Profile {
+  id        String        @id @db.Uuid
+  createdAt DateTime      @default(now())
+  devices   Device[]
+  batches   IngestBatch[]
+  evidence  Evidence[]
+}
+
+model Device {
+  id        String   @id @db.Uuid
+  profileId String   @db.Uuid
+  createdAt DateTime @default(now())
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+/// One accepted upload. Records in a batch were received together (co-received).
+model IngestBatch {
+  id          String     @id @db.Uuid
+  seq         Int        @unique @default(autoincrement())
+  profileId   String     @db.Uuid
+  receivedAt  DateTime
+  recordCount Int
+  profile     Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  evidence    Evidence[]
+
+  @@index([profileId])
+}
+
+/// Append-only evidence log. Rows are never updated; progress is derived by replaying them.
+model Evidence {
+  evidenceId     String      @id @db.Uuid
+  ingestSeq      Int         @unique @default(autoincrement())
+  batchId        String      @db.Uuid
+  profileId      String      @db.Uuid
+  deviceId       String      @db.Uuid
+  deviceSeq      Int
+  itemId         String
+  packVersion    String
+  mode           String
+  response       String
+  correct        Boolean
+  misconceptionId String?
+  /// P = counts toward mastery, L = learn-mode check (shown, not counted), X = excluded (assisted or guessed)
+  trust          String
+  assisted       Boolean
+  guessed        Boolean
+  /// Client-claimed time. Untrusted: never used to establish order, spacing or history.
+  claimedAt      DateTime
+  receivedAt     DateTime
+  batch          IngestBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  profile        Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, ingestSeq])
+}

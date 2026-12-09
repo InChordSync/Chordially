@@ -1,0 +1,229 @@
+import { z } from 'zod';
+
+/** Shared, versioned contracts between the content pipeline, the API and the web app. */
+
+export const Id = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9._-]+$/, 'identifiers use letters, digits, dot, underscore or dash');
+
+export const Difficulty = z.enum(['easy', 'intermediate', 'challenging']);
+export type Difficulty = z.infer<typeof Difficulty>;
+export const DIFFICULTY_RANK: Record<Difficulty, number> = {
+  easy: 1,
+  intermediate: 2,
+  challenging: 3,
+};
+
+export const ResponseType = z.enum(['multiple_choice', 'numeric']);
+export type ResponseType = z.infer<typeof ResponseType>;
+export const ExperienceMode = z.enum(['learn', 'practise', 'exam']);
+export type ExperienceMode = z.infer<typeof ExperienceMode>;
+export const ItemKind = z.enum(['procedural', 'conceptual', 'application']);
+export const ItemBank = z.enum(['main', 'mock']);
+export const ReviewStatus = z.enum(['draft', 'in_review', 'approved']);
+
+// ---------------------------------------------------------------- content pack (built output)
+
+export const PackObjective = z.object({
+  id: Id,
+  title: z.string(),
+  titleHtml: z.string(),
+  evidenceTier: z.string(),
+  extension: z.boolean(),
+  /** Derived from the main-bank items: the hardest difficulty available for the objective. */
+  highestDifficulty: Difficulty,
+  itemIds: z.array(Id),
+});
+export type PackObjective = z.infer<typeof PackObjective>;
+
+export const PackLesson = z.object({
+  id: Id,
+  objectiveId: Id,
+  title: z.string(),
+  sections: z.array(z.object({ title: z.string(), html: z.string() })),
+  workedExamples: z.array(
+    z.object({ id: Id, faded: z.boolean(), promptHtml: z.string(), answeredHtml: z.string() }),
+  ),
+  checkItemIds: z.array(Id),
+  watchOutFor: z.array(z.object({ id: Id, label: z.string() })),
+});
+export type PackLesson = z.infer<typeof PackLesson>;
+
+export const PackExamSet = z.object({
+  id: Id,
+  title: z.string(),
+  durationMinutes: z.number().int().positive(),
+  itemIds: z.array(Id).min(1),
+});
+
+export const PackUnit = z.object({
+  id: Id,
+  subject: z.object({ id: Id, name: z.string() }),
+  title: z.string(),
+  locale: z.string(),
+  status: ReviewStatus,
+  statusNote: z.string(),
+  packVersion: z.string(),
+  objectives: z.array(PackObjective).min(1),
+  lessons: z.array(PackLesson),
+  examSets: z.array(PackExamSet),
+  misconceptions: z.array(z.object({ id: Id, label: z.string() })),
+});
+export type PackUnit = z.infer<typeof PackUnit>;
+
+export const PackItem = z.object({
+  id: Id,
+  objectiveId: Id,
+  difficulty: Difficulty,
+  kind: ItemKind,
+  bank: ItemBank,
+  responseType: ResponseType,
+  stemHtml: z.string(),
+  choices: z.array(z.object({ id: Id, html: z.string() })).optional(),
+  targetsMisconceptions: z.array(Id),
+  status: ReviewStatus,
+});
+export type PackItem = z.infer<typeof PackItem>;
+export const PackItems = z.object({ items: z.array(PackItem) });
+
+const FollowUp = z.object({ stemHtml: z.string(), answerHtml: z.string() }).nullable();
+const NumericTarget = z.object({ value: z.number().finite(), tolerance: z.number().nonnegative() });
+
+/** Answer keys live in their own pack file, so payload and key can be distributed separately. */
+export const ItemKey = z.discriminatedUnion('responseType', [
+  z.object({
+    itemId: Id,
+    responseType: z.literal('multiple_choice'),
+    correctChoiceId: Id,
+    choices: z.record(z.object({ whyHtml: z.string().nullable(), misconceptionId: Id.nullable() })),
+    solutionHtml: z.string().nullable(),
+    followUp: FollowUp,
+  }),
+  z.object({
+    itemId: Id,
+    responseType: z.literal('numeric'),
+    accepted: z.array(NumericTarget).min(1),
+    commonWrong: z.array(NumericTarget.extend({ misconceptionId: Id })),
+    solutionHtml: z.string().nullable(),
+    followUp: FollowUp,
+  }),
+]);
+export type ItemKey = z.infer<typeof ItemKey>;
+export const PackKeys = z.object({ keys: z.array(ItemKey) });
+
+export const PackManifest = z.object({
+  packId: Id,
+  unitId: Id,
+  subjectId: Id,
+  packVersion: z.string(),
+  schemaVersion: z.literal(1),
+  builtAt: z.string().datetime(),
+  status: ReviewStatus,
+  files: z.array(
+    z.object({ path: z.string(), sha256: z.string().length(64), bytes: z.number().int() }),
+  ),
+  /** SHA-256 over the sorted "path:sha256" lines. Signing is added before general availability. */
+  contentHash: z.string().length(64),
+});
+export type PackManifest = z.infer<typeof PackManifest>;
+
+// ---------------------------------------------------------------- evidence
+
+export const MAX_EVIDENCE_BATCH = 200;
+
+export const EvidenceRecord = z.object({
+  evidenceId: z.string().uuid(),
+  deviceId: z.string().uuid(),
+  deviceSeq: z.number().int().nonnegative(),
+  itemId: Id,
+  packVersion: z.string().max(64),
+  mode: ExperienceMode,
+  /** The learner's response: a choice id, or the text typed for a numeric item. */
+  response: z.string().max(100),
+  /** Client claims. The server re-marks the response and can only be restricted by these flags. */
+  assisted: z.boolean(),
+  guessed: z.boolean(),
+  /** Client-claimed time. Never used to establish order, spacing or history (SAD §14.11). */
+  answeredAt: z.string().datetime({ offset: true }),
+});
+export type EvidenceRecord = z.infer<typeof EvidenceRecord>;
+
+export const IngestRequest = z.object({
+  records: z.array(EvidenceRecord).min(1).max(MAX_EVIDENCE_BATCH),
+});
+export type IngestRequest = z.infer<typeof IngestRequest>;
+
+export const TrustLevel = z.enum(['P', 'L', 'X']);
+export type TrustLevel = z.infer<typeof TrustLevel>;
+
+export const IngestResult = z.object({
+  evidenceId: z.string().uuid(),
+  status: z.enum(['accepted', 'duplicate', 'rejected']),
+  trust: TrustLevel.optional(),
+  reasonCode: z.string().optional(),
+  serverCorrect: z.boolean().optional(),
+});
+export type IngestResult = z.infer<typeof IngestResult>;
+export const IngestResponse = z.object({
+  batchId: z.string().uuid(),
+  receivedAt: z.string().datetime(),
+  results: z.array(IngestResult),
+});
+export type IngestResponse = z.infer<typeof IngestResponse>;
+
+// ---------------------------------------------------------------- progress
+
+export const MasteryState = z.enum([
+  'not_started',
+  'learning',
+  'practising',
+  'mastered',
+  'secure',
+  'needs_review',
+]);
+export type MasteryState = z.infer<typeof MasteryState>;
+
+export const ObjectiveProgress = z.object({
+  objectiveId: Id,
+  state: MasteryState,
+  /** FR-314: a plain-language reason for the state. */
+  reason: z.string(),
+  reasonCode: z.string(),
+  qualifyingAttempts: z.number().int(),
+  correctInWindow: z.number().int(),
+  windowSize: z.number().int(),
+  /** Receipt-order evidence supports a higher state only through client-claimed order. */
+  provisionalUpgrade: z.boolean(),
+  persistentMisconceptions: z.array(Id),
+});
+export type ObjectiveProgress = z.infer<typeof ObjectiveProgress>;
+
+export const ProgressResponse = z.object({
+  asOf: z.string().datetime(),
+  paramsVersion: z.string(),
+  objectives: z.array(ObjectiveProgress),
+  /** FR-317: counts of objectives by state, never an averaged percentage. */
+  counts: z.record(z.number().int()),
+});
+export type ProgressResponse = z.infer<typeof ProgressResponse>;
+
+// ---------------------------------------------------------------- profiles and errors
+
+export const CreateProfileRequest = z.object({ deviceId: z.string().uuid() });
+export const CreateProfileResponse = z.object({
+  profileId: z.string().uuid(),
+  token: z.string(),
+  expiresAt: z.string().datetime(),
+});
+export type CreateProfileResponse = z.infer<typeof CreateProfileResponse>;
+
+export const ProblemDetails = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string().optional(),
+  errors: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+});
+export type ProblemDetails = z.infer<typeof ProblemDetails>;
