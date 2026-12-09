@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { EvidenceRecord, PackItems, PackManifest, PackUnit } from '../src';
 
-const pub = join(__dirname, '../../../apps/web/public/content');
+const pub = join(__dirname, '../../../build-content/public');
 const load = (n: string) => JSON.parse(readFileSync(join(pub, `${n}.json`), 'utf8'));
 
 /**

@@ -1,18 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { z } from 'zod';
 import { pathToFileURL } from 'node:url';
 import type { SubjectExtension } from '@chordially/extension-sdk';
 import { buildPack, ContentValidationError } from './build';
 import type { ExtensionValidator } from './build';
-import {
-  SourceItem,
-  SourceLesson,
-  SourceMisconceptions,
-  SourceUnit,
-  SourceWorkedExample,
-} from './source';
-import type { UnitSource } from './source';
+import { loadUnitSource } from './load';
 
 function arg(name: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -20,9 +12,6 @@ function arg(name: string): string {
   if (!v) throw new Error(`missing --${name}`);
   return resolve(v);
 }
-const read = <T extends z.ZodTypeAny>(dir: string, file: string, schema: T): z.infer<T> =>
-  schema.parse(JSON.parse(readFileSync(join(dir, file), 'utf8')));
-
 /** Extensions are loaded by path, so this tool stays subject-blind: it knows the SDK contract, not any subject. */
 function args(name: string): string[] {
   const out: string[] = [];
@@ -43,13 +32,7 @@ async function loadExtensions(paths: string[]): Promise<SubjectExtension[]> {
 
 async function main() {
   const dir = arg('unit');
-  const source: UnitSource = {
-    unit: read(dir, 'unit.json', SourceUnit),
-    items: read(dir, 'items.json', z.array(SourceItem)),
-    lessons: read(dir, 'lessons.json', z.array(SourceLesson)),
-    workedExamples: read(dir, 'worked-examples.json', z.array(SourceWorkedExample)),
-    misconceptions: read(dir, 'misconceptions.json', SourceMisconceptions),
-  };
+  const source = loadUnitSource(dir);
   const epoch = process.env['SOURCE_DATE_EPOCH'];
   // Subject extensions gate publication: the subject's checks must pass for every item in the unit.
   const extensions = await loadExtensions(args('extension'));

@@ -16,8 +16,20 @@ const schema = z
           .map((s) => s.trim())
           .filter(Boolean),
       ),
-    PACK_PUBLIC_DIR: z.string().min(1),
-    PACK_KEYS_DIR: z.string().min(1),
+    /** Which environment's release pointer this deployment serves to learners. Never taken from a request. */
+    CONTENT_ENVIRONMENT: z.enum(['staging', 'production']).default('production'),
+    /** The unit the R0 learner app serves and marks against. */
+    ACTIVE_SUBJECT_ID: z.string().min(1).default('mathematics'),
+    ACTIVE_UNIT_ID: z.string().min(1).default('mathematics.quadratic-equations'),
+    /**
+     * Development and test only: publishes the unit source in this directory as release 1 on both pointers when the
+     * unit has none, through an audited system action. Refused in production.
+     */
+    CONTENT_SEED_DIR: z
+      .string()
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+    CONTENT_SEED_PUBLISHED_AT: z.string().datetime().optional(),
     STORE: z.enum(['prisma', 'memory']).default('prisma'),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     EVIDENCE_RECEIPT_WINDOW_MINUTES: z.coerce.number().positive().default(10),
@@ -40,6 +52,13 @@ const schema = z
         code: 'custom',
         path: ['DATABASE_URL'],
         message: 'DATABASE_URL is required when STORE=prisma',
+      });
+    if (c.NODE_ENV === 'production' && c.CONTENT_SEED_DIR)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CONTENT_SEED_DIR'],
+        message:
+          'CONTENT_SEED_DIR is not allowed in production: content reaches learners only through the lifecycle',
       });
     if (c.NODE_ENV === 'production' && c.STORE === 'memory')
       ctx.addIssue({

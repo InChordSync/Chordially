@@ -10,24 +10,53 @@ export interface LoadedPack {
   items: Map<string, PackItem>;
 }
 
-/** Loads the content pack, preferring the network and falling back to the on-device copy when offline. */
+/** The R0 learner app serves one unit. Overridable at build time for other deployments. */
+export const ACTIVE_UNIT = {
+  subjectId: import.meta.env?.['VITE_SUBJECT_ID'] ?? 'mathematics',
+  unitId: import.meta.env?.['VITE_UNIT_ID'] ?? 'mathematics.quadratic-equations',
+};
+
+/** A manifest whose release sequence is lower than one this device already accepted (SAD 16.13). */
+export class PackRollbackError extends Error {
+  constructor(
+    readonly offered: number,
+    readonly accepted: number,
+  ) {
+    super(`Release sequence ${offered} is lower than the accepted ${accepted}`);
+  }
+}
+
+const sequenceOf = (raw: unknown): number =>
+  PackManifest.safeParse((raw as { manifest?: unknown } | undefined)?.manifest).data?.release
+    ?.sequence ?? 0;
+
+/**
+ * Loads the content pack of the release the server says is live, preferring the network and falling back to the
+ * on-device copy when offline or when the download is refused. Files are named by release, so a response can only be
+ * the live release's, and a lower release sequence than the stored one is never accepted.
+ */
 export async function loadPack(
   store: LocalStore,
   fetchFn: typeof fetch = (...a) => fetch(...a),
 ): Promise<LoadedPack> {
   try {
-    // Files are read as text so the hash is taken over exactly the bytes that were served.
-    const get = async (name: string) => {
-      const res = await fetchFn(`/content/${name}.json`, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`pack ${name}: ${res.status}`);
+    const root = `/v1/content/${ACTIVE_UNIT.subjectId}/${ACTIVE_UNIT.unitId}`;
+    const get = async (path: string) => {
+      const res = await fetchFn(`${root}/${path}`, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`pack ${path}: ${res.status}`);
+      // Read as text so the hash is taken over exactly the bytes that were served.
       return res.text();
     };
-    const [manifestText, unitText, itemsText] = await Promise.all([
-      get('manifest'),
-      get('unit'),
-      get('items'),
+    const manifest = PackManifest.parse(JSON.parse(await get('manifest')));
+    if (!manifest.release) throw new Error('pack manifest does not name a release');
+    const accepted = sequenceOf(await store.get('pack'));
+    if (manifest.release.sequence < accepted)
+      throw new PackRollbackError(manifest.release.sequence, accepted);
+    const base = `releases/${manifest.release.id}/files`;
+    const [unitText, itemsText] = await Promise.all([
+      get(`${base}/unit.json`),
+      get(`${base}/items.json`),
     ]);
-    const manifest = PackManifest.parse(JSON.parse(manifestText));
     // A pack that fails verification is never stored or used; the last verified copy stays in place.
     await verifyPackFiles(manifest, { 'unit.json': unitText, 'items.json': itemsText });
     const raw = { manifest, unit: JSON.parse(unitText), items: JSON.parse(itemsText) };

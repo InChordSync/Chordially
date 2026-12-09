@@ -5,13 +5,14 @@ import type { ObjectiveProgress, ProgressResponse } from '@chordially/contracts'
 import type { Clock } from '../common/clock';
 import { CLOCK, STORE } from '../common/tokens';
 import { ContentRepository } from '../content/content.repository';
+import type { ActiveContent } from '../content/content.repository';
 import { RESTRICTIVE_ONLY } from '../evidence/verification';
 import type { Store, StoredEvidence } from '../store/store';
 
 /** Evidence the mastery engine may see: eligible, or ineligible only because of assistance or a guess. */
 export function engineInput(
   evidence: StoredEvidence[],
-  content: ContentRepository,
+  content: ActiveContent,
 ): Map<string, EngineAttempt[]> {
   const byObjective = new Map<string, EngineAttempt[]>();
   for (const e of evidence) {
@@ -51,8 +52,10 @@ export class ProgressService {
   ) {}
 
   private async project(profileId: string, now: Date): Promise<ObjectiveProgress[]> {
-    const byObjective = engineInput(await this.store.listEvidence(profileId), this.content);
-    return this.content.unit.objectives.map((o) => {
+    const active = await this.content.active();
+    if (!active) return [];
+    const byObjective = engineInput(await this.store.listEvidence(profileId), active);
+    return active.unit.objectives.map((o) => {
       const m = evaluateObjective(
         byObjective.get(o.id) ?? [],
         { id: o.id, highestDifficulty: o.highestDifficulty },

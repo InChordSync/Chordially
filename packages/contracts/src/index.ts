@@ -126,6 +126,17 @@ export const PackManifest = z.object({
   ),
   /** SHA-256 over the sorted "path:sha256" lines. Signing is added before general availability. */
   contentHash: z.string().length(64),
+  /**
+   * Present on manifests served from a release (SAD 12.7, 16.13): the sequence is the release's own, never an
+   * independent value, and a device must not accept a lower one than it last saw.
+   */
+  release: z
+    .object({
+      id: z.string().uuid(),
+      sequence: z.number().int().min(1),
+      environment: z.enum(['staging', 'production']),
+    })
+    .optional(),
 });
 export type PackManifest = z.infer<typeof PackManifest>;
 
