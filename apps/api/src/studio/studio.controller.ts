@@ -1,14 +1,202 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { z } from 'zod';
 import { Requires } from '../access/decorators';
+import { fromZod } from '../common/problem.filter';
+import type { VersionRecord } from '../lifecycle/content.store';
+import { LifecycleService } from '../lifecycle/lifecycle.service';
+import type { LifecycleAction } from '../lifecycle/rules';
 import { StaffGuard } from '../staff/staff.guard';
+import type { StaffRequest } from '../staff/staff.guard';
+import type { StaffContext } from '../staff/staff.service';
 
-/** Studio API surface. Every route needs MFA plus a permission in the subject's scope. */
-@Controller('v1/studio')
+const Reason = z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500);
+const WithReason = z.object({ reason: Reason }).strict();
+const CreateVersion = z.object({ source: z.unknown(), reason: Reason }).strict();
+const Solve = z
+  .object({ answers: z.record(z.string().min(1).max(64), z.string().max(200)) })
+  .strict();
+const Note = z
+  .object({ source: z.enum(['human', 'ai']), text: z.string().trim().min(1).max(4000) })
+  .strict();
+const Pointer = z
+  .object({ unitId: z.string().min(1).max(128), releaseId: z.string().uuid(), reason: Reason })
+  .strict();
+
+const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
+  const r = schema.safeParse(value);
+  if (!r.success) throw fromZod(r.error);
+  return r.data;
+};
+const actor = (req: StaffRequest) => (req.staff as StaffContext).staff.id;
+/** Lists never carry the (large, immutable) source document. */
+const summary = ({ source: _source, ...rest }: VersionRecord) => rest;
+
+/**
+ * Studio API: authoring, review and release of content. Every route needs MFA and a permission in the subject's
+ * scope (the guard reads :subjectId); every state change is gated by the lifecycle rules and audited.
+ */
+@Controller('v1/studio/subjects/:subjectId')
 @UseGuards(StaffGuard)
 export class StudioController {
-  @Get('subjects/:subjectId')
+  constructor(@Inject(LifecycleService) private readonly lifecycle: LifecycleService) {}
+
+  @Get()
   @Requires('content.read')
   subject(@Param('subjectId') subjectId: string) {
     return { subjectId };
+  }
+
+  @Get('versions')
+  @Requires('content.read')
+  async versions(@Param('subjectId') subjectId: string) {
+    return { versions: (await this.lifecycle.list(subjectId)).map(summary) };
+  }
+
+  @Post('versions')
+  @HttpCode(201)
+  @Requires('content.edit')
+  async create(
+    @Param('subjectId') subjectId: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    const b = parse(CreateVersion, body);
+    return summary(await this.lifecycle.create(subjectId, actor(req), b.source, b.reason));
+  }
+
+  @Get('versions/:id')
+  @Requires('content.read')
+  async detail(@Param('subjectId') subjectId: string, @Param('id') id: string) {
+    const d = await this.lifecycle.detail(subjectId, id);
+    return { ...d, version: summary(d.version) };
+  }
+
+  @Get('versions/:id/blind-view')
+  @Requires('content.review')
+  blindView(@Param('subjectId') subjectId: string, @Param('id') id: string) {
+    return this.lifecycle.blindView(subjectId, id);
+  }
+
+  @Post('versions/:id/blind-solves')
+  @HttpCode(201)
+  @Requires('content.review')
+  blindSolve(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.lifecycle.blindSolve(subjectId, actor(req), id, parse(Solve, body).answers);
+  }
+
+  @Post('versions/:id/notes')
+  @HttpCode(201)
+  @Requires('content.review')
+  async note(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    const b = parse(Note, body);
+    return this.lifecycle.addNote(subjectId, actor(req), id, b.source, b.text);
+  }
+
+  private act(
+    action: LifecycleAction,
+    subjectId: string,
+    id: string,
+    body: unknown,
+    req: StaffRequest,
+  ) {
+    return this.lifecycle.act(subjectId, actor(req), id, action, parse(WithReason, body).reason);
+  }
+
+  @Post('versions/:id/submit')
+  @HttpCode(200)
+  @Requires('content.edit')
+  submit(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('submit', s, id, body, req);
+  }
+
+  @Post('versions/:id/approve')
+  @HttpCode(200)
+  @Requires('content.review')
+  approve(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('approve', s, id, body, req);
+  }
+
+  @Post('versions/:id/reject')
+  @HttpCode(200)
+  @Requires('content.review')
+  reject(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('reject', s, id, body, req);
+  }
+
+  @Post('versions/:id/publish')
+  @HttpCode(200)
+  @Requires('content.publish')
+  publish(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('publish', s, id, body, req);
+  }
+
+  @Post('versions/:id/withdraw')
+  @HttpCode(200)
+  @Requires('content.publish')
+  withdraw(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('withdraw', s, id, body, req);
+  }
+
+  @Get('releases')
+  @Requires('content.read')
+  releases(@Param('subjectId') subjectId: string) {
+    return this.lifecycle.releases(subjectId);
+  }
+
+  @Post('pointer')
+  @HttpCode(204)
+  @Requires('content.publish')
+  async pointer(
+    @Param('subjectId') subjectId: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    const b = parse(Pointer, body);
+    await this.lifecycle.movePointer(subjectId, actor(req), b.unitId, b.releaseId, b.reason);
   }
 }

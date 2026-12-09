@@ -38,9 +38,15 @@ importers:
       '@chordially/assessment-core':
         specifier: workspace:*
         version: link:../../packages/assessment-core
+      '@chordially/content-tools':
+        specifier: workspace:*
+        version: link:../../packages/content-tools
       '@chordially/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@chordially/extension-math':
+        specifier: workspace:*
+        version: link:../../packages/extension-math
       '@chordially/mastery-engine':
         specifier: workspace:*
         version: link:../../packages/mastery-engine

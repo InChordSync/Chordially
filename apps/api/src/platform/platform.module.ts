@@ -1,9 +1,12 @@
 import { Global, Module } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
-import { CONFIG, PLATFORM_STORE } from '../common/tokens';
+import { CONFIG, CONTENT_STORE, PLATFORM_STORE } from '../common/tokens';
 import type { AppConfig } from '../config/config';
 import { ConsoleController } from '../console/console.controller';
 import { FlagsService } from '../flags/flags.service';
+import { LifecycleService } from '../lifecycle/lifecycle.service';
+import { MemoryContentStore } from '../lifecycle/memory.content.store';
+import { PrismaContentStore } from '../lifecycle/prisma.content.store';
 import { StudioController } from '../studio/studio.controller';
 import { StaffController } from '../staff/staff.controller';
 import { StaffGuard } from '../staff/staff.guard';
@@ -24,6 +27,15 @@ import { PrismaPlatformStore } from './prisma.platform.store';
           ? new MemoryPlatformStore()
           : new PrismaPlatformStore(config.DATABASE_URL as string),
     },
+    {
+      provide: CONTENT_STORE,
+      inject: [CONFIG],
+      useFactory: (config: AppConfig) =>
+        config.STORE === 'memory'
+          ? new MemoryContentStore()
+          : new PrismaContentStore(config.DATABASE_URL as string),
+    },
+    LifecycleService,
     AuditService,
     FlagsService,
     StaffService,

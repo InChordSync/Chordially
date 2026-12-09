@@ -81,6 +81,15 @@ export const SourceUnit = z.object({
 });
 export const SourceMisconceptions = z.array(z.object({ id: z.string(), label: z.string() }));
 
+/** The whole unit source as one document, for validating untrusted uploads. */
+export const UnitSourceSchema = z.object({
+  unit: SourceUnit,
+  items: z.array(SourceItem),
+  lessons: z.array(SourceLesson),
+  workedExamples: z.array(SourceWorkedExample),
+  misconceptions: SourceMisconceptions,
+});
+
 export interface UnitSource {
   unit: z.infer<typeof SourceUnit>;
   items: SourceItem[];

@@ -183,3 +183,81 @@ model FeatureFlag {
   updatedAt   DateTime
   updatedBy   String?
 }
+
+/// A content unit version moving through the lifecycle. The source is immutable; a change is a new version.
+model ContentVersion {
+  id             String    @id @db.Uuid
+  subjectId      String
+  unitId         String
+  label          String
+  state          String
+  contentHash    String
+  source         Json
+  validation     Json
+  authorId       String
+  createdAt      DateTime
+  submittedAt    DateTime?
+  decidedBy      String?
+  decidedAt      DateTime?
+  decisionReason String?
+  publishedBy    String?
+  publishedAt    DateTime?
+  withdrawnBy    String?
+  withdrawnAt    DateTime?
+  solves         ContentBlindSolve[]
+  notes          ContentNote[]
+
+  @@index([subjectId, createdAt])
+}
+
+model ContentBlindSolve {
+  id                String         @id @db.Uuid
+  versionId         String         @db.Uuid
+  solverId          String
+  contentHash       String
+  createdAt         DateTime
+  total             Int
+  matched           Int
+  covered           Int
+  required          Int
+  mismatchedItemIds String[]
+  version           ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
+}
+
+model ContentNote {
+  id        String         @id @db.Uuid
+  versionId String         @db.Uuid
+  authorId  String
+  source    String
+  text      String
+  createdAt DateTime
+  version   ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
+}
+
+model ContentRelease {
+  id          String    @id @db.Uuid
+  subjectId   String
+  unitId      String
+  versionId   String    @db.Uuid
+  contentHash String
+  createdAt   DateTime
+  createdBy   String
+  withdrawnAt DateTime?
+
+  @@index([subjectId, createdAt])
+}
+
+/// Which release is live for a unit. Moving it is a rollback or a roll-forward, and is audited.
+model ContentPointer {
+  subjectId String
+  unitId    String
+  releaseId String?  @db.Uuid
+  updatedAt DateTime
+  updatedBy String
+
+  @@id([subjectId, unitId])
+}

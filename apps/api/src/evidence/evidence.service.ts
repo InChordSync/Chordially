@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mark } from '@chordially/assessment-core';
 import { EvidenceRecord } from '@chordially/contracts';
 import type { IngestRequest, IngestResponse, IngestResult } from '@chordially/contracts';
+import { canonical, sha256Hex } from '../common/canonical';
 import type { Clock } from '../common/clock';
 import { CLOCK, CONFIG, STORE } from '../common/tokens';
 import type { AppConfig } from '../config/config';
@@ -15,18 +16,7 @@ import type { VerificationSettings } from './verification';
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
-/** Canonical JSON (sorted keys), so the same record always hashes the same. */
-const canonical = (v: unknown): string =>
-  Array.isArray(v)
-    ? `[${v.map(canonical).join(',')}]`
-    : v && typeof v === 'object'
-      ? `{${Object.keys(v as object)
-          .sort()
-          .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
-          .join(',')}}`
-      : JSON.stringify(v);
-export const payloadHash = (record: EvidenceRecord) =>
-  createHash('sha256').update(canonical(record)).digest('hex');
+export const payloadHash = (record: EvidenceRecord) => sha256Hex(canonical(record));
 
 @Injectable()
 export class EvidenceService {
