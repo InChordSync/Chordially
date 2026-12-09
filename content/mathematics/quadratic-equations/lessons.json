@@ -1,0 +1,333 @@
+[
+  {
+    "id": "QE1",
+    "objectiveId": "QE1",
+    "title": "What is a quadratic equation?",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can spot a quadratic equation and rewrite it as $ax^2+bx+c=0$, with $a \\neq 0$."
+      },
+      {
+        "title": "You need",
+        "body": "P1 (expanding brackets)."
+      },
+      {
+        "title": "Big idea",
+        "body": "A quadratic equation is one where the highest power of the unknown is 2, **after you have simplified it**."
+      },
+      {
+        "title": "Intuition",
+        "body": "Picture a square plot of land of side $x$ metres. Its area is $x^2$. Whenever a problem multiplies an unknown by itself, a square plot is hiding inside it, and you get a quadratic."
+      },
+      {
+        "title": "Notation",
+        "body": "- Standard form: $ax^2 + bx + c = 0$.\n- $a$ is the number in front of $x^2$. $b$ is the number in front of $x$. $c$ is the number on its own.\n- **The signs belong to the numbers.** In $2x^2 - 5x - 5 = 0$: $a=2$, $b=-5$, $c=-5$.\n- **Words you will meet.** A *coefficient* is the number multiplying a letter ($a$ and $b$ above). A *root* (or *solution*) is a value of $x$ that makes the equation true. *Solving* means finding **all** the roots.\n\n**Two checks before you call it quadratic:**\n1. **Simplify first.** $(x+1)^2 = x^2+3$ looks quadratic, but the $x^2$ terms cancel to leave $2x - 2 = 0$, which is linear.\n2. **Everything goes to one side,** so that the other side is 0."
+      },
+      {
+        "title": "Summary",
+        "body": "Simplify, bring everything to one side, then read off $a$, $b$, $c$ with their signs."
+      }
+    ],
+    "workedExampleIds": [
+      "WE1.1",
+      "WE1.2"
+    ],
+    "checkItemIds": [
+      "Q1.1",
+      "Q1.3"
+    ],
+    "watchOutFor": [
+      "M1",
+      "M2",
+      "M3"
+    ]
+  },
+  {
+    "id": "QE2",
+    "objectiveId": "QE2",
+    "title": "Solving by factorisation",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can solve $ax^2+bx+c=0$ by factorising and using the zero-product rule."
+      },
+      {
+        "title": "You need",
+        "body": "P2, P5."
+      },
+      {
+        "title": "Big idea",
+        "body": "If two numbers multiply to give **zero**, at least one of them must be zero. Zero is the only result that tells you this: knowing $A \\times B = 6$ tells you nothing certain about $A$ or $B$."
+      },
+      {
+        "title": "Intuition",
+        "body": "If $A \\times B = 0$, then $A = 0$ or $B = 0$. But if $A \\times B = 2$, you learn almost nothing: $A$ could be 1, 2, 4, 0.5… That is why we always make one side **zero** before factorising."
+      },
+      {
+        "title": "Notation",
+        "body": "$$(x-p)(x-q)=0 \\;\\Rightarrow\\; x-p=0 \\text{ or } x-q=0 \\;\\Rightarrow\\; x=p \\text{ or } x=q$$\nRead the roots from the brackets with the **opposite sign**: $(x-2)$ gives $x=2$; $(x+5)$ gives $x=-5$."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Make one side 0.\n2. Factorise.\n3. Set each factor to 0.\n4. Solve each small equation.\n5. Check by substituting."
+      },
+      {
+        "title": "Summary",
+        "body": "Zero on one side → factorise → each bracket = 0 → check."
+      }
+    ],
+    "workedExampleIds": [
+      "WE2.1",
+      "WE2.2",
+      "WE2.3"
+    ],
+    "checkItemIds": [
+      "Q2.1",
+      "Q2.3"
+    ],
+    "watchOutFor": [
+      "M4",
+      "M5",
+      "M6",
+      "M7",
+      "M8",
+      "M9"
+    ]
+  },
+  {
+    "id": "QE3",
+    "objectiveId": "QE3",
+    "title": "Completing the square",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can rewrite $x^2+bx+c$ as $(x+p)^2+q$ and use it to solve equations exactly, including those that will not factorise."
+      },
+      {
+        "title": "You need",
+        "body": "P1, P3, P4."
+      },
+      {
+        "title": "Big idea",
+        "body": "Every quadratic can be turned into \"something squared = a number\". Then you take square roots, remembering ±. If that number is negative, there is no real solution, because no real number squared is negative (QE7 returns to this)."
+      },
+      {
+        "title": "Intuition",
+        "body": "- Picture $x^2 + 6x$ as an $x$-by-$x$ square plus a $6$-by-$x$ strip.\n- Cut the strip in half: two $3$-by-$x$ strips. Put one on the right side of the square and one along the bottom.\n- The corner is missing a small $3$-by-$3$ square, which is **9 tiles**.\n- So $x^2 + 6x + 9 = (x+3)^2$.\n- The rule \"halve $b$, then square it\" is just this picture."
+      },
+      {
+        "title": "Notation",
+        "body": "$$x^2 + bx = \\left(x+\\tfrac{b}{2}\\right)^2 - \\left(\\tfrac{b}{2}\\right)^2$$"
+      },
+      {
+        "title": "Steps",
+        "body": "1. If $a \\neq 1$, divide **every** term by $a$.\n2. Move $c$ to the right.\n3. Add $\\left(\\tfrac{b}{2}\\right)^2$ to **both** sides.\n4. Write the left side as a square.\n5. Square-root both sides with **±**.\n6. Solve and simplify the surd."
+      },
+      {
+        "title": "Summary",
+        "body": "Halve, square, add to both sides, square-root with ±."
+      }
+    ],
+    "workedExampleIds": [
+      "WE3.1",
+      "WE3.2",
+      "WE3.3"
+    ],
+    "checkItemIds": [
+      "Q3.1",
+      "Q3.3"
+    ],
+    "watchOutFor": [
+      "M10",
+      "M11",
+      "M12",
+      "M13",
+      "P4-gap",
+      "M14",
+      "M15"
+    ]
+  },
+  {
+    "id": "QE4",
+    "objectiveId": "QE4",
+    "title": "The quadratic formula",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can solve any $ax^2+bx+c=0$ with\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$\ngiving exact surd answers or decimals to a stated accuracy."
+      },
+      {
+        "title": "You need",
+        "body": "QE1 (reading $a$, $b$, $c$ with signs), P3, P4."
+      },
+      {
+        "title": "Big idea",
+        "body": "The formula *is* completing the square, done once with letters so you never have to repeat it."
+      },
+      {
+        "title": "Intuition",
+        "body": "- The roots sit symmetrically about $x = -\\tfrac{b}{2a}$, the middle.\n- $\\pm\\dfrac{\\sqrt{b^2-4ac}}{2a}$ is how far each root is from the middle.\n- So the whole top line, $-b$ and the square root together, is divided by $2a$."
+      },
+      {
+        "title": "See why (optional card)",
+        "body": "Complete the square on $ax^2+bx+c=0$:\n1. Divide by $a$: $x^2 + \\tfrac{b}{a}x = -\\tfrac{c}{a}$.\n2. Add $\\left(\\tfrac{b}{2a}\\right)^2$ to both sides: $\\left(x+\\tfrac{b}{2a}\\right)^2 = \\dfrac{b^2-4ac}{4a^2}$.\n3. Square-root with ±: $x + \\tfrac{b}{2a} = \\pm\\dfrac{\\sqrt{b^2-4ac}}{2a}$.\n4. Subtract $\\tfrac{b}{2a}$: $x = \\dfrac{-b \\pm \\sqrt{b^2-4ac}}{2a}$.\n\nStep 3 is why the square root is divided by $2a$; step 4 is why $-b$ is divided by $2a$ too."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Write the equation in standard form.\n2. List $a$, $b$, $c$ **with signs**.\n3. Work out $b^2-4ac$ first, separately. Use brackets: $(-2)^2 = 4$, not $-4$.\n4. Substitute.\n5. Divide the **whole** numerator by $2a$.\n6. Simplify, or round only at the end."
+      },
+      {
+        "title": "Summary",
+        "body": "Standard form → $a,b,c$ with signs → discriminant first → divide everything by $2a$."
+      }
+    ],
+    "workedExampleIds": [
+      "WE4.1",
+      "WE4.2",
+      "WE4.3"
+    ],
+    "checkItemIds": [
+      "Q4.1",
+      "Q4.2"
+    ],
+    "watchOutFor": [
+      "M16",
+      "M17",
+      "M18",
+      "M19",
+      "M20"
+    ]
+  },
+  {
+    "id": "QE5",
+    "objectiveId": "QE5",
+    "title": "Forming an equation from its roots",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "Given rational roots, you can write a quadratic equation with integer coefficients."
+      },
+      {
+        "title": "You need",
+        "body": "QE2 and P1."
+      },
+      {
+        "title": "Big idea",
+        "body": "Factorisation run backwards. If $x = p$ is a root, then $(x-p)$ is a factor."
+      },
+      {
+        "title": "Intuition",
+        "body": "Solving takes you from equation to roots. This takes you from roots to equation, like working out the recipe from the finished food."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Each root $p$ gives a factor $(x-p)$. For a fraction root $\\tfrac{m}{n}$, use $(nx-m)$ so the coefficients stay whole numbers.\n2. Multiply the factors.\n3. Set the result $=0$."
+      },
+      {
+        "title": "Summary",
+        "body": "Root $p$ → factor $(x-p)$ → multiply → $=0$."
+      }
+    ],
+    "workedExampleIds": [
+      "WE5.1",
+      "WE5.2"
+    ],
+    "checkItemIds": [
+      "Q5.1",
+      "Q5.2"
+    ],
+    "watchOutFor": [
+      "M4",
+      "M21",
+      "M22"
+    ]
+  },
+  {
+    "id": "QE6",
+    "objectiveId": "QE6",
+    "title": "Word problems and interpreting roots",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can turn a practical situation into a quadratic, solve it, and decide which roots make sense."
+      },
+      {
+        "title": "You need",
+        "body": "QE2 (and QE4 for roots that will not factorise). P6 (algebraic fractions) for price and rate problems."
+      },
+      {
+        "title": "Big idea",
+        "body": "The algebra gives every number that fits the equation. **The situation decides which of them are allowed.**"
+      },
+      {
+        "title": "Intuition",
+        "body": "- A plot cannot have width $-8$ m.\n- A ball thrown upward is at 15 m twice: once going up, once coming down. Both roots can be true."
+      },
+      {
+        "title": "Steps (the \"LESS\" routine)",
+        "body": "- **L**et: name the unknown, with units.\n- **E**quation: write it from the words.\n- **S**olve.\n- **S**ense-check: reject impossible roots and answer the actual question asked."
+      },
+      {
+        "title": "Summary",
+        "body": "Let → Equation → Solve → Sense-check."
+      }
+    ],
+    "workedExampleIds": [
+      "WE6.1",
+      "WE6.2"
+    ],
+    "checkItemIds": [
+      "Q6.1",
+      "Q6.2"
+    ],
+    "watchOutFor": [
+      "M23",
+      "M24",
+      "M25",
+      "M26"
+    ]
+  },
+  {
+    "id": "QE7",
+    "objectiveId": "QE7",
+    "title": "The discriminant",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can use $\\Delta = b^2-4ac$ to say whether a quadratic has two different real roots, one repeated root, or no real roots, and use this to find unknown constants."
+      },
+      {
+        "title": "You need",
+        "body": "QE4."
+      },
+      {
+        "title": "Big idea",
+        "body": "The part under the square root decides everything:\n- $\\Delta > 0$: two different real roots.\n- $\\Delta = 0$: one repeated root.\n- $\\Delta < 0$: no real roots, because you can't take the square root of a negative in real numbers."
+      },
+      {
+        "title": "Intuition",
+        "body": "In the formula, $\\dfrac{\\sqrt{b^2-4ac}}{2a}$ is how far each root sits from the middle value $-\\tfrac{b}{2a}$. If that distance is more than zero, there are two roots, one on each side of the middle. If it is zero, both roots land on the middle: one repeated root. If $b^2-4ac$ is negative, there is no real square root, so there are no real roots. (In Unit 2, on graphs, the same three cases appear as a curve crossing the $x$-axis twice, touching it once, or missing it.)"
+      },
+      {
+        "title": "Summary",
+        "body": "Compute $\\Delta$ first; read its sign."
+      }
+    ],
+    "workedExampleIds": [
+      "WE7.1",
+      "WE7.2"
+    ],
+    "checkItemIds": [
+      "Q7.1",
+      "Q7.2"
+    ],
+    "watchOutFor": [
+      "M27",
+      "M28",
+      "M29",
+      "M30",
+      "M31"
+    ]
+  }
+]

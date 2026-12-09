@@ -3,471 +3,64 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// State machines that used to live only in comments and hand-written
-// TypeScript unions. Keeping them in the schema makes every writer (API,
-// reconciliation job, webhooks) agree on the same set of values.
-enum TipStatus {
-  pending
-  awaiting_signature
-  submitted
-  confirmed
-  failed
-}
-
-enum TipPayoutStatus {
-  pending
-  submitted
-  confirmed
-  failed
-}
-
-enum CreatorPayoutStatus {
-  awaiting_anchor_details
-  submitted
-  completed
-  failed
-}
-
-// Mirrors SEP-24's own transaction states (see shared/anchor/sep24-client.ts)
-// rather than inventing a parallel vocabulary for deposit records.
-enum WalletDepositStatus {
-  incomplete
-  pending_user_transfer_start
-  pending_anchor
-  completed
-  error
-  expired
-}
-
-enum WalletType {
-  custodial
-  linked
-}
-
-enum NotificationType {
-  FOLLOW
-  UNFOLLOW
-  DISCOVERY_TRENDING
-  NEW_CREATOR_POST
-  MENTION
-}
-
-model User {
-  id                   String                  @id @default(cuid())
-  email                String                  @unique
-  passwordHash         String
-  role                 String                  @default("user")
-  emailVerified        Boolean                 @default(false)
-  failedLoginAttempts  Int                     @default(0)
-  lockedUntil          DateTime?
-  createdAt            DateTime                @default(now())
-  updatedAt            DateTime                @updatedAt
-  creatorProfile       CreatorProfile?
-  fanProfile           FanProfile?
-  wallet               Wallet?
-  tipsSent             Tip[]
-  walletDeposits       WalletDeposit[]
-  refreshTokens        RefreshToken[]
-  notifications        Notification[]
-  emailVerificationTokens EmailVerificationToken[]
-  passwordResetTokens  PasswordResetToken[]
-  notifications        Notification[]
-}
-
-model EmailVerificationToken {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-
-  @@index([userId])
-}
-
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-
-  @@index([userId])
-}
-
-model CreatorProfile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  displayName String
-  slug        String   @unique
-  bio         String?
-  avatarUrl   String?
-  genre       String?
-  location    String?
-  isVerified  Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tipsReceived Tip[]
-  streams      Stream[]
-  payoutShares StreamPayoutConfigPayee[]
-  tipPayouts   TipPayout[]
-  payouts      CreatorPayout[]
-  bookmarkedBy Bookmark[]
-
-  // Serves the browse/filter endpoint (creator-search-index.service.ts), which
-  // filters by verification and orders by genre/location.
-  @@index([genre])
-  @@index([location])
-  @@index([isVerified])
-}
-
-model FanProfile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  displayName String
-  avatarUrl   String?
-  genrePrefs  String   @default("[]")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  bookmarks   Bookmark[]
-}
-
-// Custodial Stellar wallet. The secret key never leaves this row in
-// plaintext: it is AES-256-GCM encrypted with a data key that is itself
-// encrypted by KMS (envelope encryption), so a database leak alone can't
-// expose funds.
-model Wallet {
-  id               String   @id @default(cuid())
-  userId           String   @unique
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  publicKey        String   @unique
-  // "custodial" (the platform holds the secret key, encrypted below) or
-  // "linked" (an external wallet the user controls themselves — the four
-  // encrypted* fields are null and every field below stays null forever).
-  // Guard any decryptSecret() call site on this before assuming custodial.
-  walletType       WalletType @default(custodial)
-  encryptedSecret  String?
-  encryptedDataKey String?
-  iv               String?
-  authTag          String?
-  network          String   @default("testnet")
-  // Whether this wallet has an established USDC trustline on the ledger.
-  // Checked before a USDC tip is submitted so a missing trustline fails
-  // fast with a clear error instead of a generic Horizon submission error.
-  usdcTrustline    Boolean  @default(false)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-}
-
-// A fan-to-creator tip, tracked through a pending -> submitted ->
-// confirmed|failed state machine. idempotencyKey is scoped per fan so a
-// retried/duplicated client request can never submit the payment twice.
-model Tip {
-  id             String    @id @default(cuid())
-  idempotencyKey String
-  fanUserId      String
-  // Money records outlive the account that created them. Deleting a user with
-  // tips is blocked; account deletion goes through the anonymisation path
-  // instead (see modules/users/services/user-anonymisation.service.ts).
-  fan            User      @relation(fields: [fanUserId], references: [id], onDelete: Restrict)
-  creatorId      String
-  creator        CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Restrict)
-  streamId       String?
-  stream         Stream?   @relation(fields: [streamId], references: [id], onDelete: SetNull)
-  amount         String
-  // "native" (XLM) or an issued asset code (e.g. "USDC"). Applies to the
-  // whole tip, including every payout of a split tip.
-  asset          String    @default("native")
-  // pending -> submitted -> confirmed|failed for a custodial fan wallet.
-  // A linked fan wallet instead goes pending -> awaiting_signature (see
-  // unsignedTransactionXdr) -> confirmed|failed once the fan submits their
-  // own signature via POST /api/tips/:id/submit-signed.
-  status         TipStatus @default(pending)
-  // Set only while status = "awaiting_signature": the transaction the fan's
-  // linked wallet needs to sign externally to complete this tip.
-  unsignedTransactionXdr String?
-  txHash         String?
-  failureReason  String?
-  attempts       Int       @default(0)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  payouts TipPayout[]
-
-  // Set when this tip is a fan-initiated retry of a permanently failed tip
-  // (see modules/tips' dead-letter recovery path), so the failure history
-  // stays visible even though the retry is a brand-new tip + idempotency key.
-  retriedFromTipId String?
-  retriedFrom      Tip?    @relation("TipRetries", fields: [retriedFromTipId], references: [id])
-  retries          Tip[]   @relation("TipRetries")
-
-  @@unique([fanUserId, idempotencyKey])
-  // Reconciliation scans unresolved tips by status then last update.
-  @@index([status, updatedAt])
-  // Creator tip feeds / payout history are read newest-first by creator.
-  @@index([creatorId, createdAt])
-  // Live stream tip backlogs are read newest-first by stream.
-  @@index([streamId, createdAt])
-}
-
-// A creator's live session. Tips submitted with a streamId are broadcast in
-// real time to that stream's feed (see modules/streams).
-model Stream {
-  id           String    @id @default(cuid())
-  creatorId    String
-  creator      CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  title        String?
-  startedAt    DateTime  @default(now())
-  endedAt      DateTime?
-  tips         Tip[]
-  payoutConfig StreamPayoutConfig?
-
-  @@index([creatorId])
-  // Live-stream lookups filter by creator and open sessions (endedAt is null).
-  @@index([creatorId, endedAt])
-}
-
-// A stream's payout split: each payee's percentage of every tip made to
-// that stream. Percentages across all payees for a config must sum to 100.
-model StreamPayoutConfig {
-  id        String   @id @default(cuid())
-  streamId  String   @unique
-  stream    Stream   @relation(fields: [streamId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  payees    StreamPayoutConfigPayee[]
-}
-
-model StreamPayoutConfigPayee {
-  id             String             @id @default(cuid())
-  payoutConfigId String
-  payoutConfig   StreamPayoutConfig @relation(fields: [payoutConfigId], references: [id], onDelete: Cascade)
-  creatorId      String
-  creator        CreatorProfile     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  percentage     Float
-
-  @@unique([payoutConfigId, creatorId])
-  @@index([creatorId])
-}
-
-// One payee's share of a split tip, snapshotted from StreamPayoutConfig at
-// the moment the tip was submitted (so a later config change never rewrites
-// the meaning of a historical tip). Settlement is atomic — a single Stellar
-// transaction carries one payment operation per payee — so every payout row
-// for a given tip always shares the same status and txHash; the per-row
-// state exists for bookkeeping/display and as an extension point for future
-// per-payee handling, not because payees can settle independently today.
-model TipPayout {
-  id            String   @id @default(cuid())
-  tipId         String
-  tip           Tip      @relation(fields: [tipId], references: [id], onDelete: Cascade)
-  creatorId     String
-  creator       CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Restrict)
-  percentage    Float
-  amount        String
-  status        TipPayoutStatus @default(pending)
-  txHash        String?
-  failureReason String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  // findByTipId runs on every tip transition; payout queries also group by
-  // creator for a creator's earnings history.
-  @@index([tipId])
-  @@index([creatorId])
-}
-
-// A creator's cash-out of accumulated on-chain tips to fiat via a SEP-24
-// anchor withdrawal. Kept entirely separate from Tip/TipPayout — this has
-// its own idempotency and state machine because a payout that fails
-// between "submitted on-chain" and "anchor confirmed receipt" is a
-// real-money discrepancy, not a retryable UX-level failure.
-model CreatorPayout {
-  id                  String   @id @default(cuid())
-  idempotencyKey      String
-  creatorId           String
-  creator             CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Restrict)
-  assetCode           String
-  amount              String
-  // awaiting_anchor_details -> submitted -> completed | failed
-  status              CreatorPayoutStatus @default(awaiting_anchor_details)
-  // The anchor's transaction id is the idempotency anchor for webhooks: a
-  // redelivered webhook must not insert a second payout row.
-  anchorTransactionId String
-  interactiveUrl      String
-  txHash              String?
-  failureReason       String?
-  attempts            Int      @default(0)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  @@unique([creatorId, idempotencyKey])
-  @@unique([anchorTransactionId])
-  @@index([creatorId])
-}
-
-// A generic, database-backed idempotency record store. Unlike the
-// request-scoped in-memory Map it replaces, these rows survive a restart
-// and are shared across every API instance, so a retried or duplicated
-// request can never trigger the same money movement twice (see
-// modules/payments/services/payment-idempotency-guard.service.ts).
-model TransactionIdempotencyRecord {
-  id           String   @id @default(cuid())
-  key          String
-  // Owner namespacing: the idempotency key is unique per owner so two
-  // different users can never collide, mirroring Tip/CreatorPayout.
-  ownerId      String
-  requestPath  String
-  responseBody String   @default("{}")
-  statusCode   Int      @default(200)
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  @@unique([ownerId, key])
-  @@index([key])
-}
-
-// A fan's fiat-to-Stellar deposit via a SEP-24 anchor, kept as its own
-// audit trail distinct from Tip since this is platform money movement
-// (real fiat rails), not a tip. Status mirrors SEP-24's own transaction
-// state machine (see shared/anchor/sep24-client.ts) rather than inventing a
-// parallel one, so it stays legible against the anchor's own dashboard/logs.
-model WalletDeposit {
-  id                  String   @id @default(cuid())
-  userId              String
-  user                User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  assetCode           String
-  // Unique so a duplicated SEP-24 webhook is an idempotent no-op.
-  anchorTransactionId String   @unique
-  interactiveUrl      String
-  status              WalletDepositStatus @default(incomplete)
-  amountIn            String?
-  failureReason       String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  @@index([userId])
-}
-
-// A notification delivered to a recipient (fan or creator). The web/mobile
-// shells shipped without any backend to read from; this is the persistence
-// model behind GET /api/notifications and the mark-read endpoints.
-model Notification {
-  id          String   @id @default(cuid())
-  recipientId String
-  recipient   User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
-  actorId     String?
-  type        NotificationType
-  title       String
-  body        String
-  metadata    String   @default("{}")
-  read        Boolean  @default(false)
-  createdAt   DateTime @default(now())
-
-  @@index([recipientId])
-  @@index([recipientId, read])
-  // Supports ORDER BY createdAt DESC on the recipient's inbox.
-  @@index([recipientId, createdAt])
-}
-
-// Server-side session for the access/refresh token pair issued at
-// login/register. Only the sha256 hash of the raw refresh token is stored;
-// the raw token is returned once to the client and can never be re-derived
-// from the database. A token is single-use: refresh rotates it (the
-// presented one is revoked and a new pair issued), and logout revokes
-// every outstanding token for the user so they stop working immediately.
-model RefreshToken {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-
-  @@index([userId])
-}
-
-// Single-use, hashed email verification token. Only the sha256 hash is
-// stored, so a database leak cannot be used to verify an account.
-model EmailVerificationToken {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  @@index([userId])
-}
-
-// Single-use, hashed password reset token. Revoking outstanding rows after
-// a reset also invalidates any previously issued reset link.
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
-
-  @@index([userId])
-}
-
-// A fan's saved reference to a creator — the backend behind mobile/web
-// "saved creators" lists. A fan can bookmark each creator at most once.
-model Bookmark {
-  id        String        @id @default(cuid())
-  fanId     String
-  fan       FanProfile    @relation(fields: [fanId], references: [id], onDelete: Cascade)
-  creatorId String
-  creator   CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+/// An anonymous learner profile. No personal data is held in R0.
+model Profile {
+  id        String        @id @db.Uuid
   createdAt DateTime      @default(now())
-
-  @@unique([fanId, creatorId])
-  @@index([fanId])
+  devices   Device[]
+  batches   IngestBatch[]
+  evidence  Evidence[]
 }
 
-model EmailVerificationToken {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+model Device {
+  id        String   @id @db.Uuid
+  profileId String   @db.Uuid
+  createdAt DateTime @default(now())
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@index([profileId])
 }
 
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+/// One accepted upload. Records in a batch were received together (co-received).
+model IngestBatch {
+  id          String     @id @db.Uuid
+  seq         Int        @unique @default(autoincrement())
+  profileId   String     @db.Uuid
+  receivedAt  DateTime
+  recordCount Int
+  profile     Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  evidence    Evidence[]
 
-  @@index([userId])
+  @@index([profileId])
 }
-model User {
-  // ...existing fields
-  role      String   @default("user")
-  // ...existing relations
+
+/// Append-only evidence log. Rows are never updated; progress is derived by replaying them.
+model Evidence {
+  evidenceId     String      @id @db.Uuid
+  ingestSeq      Int         @unique @default(autoincrement())
+  batchId        String      @db.Uuid
+  profileId      String      @db.Uuid
+  deviceId       String      @db.Uuid
+  deviceSeq      Int
+  itemId         String
+  packVersion    String
+  mode           String
+  response       String
+  correct        Boolean
+  misconceptionId String?
+  /// P = counts toward mastery, L = learn-mode check (shown, not counted), X = excluded (assisted or guessed)
+  trust          String
+  assisted       Boolean
+  guessed        Boolean
+  /// Client-claimed time. Untrusted: never used to establish order, spacing or history.
+  claimedAt      DateTime
+  receivedAt     DateTime
+  batch          IngestBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  profile        Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, ingestSeq])
 }

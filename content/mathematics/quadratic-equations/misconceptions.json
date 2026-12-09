@@ -1,0 +1,182 @@
+[
+  {
+    "id": "M1",
+    "label": "Judges \"quadratic\" by appearance without simplifying"
+  },
+  {
+    "id": "M1a",
+    "label": "Any equation, or any power, counts as quadratic"
+  },
+  {
+    "id": "M1b",
+    "label": "Any equation, or any power, counts as quadratic"
+  },
+  {
+    "id": "M2",
+    "label": "Sign not changed when a term crosses \"=\""
+  },
+  {
+    "id": "M3",
+    "label": "Term not moved; $b$ and $c$ confused"
+  },
+  {
+    "id": "M3c",
+    "label": "Term not moved; $b$ and $c$ confused"
+  },
+  {
+    "id": "M4",
+    "label": "Root sign copied from the bracket: $(x-2) \\to -2$"
+  },
+  {
+    "id": "M4b",
+    "label": "Root sign copied from the bracket: $(x-2) \\to -2$"
+  },
+  {
+    "id": "M4c",
+    "label": "Root sign copied from the bracket: $(x-2) \\to -2$"
+  },
+  {
+    "id": "M5",
+    "label": "Matched the product only, or ignored the sign of $c$"
+  },
+  {
+    "id": "M5b",
+    "label": "Matched the product only, or ignored the sign of $c$"
+  },
+  {
+    "id": "M6",
+    "label": "Divided by $x$ (lost $x = 0$), or misread as $x^2 = k$"
+  },
+  {
+    "id": "M6b",
+    "label": "Divided by $x$ (lost $x = 0$), or misread as $x^2 = k$"
+  },
+  {
+    "id": "M7",
+    "label": "Forgot to divide by the coefficient ($2x = 3 \\Rightarrow x = 3$)"
+  },
+  {
+    "id": "M8",
+    "label": "Zero-product rule used when the product isn't 0"
+  },
+  {
+    "id": "M8b",
+    "label": "Zero-product rule used when the product isn't 0"
+  },
+  {
+    "id": "M9",
+    "label": "Ignored the leading coefficient when factorising"
+  },
+  {
+    "id": "M10",
+    "label": "Squared $b$; halved but didn't square; didn't halve"
+  },
+  {
+    "id": "M11",
+    "label": "Squared $b$; halved but didn't square; didn't halve"
+  },
+  {
+    "id": "M11b",
+    "label": "Squared $b$; halved but didn't square; didn't halve"
+  },
+  {
+    "id": "M12",
+    "label": "Completing term added to one side only"
+  },
+  {
+    "id": "M13",
+    "label": "Wrong sign of $p$ in $(x+p)^2$; or a negative \"square\""
+  },
+  {
+    "id": "M13b",
+    "label": "Wrong sign of $p$ in $(x+p)^2$; or a negative \"square\""
+  },
+  {
+    "id": "M14",
+    "label": "Divided only some terms by $a$"
+  },
+  {
+    "id": "M15",
+    "label": "Added instead of compensating, or subtracted instead of adding"
+  },
+  {
+    "id": "P4-gap",
+    "label": "Forgot ± after a square root"
+  },
+  {
+    "id": "M16",
+    "label": "Divided only the square-root term by $2a$"
+  },
+  {
+    "id": "M17",
+    "label": "Used $+b$ instead of $-b$"
+  },
+  {
+    "id": "M18",
+    "label": "Squared a negative as negative: $(-2)^2 = -4$"
+  },
+  {
+    "id": "M19",
+    "label": "Divided by $a$, not $2a$"
+  },
+  {
+    "id": "M20",
+    "label": "Sign error in $-4ac$"
+  },
+  {
+    "id": "M21",
+    "label": "Inverted fraction root: $-\\tfrac32 \\to (3x+2)$"
+  },
+  {
+    "id": "M22",
+    "label": "Constant-term sign slip"
+  },
+  {
+    "id": "M23",
+    "label": "Kept an impossible root (negative length, etc.)"
+  },
+  {
+    "id": "M24",
+    "label": "Answered the wrong quantity"
+  },
+  {
+    "id": "M25",
+    "label": "Wrong model; guessing instead of modelling"
+  },
+  {
+    "id": "M25b",
+    "label": "Wrong model; guessing instead of modelling"
+  },
+  {
+    "id": "M26",
+    "label": "Stopped after one root, or ignored a valid second root"
+  },
+  {
+    "id": "M27",
+    "label": "\"Every quadratic has two real roots\""
+  },
+  {
+    "id": "M28",
+    "label": "Forgot ± with $k^2 = c$; didn't square-root"
+  },
+  {
+    "id": "M28b",
+    "label": "Forgot ± with $k^2 = c$; didn't square-root"
+  },
+  {
+    "id": "M29",
+    "label": "Forgot the 4 in $4ac$"
+  },
+  {
+    "id": "M30",
+    "label": "Inequality not flipped when dividing by a negative"
+  },
+  {
+    "id": "M31",
+    "label": "Confused $>$ with $\\ge$ (\"distinct\"); confused the cases"
+  },
+  {
+    "id": "M31b",
+    "label": "Confused $>$ with $\\ge$ (\"distinct\"); confused the cases"
+  }
+]

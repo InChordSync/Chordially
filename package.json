@@ -2,40 +2,34 @@
   "name": "chordially",
   "version": "0.1.0",
   "private": true,
+  "description": "Chordially: a subject-agnostic learning platform (offline-first PWA, NestJS API).",
+  "license": "UNLICENSED",
   "packageManager": "pnpm@10.6.5",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "build": "pnpm content:build && turbo run build",
+    "typecheck": "pnpm content:build && turbo run typecheck",
+    "test": "pnpm content:build && turbo run test",
+    "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "contracts:local:up": "node contracts/scripts/local-up.mjs",
-    "contracts:local:reset": "node contracts/scripts/local-reset.mjs",
-    "contracts:local:deploy": "node contracts/scripts/local-deploy.mjs",
-    "contracts:bindings": "node contracts/scripts/gen-bindings.mjs",
-    "contracts:size": "node contracts/scripts/check-size.mjs",
-    "dev": "turbo run dev --parallel",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "content:build": "turbo run build --filter=@chordially/content-tools^... && pnpm --filter @chordially/content-tools run build-pack",
     "dev:api": "pnpm --filter @chordially/api dev",
     "dev:web": "pnpm --filter @chordially/web dev",
-    "dev:mobile": "pnpm --filter @chordially/mobile dev"
+    "db:generate": "pnpm --filter @chordially/api prisma:generate",
+    "db:migrate": "pnpm --filter @chordially/api prisma:migrate"
   },
   "devDependencies": {
-    "@eslint/js": "^9.23.0",
-    "eslint": "^9.23.0",
-    "globals": "^16.0.0",
-    "prettier": "^3.5.3",
-    "turbo": "^2.5.0",
-    "typescript": "^5.8.2",
-    "typescript-eslint": "^8.0.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@prisma/client",
-      "@prisma/engines",
-      "esbuild",
-      "prisma"
-    ]
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3",
+    "typescript": "~5.7.3",
+    "typescript-eslint": "^8.19.1"
   }
 }

@@ -1,56 +1,42 @@
-import js from "@eslint/js";
-import globals from "globals";
-import tseslint from "typescript-eslint";
+import js from '@eslint/js';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
+import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
     ignores: [
-      "**/node_modules/**",
-      "**/dist/**",
-      "**/.next/**",
-      "**/.expo/**",
-      "**/coverage/**",
-      "**/generated/**",
-      "packages/stellar/src/contracts/**",
-      "**/next-env.d.ts"
-    ]
+      '**/dist/**',
+      '**/build-content/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      '**/dev-dist/**',
+      'apps/api/src/generated/**',
+    ],
   },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
   {
-    ...js.configs.recommended,
-    files: ["**/*.{js,mjs,cjs}"],
-    languageOptions: {
-      globals: {
-        ...globals.node
-      }
-    },
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: {
-      "no-console": "off"
-    }
-  },
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [...tseslint.configs.recommended],
-    languageOptions: {
-      globals: {
-        ...globals.node,
-        ...globals.browser
-      }
-    },
-    rules: {
-      "no-console": "off",
-      "@typescript-eslint/no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }],
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["**/lib/users/*", "**/lib/users/**"],
-              message:
-                "Do not add per-user directories under apps/web/lib/users; use shared modules instead.",
-            },
-          ],
-        },
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-    }
-  }
+      '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    // NestJS dependency injection uses parameter decorators and empty module classes.
+    files: ['apps/api/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-extraneous-class': 'off',
+      '@typescript-eslint/consistent-type-imports': 'off',
+    },
+  },
 );

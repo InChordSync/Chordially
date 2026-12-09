@@ -91,7 +91,7 @@ Chordially is built with a modern full-stack TypeScript setup.
 | ------------------ | -------------------------------------- |
 | Web App            | React / Next.js                        |
 | Mobile App         | React Native / Expo                    |
-| Backend API        | NestJS / Express adapter               |
+| Backend API        | Express.js                             |
 | Blockchain Service | Stellar                                |
 | Language           | TypeScript                             |
 | Package Manager    | pnpm                                   |
@@ -105,7 +105,7 @@ Chordially is built with a modern full-stack TypeScript setup.
 ```txt
 chordially/
 ├── apps/
-│   ├── api/        # @chordially/api    – NestJS modular monolith
+│   ├── api/        # @chordially/api    – Express modular monolith (auth)
 │   ├── web/        # @chordially/web    – Next.js web app (login/register)
 │   └── mobile/     # @chordially/mobile – React Native / Expo foundation
 │
@@ -127,9 +127,8 @@ these pieces fit together.
 
 ### `apps/api`
 
-The API app is the main backend service for Chordially, built as a NestJS
+The API app is the main backend service for Chordially, built as an Express
 **modular monolith** (see [docs/architecture.md](./docs/architecture.md)).
-`apps/api/src/main.ts` is its single development and production entrypoint.
 
 **Currently implemented:**
 
@@ -138,8 +137,8 @@ The API app is the main backend service for Chordially, built as a NestJS
 - `modules/users` — owns the `User` persistence layer used by `modules/auth`.
 - `modules/creators` — creator profile persistence and routes.
 - `modules/fans` — fan profile persistence, consumed by `modules/users`.
-- `shared/guards/jwt-auth.guard.ts` — global JWT authentication, with
-  `@Public()` for registration/login, health, and creator slug lookup.
+- `shared/middleware/auth.middleware.ts` — JWT bearer verification
+  (`requireAuth`), used by authenticated routes.
 - `modules/dev` — a local mock API server toggle (`POST/GET /api/dev/mock/*`),
   mounted **only** when `NODE_ENV=development`, for local UI development
   without a live backend.
@@ -153,7 +152,7 @@ modules following the same convention.
 ### `apps/web`
 
 The web app provides the browser-based Chordially experience, built with
-Next.js (App Router). See [`apps/web/README.md`](apps/web/README.md) for setup, scripts, env, routes, and auth/CSRF notes.
+Next.js (App Router).
 
 **Currently implemented:**
 
@@ -171,7 +170,7 @@ account settings, and wallet/payment UI.
 ### `apps/mobile`
 
 The mobile app is a React Native (Expo) + TypeScript foundation for the
-Chordially mobile experience. See [`apps/mobile/README.md`](apps/mobile/README.md) for setup, environment variables, supported platforms, and test conventions.
+Chordially mobile experience.
 
 **Currently implemented:**
 

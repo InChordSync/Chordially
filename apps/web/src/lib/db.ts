@@ -1,0 +1,91 @@
+import { openDB } from 'idb';
+import type { DBSchema, IDBPDatabase } from 'idb';
+import type { EvidenceRecord } from '@chordially/contracts';
+
+export interface LocalEvidence extends EvidenceRecord {
+  /** Marked on this device. The server re-marks and is authoritative. */
+  correct: boolean;
+  misconceptionId: string | null;
+  synced: 0 | 1;
+  /** Set when the server rejected the record, so it is not re-sent forever. */
+  rejectedReason?: string;
+}
+
+interface Schema extends DBSchema {
+  kv: { key: string; value: unknown };
+  evidence: {
+    key: string;
+    value: LocalEvidence;
+    indexes: { 'by-synced': number; 'by-seq': number };
+  };
+}
+
+export type AppDb = IDBPDatabase<Schema>;
+
+export function openAppDb(name = 'chordially'): Promise<AppDb> {
+  return openDB<Schema>(name, 1, {
+    upgrade(db) {
+      db.createObjectStore('kv');
+      const ev = db.createObjectStore('evidence', { keyPath: 'evidenceId' });
+      ev.createIndex('by-synced', 'synced');
+      ev.createIndex('by-seq', 'deviceSeq');
+    },
+  });
+}
+
+/** The offline outbox and local learner state. Everything the app needs to work without a network. */
+export class LocalStore {
+  constructor(private readonly db: AppDb) {}
+
+  async get<T>(key: string): Promise<T | undefined> {
+    return (await this.db.get('kv', key)) as T | undefined;
+  }
+  async set(key: string, value: unknown) {
+    await this.db.put('kv', value, key);
+  }
+  async del(key: string) {
+    await this.db.delete('kv', key);
+  }
+
+  async nextSeq(): Promise<number> {
+    const tx = this.db.transaction('kv', 'readwrite');
+    const current = ((await tx.store.get('deviceSeq')) as number | undefined) ?? 0;
+    await tx.store.put(current + 1, 'deviceSeq');
+    await tx.done;
+    return current;
+  }
+
+  async addEvidence(record: LocalEvidence) {
+    await this.db.put('evidence', record);
+  }
+  async allEvidence(): Promise<LocalEvidence[]> {
+    return (await this.db.getAllFromIndex('evidence', 'by-seq')).sort(
+      (a, b) => a.deviceSeq - b.deviceSeq,
+    );
+  }
+  async unsynced(limit: number): Promise<LocalEvidence[]> {
+    const rows = await this.db.getAllFromIndex('evidence', 'by-synced', 0);
+    return rows.sort((a, b) => a.deviceSeq - b.deviceSeq).slice(0, limit);
+  }
+  async markSynced(results: { evidenceId: string; rejectedReason?: string }[]) {
+    const tx = this.db.transaction('evidence', 'readwrite');
+    for (const r of results) {
+      const row = await tx.store.get(r.evidenceId);
+      if (row)
+        await tx.store.put({
+          ...row,
+          synced: 1,
+          ...(r.rejectedReason ? { rejectedReason: r.rejectedReason } : {}),
+        });
+    }
+    await tx.done;
+  }
+  async markAllUnsynced() {
+    const tx = this.db.transaction('evidence', 'readwrite');
+    for (const row of await tx.store.getAll()) {
+      const { rejectedReason: _r, ...rest } = row;
+      await tx.store.put({ ...rest, synced: 0 });
+    }
+    await tx.done;
+  }
+}

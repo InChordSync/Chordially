@@ -1,0 +1,1588 @@
+[
+  {
+    "id": "Q1.1",
+    "objectiveId": "QE1",
+    "prerequisites": [
+      "P1"
+    ],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which of these is a quadratic equation?",
+    "solution": "Simplify each one. Only B keeps an $x^2$ term as the highest power.",
+    "followUp": {
+      "stem": "Which is quadratic? (A) $5x + 1 = 0$ (B) $(x-2)^2 = x^2 + 1$ (C) $4 - x^2 = 0$ (D) $x^3 = 8$.",
+      "answer": "C. B reduces to $-4x + 3 = 0$, which is linear."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$3x - 7 = 0$",
+        "correct": false,
+        "why": "Highest power of $x$ is 1, so it is linear.",
+        "misconceptionId": "M1a"
+      },
+      {
+        "id": "b",
+        "text": "$x^2 - 4x = 0$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$x^3 - x = 0$",
+        "correct": false,
+        "why": "Highest power is 3, so it is cubic.",
+        "misconceptionId": "M1b"
+      },
+      {
+        "id": "d",
+        "text": "$(x+1)^2 = x^2 + 3$",
+        "correct": false,
+        "why": "Expanding gives $x^2 + 2x + 1 = x^2 + 3$, so $2x - 2 = 0$, which is **linear**.",
+        "misconceptionId": "M1"
+      }
+    ]
+  },
+  {
+    "id": "Q1.2",
+    "objectiveId": "QE1",
+    "prerequisites": [
+      "P1"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Write $2x(x-3) = 5 - x$ as $ax^2 + bx + c = 0$ with $a = 2$. What are $b$ and $c$?",
+    "solution": "1. $2x^2 - 6x = 5 - x$.\n2. Add $x$ and subtract 5: $2x^2 - 5x - 5 = 0$.\n3. So $b = -5$, $c = -5$.",
+    "followUp": {
+      "stem": "Write $4x(x-2) = 3 - 2x$ in standard form.",
+      "answer": "$4x^2 - 6x - 3 = 0$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$b = -5,\\; c = -5$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$b = -7,\\; c = -5$",
+        "correct": false,
+        "why": "Moving $-x$ to the left gives $+x$, not $-x$: $-6x + x = -5x$.",
+        "misconceptionId": "M2"
+      },
+      {
+        "id": "c",
+        "text": "$b = -5,\\; c = 5$",
+        "correct": false,
+        "why": "Moving $+5$ to the left gives $-5$.",
+        "misconceptionId": "M2"
+      },
+      {
+        "id": "d",
+        "text": "$b = -6,\\; c = -5$",
+        "correct": false,
+        "why": "The $-x$ on the right was never moved.",
+        "misconceptionId": "M3"
+      }
+    ]
+  },
+  {
+    "id": "Q1.3",
+    "objectiveId": "QE1",
+    "prerequisites": [
+      "P1"
+    ],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Write $2x^2 + 5 = 6x$ as $ax^2 + bx + c = 0$ with $a = 2$. Enter $b$.",
+    "solution": "Subtract $6x$ from both sides: $2x^2 - 6x + 5 = 0$, so $b = -6$.",
+    "followUp": {
+      "stem": "For $5x^2 + 2 = 9x$, enter $b$.",
+      "answer": "$-9$."
+    },
+    "status": "draft",
+    "responseType": "numeric",
+    "accepted": [
+      {
+        "value": -6,
+        "tolerance": 1e-06
+      }
+    ],
+    "commonWrong": [
+      {
+        "value": 6,
+        "tolerance": 1e-06,
+        "misconceptionId": "M2"
+      },
+      {
+        "value": 5,
+        "tolerance": 1e-06,
+        "misconceptionId": "M3c"
+      }
+    ]
+  },
+  {
+    "id": "Q2.1",
+    "objectiveId": "QE2",
+    "prerequisites": [
+      "P2"
+    ],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $x^2 - 5x + 6 = 0$.",
+    "solution": "1. Two numbers that multiply to $+6$ and add to $-5$: $-2$ and $-3$.\n2. $(x-2)(x-3) = 0$, so $x = 2$ or $x = 3$.\n3. Check: $4 - 10 + 6 = 0$ ✓.",
+    "followUp": {
+      "stem": "Solve $x^2 - 9x + 20 = 0$.",
+      "answer": "$x = 4$ or $5$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 2$ or $x = 3$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = -2$ or $x = -3$",
+        "correct": false,
+        "why": "You found $(x-2)(x-3)$ but read the roots with the bracket signs. $x - 2 = 0$ gives $x = +2$.",
+        "misconceptionId": "M4"
+      },
+      {
+        "id": "c",
+        "text": "$x = 1$ or $x = 6$",
+        "correct": false,
+        "why": "$1 \\times 6 = 6$, but $1 + 6 = 7$, not $-5$. You matched only the product.",
+        "misconceptionId": "M5"
+      },
+      {
+        "id": "d",
+        "text": "$x = -1$ or $x = 6$",
+        "correct": false,
+        "why": "These solve $x^2 - 5x - 6 = 0$. You treated $+6$ as $-6$.",
+        "misconceptionId": "M5b"
+      }
+    ]
+  },
+  {
+    "id": "Q2.2",
+    "objectiveId": "QE2",
+    "prerequisites": [
+      "P2",
+      "P5"
+    ],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Solve $x^2 = 7x$.",
+    "solution": "$x^2 - 7x = 0 \\Rightarrow x(x-7) = 0 \\Rightarrow x = 0$ or $x = 7$.",
+    "followUp": {
+      "stem": "Solve $x^2 = -6x$.",
+      "answer": "$x = 0$ or $-6$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 7$ only",
+        "correct": false,
+        "why": "Dividing both sides by $x$ throws away the root $x = 0$. Check: $0^2 = 7(0)$ ✓.",
+        "misconceptionId": "M6"
+      },
+      {
+        "id": "b",
+        "text": "$x = 0$ or $x = 7$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$x = \\pm\\sqrt7$",
+        "correct": false,
+        "why": "That solves $x^2 = 7$. Here the right side is $7x$, not 7.",
+        "misconceptionId": "M6b"
+      },
+      {
+        "id": "d",
+        "text": "$x = 0$ or $x = -7$",
+        "correct": false,
+        "why": "From $x(x-7) = 0$, $x - 7 = 0$ gives $+7$.",
+        "misconceptionId": "M4"
+      }
+    ]
+  },
+  {
+    "id": "Q2.3",
+    "objectiveId": "QE2",
+    "prerequisites": [
+      "P2",
+      "P5"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $2x^2 + x - 6 = 0$.",
+    "solution": "1. $ac = -12$. Two numbers that multiply to $-12$ and add to $1$: $4$ and $-3$.\n2. Split the middle term: $2x^2 + 4x - 3x - 6 = 2x(x+2) - 3(x+2) = (2x-3)(x+2) = 0$.\n3. $x = \\tfrac32$ or $x = -2$.",
+    "followUp": {
+      "stem": "Solve $2x^2 - 5x - 3 = 0$.",
+      "answer": "$x = -\\tfrac12$ or $3$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = \\tfrac32$ or $x = -2$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = 3$ or $x = -2$",
+        "correct": false,
+        "why": "From $2x - 3 = 0$ you need to divide by 2: $x = \\tfrac32$. Check: $2(9) + 3 - 6 = 15 \\neq 0$.",
+        "misconceptionId": "M7"
+      },
+      {
+        "id": "c",
+        "text": "$x = -\\tfrac32$ or $x = 2$",
+        "correct": false,
+        "why": "Signs reversed. $(2x-3)(x+2) = 0$ gives $+\\tfrac32$ and $-2$.",
+        "misconceptionId": "M4"
+      },
+      {
+        "id": "d",
+        "text": "$x = -3$ or $x = 2$",
+        "correct": false,
+        "why": "These solve $x^2 + x - 6 = 0$. You ignored the 2 in front of $x^2$.",
+        "misconceptionId": "M9"
+      }
+    ]
+  },
+  {
+    "id": "Q2.4",
+    "objectiveId": "QE2",
+    "prerequisites": [
+      "P2",
+      "P5"
+    ],
+    "difficulty": "challenging",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $6x^2 - 7x - 3 = 0$. Enter the **positive** root as a fraction.",
+    "solution": "1. $ac = -18$. Two numbers that multiply to $-18$ and add to $-7$: $-9$ and $2$.\n2. $6x^2 - 9x + 2x - 3 = 3x(2x-3) + 1(2x-3) = (3x+1)(2x-3) = 0$.\n3. $x = -\\tfrac13$ or $x = \\tfrac32$.",
+    "followUp": {
+      "stem": "Solve $4x^2 + 4x - 3 = 0$; enter the positive root.",
+      "answer": "$\\tfrac12$."
+    },
+    "status": "draft",
+    "responseType": "numeric",
+    "accepted": [
+      {
+        "value": 1.5,
+        "tolerance": 1e-06
+      }
+    ],
+    "commonWrong": [
+      {
+        "value": 3,
+        "tolerance": 1e-06,
+        "misconceptionId": "M7"
+      },
+      {
+        "value": 0.3333333333,
+        "tolerance": 1e-06,
+        "misconceptionId": "M4"
+      },
+      {
+        "value": 0.6666666667,
+        "tolerance": 1e-06,
+        "misconceptionId": "M21"
+      }
+    ]
+  },
+  {
+    "id": "Q2.5",
+    "objectiveId": "QE2",
+    "prerequisites": [
+      "P1",
+      "P2"
+    ],
+    "difficulty": "challenging",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Ada solves $(x-2)(x-3) = 2$ like this: \"$x - 2 = 2$ or $x - 3 = 2$, so $x = 4$ or $x = 5$.\" Which statement is correct?",
+    "solution": "1. Expand: $x^2 - 5x + 6 = 2$, so $x^2 - 5x + 4 = 0$.\n2. $(x-1)(x-4) = 0$, so $x = 1$ or $4$.\n3. The rule \"$AB = 0 \\Rightarrow A = 0$ or $B = 0$\" only works for **zero**.",
+    "followUp": {
+      "stem": "Solve $(x-1)(x-4) = 4$.",
+      "answer": "$x = 0$ or $5$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Ada is right.",
+        "correct": false,
+        "why": "Test $x = 5$: $(3)(2) = 6 \\neq 2$.",
+        "misconceptionId": "M8"
+      },
+      {
+        "id": "b",
+        "text": "Ada is wrong; the roots are $x = 1$ and $x = 4$.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "Ada is wrong; the roots are $x = 2$ and $x = 3$.",
+        "correct": false,
+        "why": "Those solve $(x-2)(x-3) = 0$, not $= 2$.",
+        "misconceptionId": "M8b"
+      },
+      {
+        "id": "d",
+        "text": "Ada is wrong; the only root is $x = 4$.",
+        "correct": false,
+        "why": "$x = 4$ works, but so does $x = 1$: $(-1)(-2) = 2$ ✓.",
+        "misconceptionId": "M26"
+      }
+    ]
+  },
+  {
+    "id": "Q3.1",
+    "objectiveId": "QE3",
+    "prerequisites": [
+      "P1"
+    ],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "What number must be added to $x^2 + 6x$ to make a perfect square?",
+    "solution": "$\\left(\\tfrac62\\right)^2 = 9$ and $x^2 + 6x + 9 = (x+3)^2$. In the tile picture, the missing corner is $3 \\times 3$.",
+    "followUp": {
+      "stem": "What must be added to $x^2 - 10x$?",
+      "answer": "$25$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "36",
+        "correct": false,
+        "why": "You squared 6. Halve first: $(6/2)^2 = 9$.",
+        "misconceptionId": "M10"
+      },
+      {
+        "id": "b",
+        "text": "3",
+        "correct": false,
+        "why": "You halved 6 but didn't square: $3^2 = 9$.",
+        "misconceptionId": "M11"
+      },
+      {
+        "id": "c",
+        "text": "9",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "$-9$",
+        "correct": false,
+        "why": "A square is never negative. Add $+9$.",
+        "misconceptionId": "M13b"
+      }
+    ]
+  },
+  {
+    "id": "Q3.2",
+    "objectiveId": "QE3",
+    "prerequisites": [
+      "P1"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Write $x^2 - 8x + 5$ in the form $(x+p)^2 + q$.",
+    "solution": "$x^2 - 8x + 5 = (x-4)^2 - 16 + 5 = (x-4)^2 - 11$. Check at $x = 0$: $16 - 11 = 5$ ✓.",
+    "followUp": {
+      "stem": "Write $x^2 + 10x + 7$ as $(x+p)^2 + q$.",
+      "answer": "$(x+5)^2 - 18$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$(x-4)^2 - 11$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$(x-4)^2 + 21$",
+        "correct": false,
+        "why": "$(x-4)^2$ already contains $+16$, so you must **subtract** 16: $5 - 16 = -11$.",
+        "misconceptionId": "M15"
+      },
+      {
+        "id": "c",
+        "text": "$(x+4)^2 - 11$",
+        "correct": false,
+        "why": "$(x+4)^2 = x^2 + 8x + 16$ has $+8x$. The sign in the bracket follows the sign of $b$.",
+        "misconceptionId": "M13"
+      },
+      {
+        "id": "d",
+        "text": "$(x-8)^2 - 59$",
+        "correct": false,
+        "why": "Use half of $-8$, which is $-4$, not $-8$.",
+        "misconceptionId": "M11b"
+      }
+    ]
+  },
+  {
+    "id": "Q3.3",
+    "objectiveId": "QE3",
+    "prerequisites": [
+      "P3",
+      "P4"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $x^2 + 4x - 1 = 0$ by completing the square. Give exact answers.",
+    "solution": "1. $x^2 + 4x = 1$.\n2. Add 4 to both sides: $(x+2)^2 = 5$.\n3. $x + 2 = \\pm\\sqrt5$, so $x = -2 \\pm \\sqrt5$.",
+    "followUp": {
+      "stem": "Solve $x^2 - 8x + 11 = 0$ by completing the square.",
+      "answer": "$x = 4 \\pm \\sqrt5$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = -2 \\pm \\sqrt5$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = 2 \\pm \\sqrt5$",
+        "correct": false,
+        "why": "$(x+2)^2 = 5$ gives $x + 2 = \\pm\\sqrt5$, so you subtract 2.",
+        "misconceptionId": "M13"
+      },
+      {
+        "id": "c",
+        "text": "$x = -1$ or $x = -3$",
+        "correct": false,
+        "why": "You added 4 to the left only: $(x+2)^2 = 1$. Add it to **both** sides: $(x+2)^2 = 1 + 4 = 5$.",
+        "misconceptionId": "M12"
+      },
+      {
+        "id": "d",
+        "text": "$x = -2 + \\sqrt5$ only",
+        "correct": false,
+        "why": "Square-rooting gives **two** values: $\\pm\\sqrt5$.",
+        "misconceptionId": "P4-gap"
+      }
+    ]
+  },
+  {
+    "id": "Q3.4",
+    "objectiveId": "QE3",
+    "prerequisites": [
+      "P3",
+      "P4"
+    ],
+    "difficulty": "challenging",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $2x^2 - 4x - 3 = 0$ by completing the square. Give exact answers.",
+    "solution": "1. Divide by 2: $x^2 - 2x - \\tfrac32 = 0$, so $x^2 - 2x = \\tfrac32$.\n2. Add 1: $(x-1)^2 = \\tfrac52$.\n3. $x = 1 \\pm \\sqrt{\\tfrac52} = 1 \\pm \\dfrac{\\sqrt{10}}{2}$, because $\\sqrt{\\tfrac52} = \\sqrt{\\tfrac{10}{4}}$.",
+    "followUp": {
+      "stem": "Solve $2x^2 + 8x - 1 = 0$ by completing the square.",
+      "answer": "$x = -2 \\pm \\dfrac{3\\sqrt2}{2}$ (from $(x+2)^2 = \\tfrac92$)."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 1 \\pm \\dfrac{\\sqrt{10}}{2}$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = 3$ or $x = -1$",
+        "correct": false,
+        "why": "You divided $2x^2 - 4x$ by 2 but left $-3$, which solves $x^2 - 2x - 3 = 0$. Divide **every** term.",
+        "misconceptionId": "M14"
+      },
+      {
+        "id": "c",
+        "text": "$x = 1 \\pm \\sqrt{\\tfrac12}$",
+        "correct": false,
+        "why": "From $x^2 - 2x = \\tfrac32$, you must **add** 1 to both sides: $\\tfrac32 + 1 = \\tfrac52$. You subtracted.",
+        "misconceptionId": "M15"
+      },
+      {
+        "id": "d",
+        "text": "$x = -1 \\pm \\dfrac{\\sqrt{10}}{2}$",
+        "correct": false,
+        "why": "$(x-1)^2$ gives $x = 1 \\pm \\ldots$",
+        "misconceptionId": "M13"
+      }
+    ]
+  },
+  {
+    "id": "Q4.1",
+    "objectiveId": "QE4",
+    "prerequisites": [
+      "QE1",
+      "P3"
+    ],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Use the formula to solve $x^2 - 2x - 4 = 0$. Give exact answers.",
+    "solution": "1. $a = 1$, $b = -2$, $c = -4$.\n2. $b^2 - 4ac = 4 + 16 = 20$.\n3. $x = \\dfrac{2 \\pm \\sqrt{20}}{2} = \\dfrac{2 \\pm 2\\sqrt5}{2} = 1 \\pm \\sqrt5$.",
+    "followUp": {
+      "stem": "Solve $x^2 + 8x - 3 = 0$ by formula.",
+      "answer": "$x = -4 \\pm \\sqrt{19}$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 1 \\pm \\sqrt5$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = 2 \\pm \\sqrt5$",
+        "correct": false,
+        "why": "You divided only $\\sqrt{20}$ by 2 and left the 2 undivided. The **whole** top, $2 \\pm \\sqrt{20}$, must be divided by 2.",
+        "misconceptionId": "M16"
+      },
+      {
+        "id": "c",
+        "text": "$x = -1 \\pm \\sqrt5$",
+        "correct": false,
+        "why": "$-b = -(-2) = +2$, so the top starts with $+2$.",
+        "misconceptionId": "M17"
+      },
+      {
+        "id": "d",
+        "text": "$x = 1 \\pm \\sqrt3$",
+        "correct": false,
+        "why": "$(-2)^2 = +4$, not $-4$. You got $b^2 - 4ac = -4 + 16 = 12$ instead of $4 + 16 = 20$.",
+        "misconceptionId": "M18"
+      }
+    ]
+  },
+  {
+    "id": "Q4.2",
+    "objectiveId": "QE4",
+    "prerequisites": [
+      "QE1"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $3x^2 - 5x + 1 = 0$, correct to 2 decimal places.",
+    "solution": "1. $b^2 - 4ac = 25 - 12 = 13$.\n2. $x = \\dfrac{5 \\pm \\sqrt{13}}{6}$. With $\\sqrt{13} \\approx 3.6056$: $x \\approx 1.43$ or $0.23$.",
+    "followUp": {
+      "stem": "Solve $2x^2 - 9x + 3 = 0$ to 2 d.p.",
+      "answer": "$4.14$ or $0.36$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 1.43$ or $x = 0.23$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = 2.87$ or $x = 0.46$",
+        "correct": false,
+        "why": "You divided by $a = 3$. The formula divides by $2a = 6$.",
+        "misconceptionId": "M19"
+      },
+      {
+        "id": "c",
+        "text": "$x = 5.60$ or $x = 4.40$",
+        "correct": false,
+        "why": "You worked out $5 \\pm \\dfrac{\\sqrt{13}}{6}$. The 5 must be divided by 6 too.",
+        "misconceptionId": "M16"
+      },
+      {
+        "id": "d",
+        "text": "$x = -0.23$ or $x = -1.43$",
+        "correct": false,
+        "why": "$-b = +5$ here.",
+        "misconceptionId": "M17"
+      }
+    ]
+  },
+  {
+    "id": "Q4.3",
+    "objectiveId": "QE4",
+    "prerequisites": [
+      "QE1",
+      "P3"
+    ],
+    "difficulty": "challenging",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $2x^2 + 7x - 3 = 0$. Give exact answers.",
+    "solution": "$b^2 - 4ac = 49 + 24 = 73$, so $x = \\dfrac{-7 \\pm \\sqrt{73}}{4}$.",
+    "followUp": {
+      "stem": "Solve $2x^2 + 5x - 4 = 0$ exactly.",
+      "answer": "$\\dfrac{-5 \\pm \\sqrt{57}}{4}$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = \\dfrac{-7 \\pm \\sqrt{73}}{4}$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = -\\tfrac12$ or $x = -3$",
+        "correct": false,
+        "why": "$-4ac = -4(2)(-3) = +24$, so $49 + 24 = 73$. You used $49 - 24 = 25$.",
+        "misconceptionId": "M20"
+      },
+      {
+        "id": "c",
+        "text": "$x = \\dfrac{7 \\pm \\sqrt{73}}{4}$",
+        "correct": false,
+        "why": "$b = +7$, so $-b = -7$.",
+        "misconceptionId": "M17"
+      },
+      {
+        "id": "d",
+        "text": "$x = \\dfrac{-7 \\pm \\sqrt{73}}{2}$",
+        "correct": false,
+        "why": "The denominator is $2a = 4$, not $a$.",
+        "misconceptionId": "M19"
+      }
+    ]
+  },
+  {
+    "id": "Q4.4",
+    "objectiveId": "QE4",
+    "prerequisites": [
+      "QE1"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $x^2 + 6x + 4 = 0$. Enter the **larger** root correct to 2 decimal places.",
+    "solution": "1. $x = \\dfrac{-6 \\pm \\sqrt{20}}{2} = -3 \\pm \\sqrt5$.\n2. The larger root is $-3 + 2.2361 = -0.76$.",
+    "followUp": {
+      "stem": "Solve $x^2 - 8x + 9 = 0$; enter the smaller root to 2 d.p.",
+      "answer": "$1.35$."
+    },
+    "status": "draft",
+    "responseType": "numeric",
+    "accepted": [
+      {
+        "value": -0.76,
+        "tolerance": 1e-06
+      }
+    ],
+    "commonWrong": [
+      {
+        "value": -5.24,
+        "tolerance": 1e-06,
+        "misconceptionId": "M24"
+      },
+      {
+        "value": 5.24,
+        "tolerance": 1e-06,
+        "misconceptionId": "M17"
+      },
+      {
+        "value": -3.76,
+        "tolerance": 1e-06,
+        "misconceptionId": "M16"
+      }
+    ]
+  },
+  {
+    "id": "Q4.5",
+    "objectiveId": "QE4",
+    "prerequisites": [
+      "QE1"
+    ],
+    "difficulty": "challenging",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Tunde solves $x^2 - 4x - 1 = 0$ and writes:\n$$x = 4 \\pm \\frac{\\sqrt{20}}{2} = 4 \\pm \\sqrt5.$$\nWhat should he have done?",
+    "solution": "$x = \\dfrac{4 \\pm \\sqrt{20}}{2} = 2 \\pm \\sqrt5$.",
+    "followUp": {
+      "stem": "Bisi solves $x^2 - 10x + 18 = 0$ and gets $10 \\pm \\sqrt7$. What is the correct answer?",
+      "answer": "$5 \\pm \\sqrt7$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Nothing; his answer is correct.",
+        "correct": false,
+        "why": "Check: $x = 4 + \\sqrt5 \\approx 6.24$ gives $x^2 - 4x - 1 \\approx 12.9 \\neq 0$.",
+        "misconceptionId": "M16"
+      },
+      {
+        "id": "b",
+        "text": "Divide the whole numerator $4 \\pm \\sqrt{20}$ by 2, giving $x = 2 \\pm \\sqrt5$.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "Use $-b = -4$, giving $x = -2 \\pm \\sqrt5$.",
+        "correct": false,
+        "why": "$b = -4$, so $-b = +4$. Tunde's $+4$ was right.",
+        "misconceptionId": "M17"
+      },
+      {
+        "id": "d",
+        "text": "Use $b^2 - 4ac = 12$.",
+        "correct": false,
+        "why": "$16 - 4(1)(-1) = 20$. His 20 was right.",
+        "misconceptionId": "M20"
+      }
+    ]
+  },
+  {
+    "id": "Q5.1",
+    "objectiveId": "QE5",
+    "prerequisites": [
+      "QE2",
+      "P1"
+    ],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Which equation has roots $2$ and $-5$?",
+    "solution": "$(x-2)(x+5) = x^2 + 3x - 10 = 0$.",
+    "followUp": {
+      "stem": "Form the equation with roots $-2$ and $7$.",
+      "answer": "$x^2 - 5x - 14 = 0$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x^2 + 3x - 10 = 0$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x^2 - 3x - 10 = 0$",
+        "correct": false,
+        "why": "Its roots are $-2$ and $5$. You used $(x+2)(x-5)$.",
+        "misconceptionId": "M4"
+      },
+      {
+        "id": "c",
+        "text": "$x^2 - 7x + 10 = 0$",
+        "correct": false,
+        "why": "Its roots are $2$ and $5$. The root $-5$ needs the factor $(x+5)$.",
+        "misconceptionId": "M4b"
+      },
+      {
+        "id": "d",
+        "text": "$x^2 + 3x + 10 = 0$",
+        "correct": false,
+        "why": "$(-2)(+5) = -10$, so the constant is $-10$, not $+10$. This equation has no real roots.",
+        "misconceptionId": "M22"
+      }
+    ]
+  },
+  {
+    "id": "Q5.2",
+    "objectiveId": "QE5",
+    "prerequisites": [
+      "QE2",
+      "P1"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Which equation, with integer coefficients, has roots $4$ and $-\\tfrac32$?",
+    "solution": "$(x-4)(2x+3) = 2x^2 + 3x - 8x - 12 = 2x^2 - 5x - 12 = 0$.",
+    "followUp": {
+      "stem": "Roots $3$ and $-\\tfrac25$.",
+      "answer": "$5x^2 - 13x - 6 = 0$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$2x^2 - 5x - 12 = 0$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$2x^2 + 5x - 12 = 0$",
+        "correct": false,
+        "why": "Its roots are $-4$ and $\\tfrac32$: both signs flipped.",
+        "misconceptionId": "M4"
+      },
+      {
+        "id": "c",
+        "text": "$3x^2 - 10x - 8 = 0$",
+        "correct": false,
+        "why": "Its roots are $4$ and $-\\tfrac23$. You turned $-\\tfrac32$ into $(3x+2)$.",
+        "misconceptionId": "M21"
+      },
+      {
+        "id": "d",
+        "text": "$2x^2 - 5x + 12 = 0$",
+        "correct": false,
+        "why": "$4 \\times (-3) = -12$, not $+12$. This has no real roots.",
+        "misconceptionId": "M22"
+      }
+    ]
+  },
+  {
+    "id": "Q5.3",
+    "objectiveId": "QE5",
+    "prerequisites": [
+      "QE2"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "$x^2 + bx + c = 0$ has roots $3$ and $-7$. Enter $b + c$.",
+    "solution": "$(x-3)(x+7) = x^2 + 4x - 21$, so $b = 4$, $c = -21$, and $b + c = -17$.",
+    "followUp": {
+      "stem": "Roots $-2$ and $9$; enter $b + c$.",
+      "answer": "$-25$."
+    },
+    "status": "draft",
+    "responseType": "numeric",
+    "accepted": [
+      {
+        "value": -17,
+        "tolerance": 1e-06
+      }
+    ],
+    "commonWrong": [
+      {
+        "value": -25,
+        "tolerance": 1e-06,
+        "misconceptionId": "M4"
+      },
+      {
+        "value": 25,
+        "tolerance": 1e-06,
+        "misconceptionId": "M22"
+      }
+    ]
+  },
+  {
+    "id": "Q6.1",
+    "objectiveId": "QE6",
+    "prerequisites": [
+      "QE2"
+    ],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "A rectangular garden is 3 m longer than it is wide. Its area is 40 m². How wide is it?",
+    "solution": "1. $w(w+3) = 40 \\Rightarrow w^2 + 3w - 40 = 0 \\Rightarrow (w+8)(w-5) = 0$.\n2. $w = 5$, since $w = -8$ is rejected.\n3. Check: $5 \\times 8 = 40$ ✓.",
+    "followUp": {
+      "stem": "Length 2 m more than width, area 63 m².",
+      "answer": "width 7 m."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "5 m",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$-8$ m or 5 m",
+        "correct": false,
+        "why": "A width cannot be negative. Reject $-8$.",
+        "misconceptionId": "M23"
+      },
+      {
+        "id": "c",
+        "text": "8 m",
+        "correct": false,
+        "why": "$8 \\times 11 = 88 \\neq 40$. You dropped the sign of the root $-8$.",
+        "misconceptionId": "M4c"
+      },
+      {
+        "id": "d",
+        "text": "18.5 m",
+        "correct": false,
+        "why": "You wrote width + length = 40. **Area** means width × length.",
+        "misconceptionId": "M25"
+      }
+    ]
+  },
+  {
+    "id": "Q6.2",
+    "objectiveId": "QE6",
+    "prerequisites": [
+      "QE2"
+    ],
+    "difficulty": "challenging",
+    "kind": "application",
+    "bank": "main",
+    "stem": "Two consecutive positive odd numbers have a product of 143. What is the **larger** number?",
+    "solution": "1. $n(n+2) = 143 \\Rightarrow n^2 + 2n - 143 = 0 \\Rightarrow (n+13)(n-11) = 0$.\n2. $n = 11$, so the larger number is $13$.",
+    "followUp": {
+      "stem": "Consecutive positive even numbers with product 168; the larger?",
+      "answer": "14."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "11",
+        "correct": false,
+        "why": "11 is the smaller number. Re-read the question.",
+        "misconceptionId": "M24"
+      },
+      {
+        "id": "b",
+        "text": "13",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "12",
+        "correct": false,
+        "why": "$\\sqrt{143} \\approx 12$ is a guess, and 12 is not odd. Build the equation.",
+        "misconceptionId": "M25b"
+      },
+      {
+        "id": "d",
+        "text": "$-13$",
+        "correct": false,
+        "why": "The numbers must be **positive**.",
+        "misconceptionId": "M23"
+      }
+    ]
+  },
+  {
+    "id": "Q6.3",
+    "objectiveId": "QE6",
+    "prerequisites": [
+      "QE2"
+    ],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "A stone is thrown upward. Its height is $h = 20t - 5t^2$ metres after $t$ seconds. After how many seconds is it **first** at 15 m?",
+    "solution": "1. $5t^2 - 20t + 15 = 0 \\Rightarrow t^2 - 4t + 3 = 0 \\Rightarrow t = 1$ or $3$.\n2. The first time is $t = 1$ s. ($t = 3$ s is on the way down: both roots are real events, M26.)",
+    "followUp": {
+      "stem": "$h = 35t - 5t^2$; first time at 30 m?",
+      "answer": "$1$ s (the roots are $t = 1$ and $t = 6$)."
+    },
+    "status": "draft",
+    "responseType": "numeric",
+    "accepted": [
+      {
+        "value": 1,
+        "tolerance": 1e-06
+      }
+    ],
+    "commonWrong": [
+      {
+        "value": 3,
+        "tolerance": 1e-06,
+        "misconceptionId": "M24"
+      }
+    ]
+  },
+  {
+    "id": "Q6.4",
+    "objectiveId": "QE6",
+    "prerequisites": [
+      "QE2",
+      "P5",
+      "P6"
+    ],
+    "difficulty": "challenging",
+    "kind": "application",
+    "bank": "main",
+    "stem": "A trader spends ₦120,000 on bags of rice. If each bag had cost ₦2,000 less, she would have bought 2 more bags for the same money. How many bags did she buy?",
+    "solution": "1. Let $n$ be the number of bags. Then $\\dfrac{120000}{n} - \\dfrac{120000}{n+2} = 2000$.\n2. Divide by 2000: $\\dfrac{60}{n} - \\dfrac{60}{n+2} = 1$.\n3. Multiply by $n(n+2)$: $60(n+2) - 60n = n(n+2)$, so $120 = n^2 + 2n$.\n4. $n^2 + 2n - 120 = 0 \\Rightarrow (n+12)(n-10) = 0 \\Rightarrow n = 10$.\n5. Check: ₦12,000 each for 10 bags, or ₦10,000 each for 12 bags ✓.",
+    "followUp": {
+      "stem": "₦40,000; ₦1,000 less each; 2 more bags.",
+      "answer": "8."
+    },
+    "status": "draft",
+    "responseType": "numeric",
+    "accepted": [
+      {
+        "value": 10,
+        "tolerance": 1e-06
+      }
+    ],
+    "commonWrong": [
+      {
+        "value": 12,
+        "tolerance": 1e-06,
+        "misconceptionId": "M24"
+      },
+      {
+        "value": -12,
+        "tolerance": 1e-06,
+        "misconceptionId": "M23"
+      }
+    ]
+  },
+  {
+    "id": "Q7.1",
+    "objectiveId": "QE7",
+    "prerequisites": [
+      "QE4"
+    ],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "How many real roots does $2x^2 - 3x + 5 = 0$ have?",
+    "solution": "$a = 2$, $b = -3$, $c = 5$: $\\Delta = 9 - 40 = -31 < 0$, so there are no real roots.",
+    "followUp": {
+      "stem": "How many real roots does $9x^2 - 12x + 4 = 0$ have?",
+      "answer": "one repeated root ($\\Delta = 144 - 144 = 0$, $x = \\tfrac23$)."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Two different real roots",
+        "correct": false,
+        "why": "$b^2 - 4ac = 9 - 40 = -31$. You may have used $9 + 40$.",
+        "misconceptionId": "M20"
+      },
+      {
+        "id": "b",
+        "text": "One repeated root",
+        "correct": false,
+        "why": "That needs $\\Delta = 0$.",
+        "misconceptionId": "M31b"
+      },
+      {
+        "id": "c",
+        "text": "No real roots",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "Two, because every quadratic has two roots",
+        "correct": false,
+        "why": "Not in real numbers. A negative $\\Delta$ means no real roots.",
+        "misconceptionId": "M27"
+      }
+    ]
+  },
+  {
+    "id": "Q7.2",
+    "objectiveId": "QE7",
+    "prerequisites": [
+      "QE4",
+      "P4"
+    ],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "For which $k$ does $x^2 + kx + 9 = 0$ have equal roots?",
+    "solution": "Equal roots need $\\Delta = 0$: $k^2 - 4(1)(9) = 0$, so $k^2 = 36$ and $k = 6$ or $k = -6$.",
+    "followUp": {
+      "stem": "$x^2 + kx + 16 = 0$, equal roots.",
+      "answer": "$k = \\pm8$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$k = 6$ only",
+        "correct": false,
+        "why": "$k^2 = 36$ has two solutions. $k = -6$ also works.",
+        "misconceptionId": "M28"
+      },
+      {
+        "id": "b",
+        "text": "$k = \\pm6$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$k = \\pm3$",
+        "correct": false,
+        "why": "You used $k^2 = 9$ and forgot $4ac = 36$.",
+        "misconceptionId": "M29"
+      },
+      {
+        "id": "d",
+        "text": "$k = \\pm36$",
+        "correct": false,
+        "why": "$k^2 = 36$, so $k = \\pm6$, not $\\pm36$.",
+        "misconceptionId": "M28b"
+      }
+    ]
+  },
+  {
+    "id": "Q7.3",
+    "objectiveId": "QE7",
+    "prerequisites": [
+      "QE4"
+    ],
+    "difficulty": "challenging",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "For which values of $p$ does $x^2 - 4x + p = 0$ have two **distinct** real roots?",
+    "solution": "Two distinct real roots need $\\Delta > 0$: $16 - 4p > 0 \\Rightarrow -4p > -16 \\Rightarrow p < 4$. Dividing by $-4$ flips the inequality sign.",
+    "followUp": {
+      "stem": "$x^2 + 6x + q = 0$, two distinct real roots.",
+      "answer": "$q < 9$."
+    },
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$p < 4$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$p > 4$",
+        "correct": false,
+        "why": "From $16 - 4p > 0$ you get $-4p > -16$. Dividing by $-4$ **flips** the sign: $p < 4$.",
+        "misconceptionId": "M30"
+      },
+      {
+        "id": "c",
+        "text": "$p \\le 4$",
+        "correct": false,
+        "why": "$p = 4$ gives equal roots, not distinct ones.",
+        "misconceptionId": "M31"
+      },
+      {
+        "id": "d",
+        "text": "$p < 16$",
+        "correct": false,
+        "why": "$\\Delta = 16 - 4p$, not $16 - p$.",
+        "misconceptionId": "M29"
+      }
+    ]
+  },
+  {
+    "id": "E1",
+    "objectiveId": "QE2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Solve $x^2 - x - 12 = 0$",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$4, -3$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$-4, 3$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M4"
+      },
+      {
+        "id": "c",
+        "text": "$6, -2$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M5"
+      },
+      {
+        "id": "d",
+        "text": "$4$ only",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M26"
+      }
+    ]
+  },
+  {
+    "id": "E2",
+    "objectiveId": "QE3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Number to add to $x^2 - 12x$ for a perfect square",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$36$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$144$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M10"
+      },
+      {
+        "id": "c",
+        "text": "$6$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M11"
+      },
+      {
+        "id": "d",
+        "text": "$-36$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M13b"
+      }
+    ]
+  },
+  {
+    "id": "E3",
+    "objectiveId": "QE4",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Solve $x^2 + 2x - 5 = 0$, exact",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$-1 \\pm \\sqrt6$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$1 \\pm \\sqrt6$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M17"
+      },
+      {
+        "id": "c",
+        "text": "$-2 \\pm \\sqrt6$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M16"
+      },
+      {
+        "id": "d",
+        "text": "$-2 \\pm 2\\sqrt6$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M19"
+      }
+    ]
+  },
+  {
+    "id": "E4",
+    "objectiveId": "QE5",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Equation with roots $\\tfrac12$ and $-4$",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$2x^2 + 7x - 4 = 0$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$2x^2 - 7x - 4 = 0$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M4"
+      },
+      {
+        "id": "c",
+        "text": "$x^2 + 2x - 8 = 0$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M21"
+      },
+      {
+        "id": "d",
+        "text": "$2x^2 + 7x + 4 = 0$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M22"
+      }
+    ]
+  },
+  {
+    "id": "E5",
+    "objectiveId": "QE6",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "A rectangle is $(x+2)$ by $(x-1)$ cm, area 18 cm². Find $x$.",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$4$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$-5$ or $4$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M23"
+      },
+      {
+        "id": "c",
+        "text": "$5$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M4c"
+      },
+      {
+        "id": "d",
+        "text": "$8.5$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M25"
+      }
+    ]
+  },
+  {
+    "id": "E6",
+    "objectiveId": "QE7",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Nature of roots of $4x^2 - 4x + 1 = 0$",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "One repeated root",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Two distinct",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M20"
+      },
+      {
+        "id": "c",
+        "text": "none",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M31b"
+      },
+      {
+        "id": "d",
+        "text": "\"always two\"",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M27"
+      }
+    ]
+  },
+  {
+    "id": "E7",
+    "objectiveId": "QE2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Solve $3x^2 = 12x$",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$0, 4$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$4$ only",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M6"
+      },
+      {
+        "id": "c",
+        "text": "$\\pm2$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M6b"
+      },
+      {
+        "id": "d",
+        "text": "$0, -4$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M4"
+      }
+    ]
+  },
+  {
+    "id": "E8",
+    "objectiveId": "QE4",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "mock",
+    "stem": "Solve $x^2 - 3x - 2 = 0$ to 2 d.p.",
+    "solution": null,
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$3.56, -0.56$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$5.06, 0.94$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M16"
+      },
+      {
+        "id": "c",
+        "text": "$0.56, -3.56$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M17"
+      },
+      {
+        "id": "d",
+        "text": "$7.12, -1.12$",
+        "correct": false,
+        "why": null,
+        "misconceptionId": "M19"
+      }
+    ]
+  }
+]

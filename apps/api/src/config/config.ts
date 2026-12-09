@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    DATABASE_URL: z.string().optional(),
+    TOKEN_SECRET: z.string().min(32, 'TOKEN_SECRET must be at least 32 characters'),
+    TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
+    CORS_ORIGINS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    PACK_PUBLIC_DIR: z.string().min(1),
+    PACK_KEYS_DIR: z.string().min(1),
+    STORE: z.enum(['prisma', 'memory']).default('prisma'),
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    PROFILE_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  })
+  .superRefine((c, ctx) => {
+    if (c.STORE === 'prisma' && !c.DATABASE_URL)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message: 'DATABASE_URL is required when STORE=prisma',
+      });
+    if (c.NODE_ENV === 'production' && c.STORE === 'memory')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORE'],
+        message: 'STORE=memory is not allowed in production',
+      });
+  });
+
+export type AppConfig = z.infer<typeof schema>;
+
+/** Fails fast at startup with every problem listed, and never echoes secret values. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => `${i.path.join('.') || 'config'}: ${i.message}`);
+    throw new Error(`Invalid configuration:\n- ${lines.join('\n- ')}`);
+  }
+  return parsed.data;
+}

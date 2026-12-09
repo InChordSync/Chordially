@@ -1,0 +1,73 @@
+{
+  "id": "mathematics.quadratic-equations",
+  "subject": {
+    "id": "mathematics",
+    "name": "Mathematics"
+  },
+  "title": "Quadratic Equations",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Items are machine-verified and await human review. Exam-board mappings are unverified until official syllabus evidence is obtained.",
+  "objectives": [
+    {
+      "id": "QE1",
+      "title": "Recognise a quadratic equation and write it as $ax^2+bx+c=0$, identifying $a$, $b$, $c$",
+      "evidenceTier": "T3",
+      "extension": false
+    },
+    {
+      "id": "QE2",
+      "title": "Solve a quadratic by factorisation using the zero-product rule",
+      "evidenceTier": "T2",
+      "extension": false
+    },
+    {
+      "id": "QE3",
+      "title": "Solve a quadratic by completing the square, with exact surd answers",
+      "evidenceTier": "T2-flagged",
+      "extension": false
+    },
+    {
+      "id": "QE4",
+      "title": "Solve a quadratic with the formula $x=\\dfrac{-b\\pm\\sqrt{b^2-4ac}}{2a}$, exactly or to a given accuracy",
+      "evidenceTier": "T2-flagged",
+      "extension": false
+    },
+    {
+      "id": "QE5",
+      "title": "Form a quadratic equation from given rational roots",
+      "evidenceTier": "T2",
+      "extension": false
+    },
+    {
+      "id": "QE6",
+      "title": "Model a practical problem with a quadratic, solve it, and interpret or reject roots",
+      "evidenceTier": "T2",
+      "extension": false
+    },
+    {
+      "id": "QE7",
+      "title": "Use $b^2-4ac$ to decide the nature of the roots",
+      "evidenceTier": "T4",
+      "extension": true
+    }
+  ],
+  "examSets": [
+    {
+      "id": "qe-mock-1",
+      "title": "Quadratic Equations: mock",
+      "durationMinutes": 20,
+      "itemIds": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5",
+        "E6",
+        "E7",
+        "E8"
+      ]
+    }
+  ],
+  "packVersion": "1.0.0-draft.1"
+}
