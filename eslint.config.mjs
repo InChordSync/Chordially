@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       '**/dev-dist/**',
+      '**/test-results/**',
+      '**/playwright-report/**',
       'apps/api/src/generated/**',
     ],
   },
@@ -27,7 +29,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: [
+      'apps/web/**/*.{ts,tsx}',
+      'apps/staff/src/**/*.{ts,tsx}',
+      'apps/staff/test/**/*.{ts,tsx}',
+    ],
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },

@@ -1,0 +1,219 @@
+/* Chordially design tokens, v2.
+   Layer 1 (brand): colour, type, radius, motion. Shared by every surface, including the future marketing site.
+   Layer 2 (app): density, shell sizes. Used by learner, Studio and Console.
+   Layer 3 (marketing): display scale and section rhythm. Reserved; not used by the app.
+   One accent. Semantic colours carry meaning only. Contrast figures are WCAG ratios on the stated background. */
+
+@font-face {
+  font-family: 'Inter';
+  src:
+    url('../assets/fonts/inter-var.woff2') format('woff2-variations'),
+    url('../assets/fonts/inter-var.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Neutral scale (cool grey, tuned to the violet accent) */
+  --n-0: #ffffff;
+  --n-25: #fbfbfc;
+  --n-50: #f7f8fa; /* app background */
+  --n-100: #f1f2f5;
+  --n-200: #e5e7eb; /* hairlines */
+  --n-300: #d0d5dd;
+  --n-400: #8a94a6; /* control borders: 3.06:1 on white (WCAG 1.4.11) */
+  --n-500: #667085; /* secondary text: 4.97 white, 4.68 on app bg */
+  --n-600: #475467; /* 7.69 */
+  --n-900: #171923; /* primary text: 17.5 */
+
+  /* The one accent */
+  --a-50: #f3f2ff;
+  --a-100: #e9e8ff;
+  --a-200: #d4d1ff;
+  --a-500: #635bff; /* brand. White on it 4.70 (AA). Never as small text on light */
+  --a-600: #5147e8; /* hover fill, white 6.0 */
+  --a-700: #4338ca; /* accent as text and links: 7.9 white, 7.4 on app bg */
+
+  /* Semantic: meaning only */
+  --ok-500: #15803d; /* 5.02 white */
+  --ok-50: #ecfdf3;
+  --warn-500: #d97706; /* fills and icons only. 3.19 as text: never */
+  --warn-700: #b45309; /* text 5.02 */
+  --warn-50: #fffbeb;
+  --err-500: #dc2626; /* 4.83 */
+  --err-700: #b91c1c;
+  --err-50: #fef2f2;
+  --info-500: #2563eb; /* 5.17 */
+  --info-50: #eff6ff;
+
+  /* Roles: components use only these */
+  --bg: var(--n-50);
+  --surface: var(--n-0);
+  --surface-2: var(--n-25);
+  --surface-sunken: var(--n-100);
+  --line: var(--n-200);
+  --line-control: var(--n-400);
+  --text: var(--n-900);
+  --text-2: var(--n-600);
+  --text-3: var(--n-500);
+  --on-accent: #ffffff;
+  --accent: var(--a-500);
+  --accent-hover: var(--a-600);
+  --accent-text: var(--a-700);
+  --accent-soft: var(--a-50);
+  --accent-soft-2: var(--a-100);
+  --ok: var(--ok-500);
+  --ok-bg: var(--ok-50);
+  --warn: var(--warn-700);
+  --warn-icon: var(--warn-500);
+  --warn-bg: var(--warn-50);
+  --err: var(--err-500);
+  --err-text: var(--err-700);
+  --err-bg: var(--err-50);
+  --info: var(--info-500);
+  --info-bg: var(--info-50);
+  --ink-fill: var(--n-900);
+  --on-ink: #ffffff;
+  --focus: var(--a-500);
+  --scrim: rgba(23, 25, 35, 0.45);
+  --hover: rgba(23, 25, 35, 0.04);
+  --pressed: rgba(23, 25, 35, 0.07);
+
+  /* Type: one family, Inter variable, self-hosted */
+  --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-display: clamp(2.5rem, 1.7rem + 3vw, 3.75rem); /* 40 to 60: learner home only */
+  --fs-h1: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); /* 28 to 36 */
+  --fs-h2: 1.375rem; /* 22 */
+  --fs-h3: 1.0625rem; /* 17 */
+  --fs-lead: 1.1875rem;
+  --fs-read: 1.1875rem; /* 19: lesson reading text */
+  --fs-body: 1rem; /* 16: learner interface and body text */
+  --fs-small: 0.875rem; /* 14: secondary text */
+  --fs-micro: 0.75rem; /* 12: smallest text allowed */
+  --lh-tight: 1.1;
+  --lh-snug: 1.3;
+  --lh-body: 1.55;
+  --lh-read: 1.7;
+  --track-display: -0.035em;
+  --track-head: -0.02em;
+  --math-scale: 1.14;
+
+  /* Space: 4px base */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+  --s-10: 80px;
+  --gutter: 16px;
+  --tap: 44px;
+  --control-h: 40px;
+
+  /* Shape: restrained */
+  --r-sm: 6px; /* chips, small buttons, kbd */
+  --r-md: 8px; /* buttons, inputs */
+  --r-lg: 12px; /* cards, panes */
+  --r-xl: 16px; /* dialogs, featured panels */
+  --r-full: 999px; /* badges, avatars, switches only */
+
+  /* Elevation: border first; shadow only for what floats */
+  --e-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --e-pop: 0 4px 16px rgba(16, 24, 40, 0.1), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --e-modal: 0 24px 64px rgba(16, 24, 40, 0.2), 0 4px 12px rgba(16, 24, 40, 0.08);
+
+  /* Motion */
+  --dur-1: 100ms;
+  --dur-2: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* App shell (layer 2) */
+  --side-w: 216px;
+  --rail-w: 64px;
+  --topbar-h: 52px;
+  --canvas: 1120px;
+  --canvas-wide: 1440px;
+  --read: 38rem;
+  --bottom-nav-h: 60px;
+
+  /* Marketing (layer 3, reserved) */
+  --mk-max: 1200px;
+  --mk-section: clamp(64px, 8vw, 120px);
+  --mk-display: clamp(3rem, 2rem + 4vw, 5rem);
+}
+
+/* Breakpoints (min-width): 480 sm, 720 md (two columns), 960 lg (sidebar replaces bottom bar), 1280 xl, 1600 2xl */
+
+/* Dark: designed, not inverted. Deeper bg, lifted surfaces, hairlines from white alpha, desaturated accent. */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0c10;
+  --surface: #14151b;
+  --surface-2: #181a21;
+  --surface-sunken: #0f1015;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-control: #6b7385; /* 3.83 on surface */
+  --text: #ecedef; /* 15.6 */
+  --text-2: #b4bac7;
+  --text-3: #9ba3b4; /* 7.2 */
+  --on-accent: #0b0c10;
+  --accent: #8b85ff; /* 6.0 on surface; ink text on it 6.4 */
+  --accent-hover: #a09bff;
+  --accent-text: #a5a0ff; /* 7.9 */
+  --accent-soft: rgba(139, 133, 255, 0.12);
+  --accent-soft-2: rgba(139, 133, 255, 0.2);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.1);
+  --warn: #fbbf24;
+  --warn-icon: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.1);
+  --err: #f87171;
+  --err-text: #fca5a5;
+  --err-bg: rgba(248, 113, 113, 0.1);
+  --info: #60a5fa;
+  --info-bg: rgba(96, 165, 250, 0.1);
+  --ink-fill: #ecedef;
+  --on-ink: #0b0c10;
+  --focus: #a5a0ff;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --hover: rgba(255, 255, 255, 0.05);
+  --pressed: rgba(255, 255, 255, 0.08);
+  --e-card: none;
+  --e-pop: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --e-modal: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Studio and Console density: same tokens, tighter rhythm */
+[data-density='compact'] {
+  --fs-body: 0.875rem;
+  --fs-small: 0.8125rem;
+  --fs-h1: 1.5rem;
+  --control-h: 32px;
+  --tap: 32px;
+  --s-4: 12px;
+  --s-6: 20px;
+}
+
+@media (min-width: 720px) {
+  :root {
+    --gutter: 24px;
+  }
+}
+@media (min-width: 960px) {
+  :root {
+    --gutter: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+  }
+}
