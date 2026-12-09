@@ -84,6 +84,16 @@ export async function currentPracticeItem(store: LocalStore): Promise<string> {
   return id as string;
 }
 
+/** The active exam as saved on the device. */
+export async function activeExamOf(store: LocalStore) {
+  let exam: LearnerState['exams'][number] | undefined;
+  await waitFor(async () => {
+    exam = (await store.get<LearnerState>(LEARNER_KEY))?.exams.find((e) => e.status === 'active');
+    expect(exam).toBeTruthy();
+  });
+  return exam as LearnerState['exams'][number];
+}
+
 export async function ready() {
   await waitFor(() => expect(screen.queryByText(/Loading your lessons/)).not.toBeInTheDocument());
 }

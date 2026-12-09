@@ -65,12 +65,14 @@ describe('app (offline-first flow)', () => {
     const state = { online: true, ingested: [] as string[] };
     await mount(state, '#/exam');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Start' }));
+    await user.click(await screen.findByRole('button', { name: 'Start mock paper' }));
     expect(screen.getByRole('timer')).toBeInTheDocument();
     expect(screen.queryByText(/Correct\./)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Finish and mark' }));
-    const heading = await screen.findByRole('heading', { name: 'Results' });
-    expect(within(heading.parentElement as HTMLElement).getByText(/of 8/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Submit exam' })[0]!);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Submit exam' }),
+    );
+    expect(await screen.findByLabelText(/of 8 correct/)).toBeInTheDocument();
   });
 
   it('shows a lesson with worked examples and the check items', async () => {
