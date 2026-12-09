@@ -1,7 +1,90 @@
-import { Controller, Get, Header, Inject, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  GoneException,
+  Header,
+  HttpException,
+  Inject,
+  NotFoundException,
+  Param,
+  Res,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
+import { CONFIG, CONTENT_STORE } from '../common/tokens';
+import type { AppConfig } from '../config/config';
+import {
+  ContentUnavailable,
+  PACK_FILES,
+  ReleaseServingService,
+} from '../distribution/release-serving.service';
+import type { PackFile } from '../distribution/release-serving.service';
 import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
+import type { ContentStore } from '../lifecycle/content.store';
 import { ContentRepository } from './content.repository';
+
+/** Maps "cannot serve" to a response that says nothing about stored state beyond what a client needs. */
+export function unavailable(e: unknown): never {
+  if (e instanceof ContentUnavailable)
+    throw e.inconsistent
+      ? new ServiceUnavailableException('content_unavailable')
+      : new NotFoundException('no_release');
+  throw e;
+}
+
+/**
+ * Learner-facing content. The environment is the deployment's own setting, never a request parameter, so a learner
+ * cannot read staging content from production (SAD 12.7).
+ */
+@Controller('v1/content')
+export class DistributionController {
+  constructor(
+    @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(ReleaseServingService) private readonly serving: ReleaseServingService,
+    @Inject(CONTENT_STORE) private readonly store: ContentStore,
+  ) {}
+
+  /** The manifest of the release the pointer names, with that release's own sequence. */
+  @Get(':subjectId/:unitId/manifest')
+  async manifest(
+    @Param('subjectId') subjectId: string,
+    @Param('unitId') unitId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const served = await this.serving
+      .resolve(this.config.CONTENT_ENVIRONMENT, subjectId, unitId)
+      .catch(unavailable);
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.setHeader('ETag', `"${served.releaseId}"`);
+    return served.manifest;
+  }
+
+  /** A pack file, only from the live release. A superseded, withdrawn or unknown release is never served. */
+  @Get(':subjectId/:unitId/releases/:releaseId/files/:file')
+  async file(
+    @Param('subjectId') subjectId: string,
+    @Param('unitId') unitId: string,
+    @Param('releaseId') releaseId: string,
+    @Param('file') file: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!(PACK_FILES as readonly string[]).includes(file)) throw new NotFoundException();
+    const served = await this.serving
+      .resolve(this.config.CONTENT_ENVIRONMENT, subjectId, unitId)
+      .catch(unavailable);
+    if (served.releaseId !== releaseId) {
+      const known = await this.store.getRelease(releaseId);
+      if (!known || known.subjectId !== subjectId || known.unitId !== unitId)
+        throw new NotFoundException();
+      throw new GoneException('release_superseded');
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.send(served.files[file as PackFile]);
+  }
+}
 
 @Controller('v1/pack')
 @UseGuards(AuthGuard, EntitlementGuard)
@@ -10,16 +93,20 @@ export class ContentController {
   constructor(@Inject(ContentRepository) private readonly content: ContentRepository) {}
 
   /**
-   * Answer keys for on-device marking, so the app works offline. R0 limitation (accepted): the keys
-   * reach the device, so local marking is provisional; the server re-marks every record on ingest.
+   * Answer keys for on-device marking, so the app works offline. R0 limitation (accepted): the keys reach the device,
+   * so local marking is provisional; the server re-marks every record on ingest. Keys come from the live release.
    */
   @Get('keys')
-  @Header('Cache-Control', 'private, max-age=3600')
-  keys() {
+  @Header('Cache-Control', 'private, max-age=60')
+  async keys() {
+    const active = await this.content.active();
+    if (!active) throw new HttpException('no_release', 404);
     return {
-      packVersion: this.content.manifest.packVersion,
-      contentHash: this.content.manifest.contentHash,
-      keys: this.content.allKeys(),
+      packVersion: active.manifest.packVersion,
+      contentHash: active.manifest.contentHash,
+      releaseId: active.releaseId,
+      releaseSequence: active.sequence,
+      keys: active.allKeys(),
     };
   }
 }

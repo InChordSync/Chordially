@@ -10,28 +10,31 @@ import { createApp } from '../src/create-app';
 import type { Clock } from '../src/common/clock';
 
 const root = join(__dirname, '../../..');
-export const PUBLIC_DIR = join(root, 'apps/web/public/content');
+export const PUBLIC_DIR = join(root, 'build-content/public');
+export const UNIT_DIR = join(root, 'content/mathematics/quadratic-equations');
 export const KEYS_DIR = join(root, 'build-content/keys');
 export const items: PackItem[] = JSON.parse(
   readFileSync(join(PUBLIC_DIR, 'items.json'), 'utf8'),
 ).items;
 export const keys: ItemKey[] = JSON.parse(readFileSync(join(KEYS_DIR, 'keys.json'), 'utf8')).keys;
 
+const manifest = JSON.parse(readFileSync(join(PUBLIC_DIR, 'manifest.json'), 'utf8')) as {
+  builtAt: string;
+};
+const manifestBuiltAt = manifest.builtAt;
+
 export const testConfig = (over: Record<string, string> = {}): AppConfig =>
   loadConfig({
     NODE_ENV: 'test',
     STORE: 'memory',
     TOKEN_SECRET: 'test-secret-test-secret-test-secret-123',
-    PACK_PUBLIC_DIR: PUBLIC_DIR,
-    PACK_KEYS_DIR: KEYS_DIR,
+    // Release 1 is seeded from the golden unit, published at the time its pack was built (a fixture, not production).
+    CONTENT_SEED_DIR: UNIT_DIR,
+    CONTENT_SEED_PUBLISHED_AT: manifestBuiltAt,
     RATE_LIMIT_PER_MINUTE: '1000',
     PROFILE_RATE_LIMIT_PER_MINUTE: '1000',
     ...over,
   });
-
-const manifest = JSON.parse(readFileSync(join(PUBLIC_DIR, 'manifest.json'), 'utf8')) as {
-  builtAt: string;
-};
 
 /** Starts an hour after the pack was published, so answers are inside the server-known time bounds. */
 export class FakeClock implements Clock {

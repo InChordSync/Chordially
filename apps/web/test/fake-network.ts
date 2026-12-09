@@ -3,22 +3,43 @@ import { join } from 'node:path';
 import type { ItemKey } from '@chordially/contracts';
 
 export const root = join(__dirname, '../../..');
-const publicDir = join(root, 'apps/web/public/content');
+const publicDir = join(root, 'build-content/public');
 export const keys: ItemKey[] = JSON.parse(
   readFileSync(join(root, 'build-content/keys/keys.json'), 'utf8'),
 ).keys;
 /** Served exactly as built: the pack's hashes cover these bytes, so they must not be re-serialised. */
 const raw = (name: string) => readFileSync(join(publicDir, `${name}.json`), 'utf8');
 export const file = (name: string) => JSON.parse(raw(name));
-export const manifest = file('manifest');
+export const RELEASE_ID = '0195f3a0-7b1c-7000-8000-0000000000b1';
+const built = file('manifest');
+/** As the API serves it: the built manifest plus the release it belongs to. */
+export const releaseManifest = (sequence = 1) => ({
+  ...built,
+  release: { id: RELEASE_ID, sequence, environment: 'production' },
+});
+export const manifest = releaseManifest();
+export const UNIT_ROOT = '/v1/content/mathematics/mathematics.quadratic-equations';
+/** The three content requests, as the API answers them. Pass a sequence or file overrides to change what is served. */
+export function serveContent(
+  url: string,
+  over: { sequence?: number; files?: Record<string, string> } = {},
+): Response | undefined {
+  if (url === `${UNIT_ROOT}/manifest`)
+    return new Response(JSON.stringify(releaseManifest(over.sequence)));
+  const m = url.match(
+    new RegExp(`^${UNIT_ROOT}/releases/${RELEASE_ID}/files/(unit|items)\\.json$`),
+  );
+  if (m) return new Response(over.files?.[m[1] as string] ?? raw(m[1] as string));
+  return undefined;
+}
 
 /** A fake network. `online: false` makes every request fail, as it would offline. */
 export function makeFetch(state: { online: boolean; ingested: string[] }) {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.startsWith('/content/'))
-      return new Response(raw(url.replace('/content/', '').replace('.json', '')));
     if (!state.online) throw new TypeError('offline');
+    const content = serveContent(url);
+    if (content) return content;
     const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
     if (url === '/v1/profiles')
       return ok(

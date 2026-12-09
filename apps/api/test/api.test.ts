@@ -16,10 +16,10 @@ afterEach(async () => {
 });
 
 describe('configuration', () => {
-  const base = { TOKEN_SECRET: 'x'.repeat(32), PACK_PUBLIC_DIR: 'a', PACK_KEYS_DIR: 'b' };
+  const base = { TOKEN_SECRET: 'x'.repeat(32) };
   it('fails fast and lists every problem without echoing secrets', () => {
     expect(() => loadConfig({ TOKEN_SECRET: 'short-secret-value', STORE: 'prisma' })).toThrow(
-      /TOKEN_SECRET.*DATABASE_URL|DATABASE_URL.*TOKEN_SECRET|PACK_PUBLIC_DIR/s,
+      /TOKEN_SECRET.*DATABASE_URL|DATABASE_URL.*TOKEN_SECRET/s,
     );
     try {
       loadConfig({ TOKEN_SECRET: 'short-secret-value' });

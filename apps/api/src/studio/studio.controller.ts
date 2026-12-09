@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  NotFoundException,
   Param,
   Post,
   Req,
@@ -11,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { Requires } from '../access/decorators';
+import { unavailable } from '../content/content.controller';
+import { ReleaseServingService } from '../distribution/release-serving.service';
 import { fromZod } from '../common/problem.filter';
 import type { VersionRecord } from '../lifecycle/content.store';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
@@ -56,7 +59,10 @@ const summary = ({ source: _source, ...rest }: VersionRecord) => rest;
 @Controller('v1/studio/subjects/:subjectId')
 @UseGuards(StaffGuard)
 export class StudioController {
-  constructor(@Inject(LifecycleService) private readonly lifecycle: LifecycleService) {}
+  constructor(
+    @Inject(LifecycleService) private readonly lifecycle: LifecycleService,
+    @Inject(ReleaseServingService) private readonly serving: ReleaseServingService,
+  ) {}
 
   @Get()
   @Requires('content.read')
@@ -188,6 +194,18 @@ export class StudioController {
     @Req() req: StaffRequest,
   ) {
     return this.act('withdraw', s, id, body, req);
+  }
+
+  /** What a learner of that environment would receive: used for staging smoke tests before promotion (SAD 12.7). */
+  @Get('serve/:environment/:unitId/manifest')
+  @Requires('content.read')
+  async serveManifest(
+    @Param('subjectId') subjectId: string,
+    @Param('environment') environment: string,
+    @Param('unitId') unitId: string,
+  ) {
+    if (environment !== 'staging' && environment !== 'production') throw new NotFoundException();
+    return (await this.serving.resolve(environment, subjectId, unitId).catch(unavailable)).manifest;
   }
 
   @Get('releases')

@@ -1,12 +1,16 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CONTENT_STORE } from '../src/common/tokens';
+import type { ContentStore, ReleaseRecord, VersionRecord } from '../src/lifecycle/content.store';
 import { ADMIN, staffKit } from './staff-kit';
 import {
   FakeClock,
   correctResponse,
   items as publicItems,
   newProfile,
+  recorder,
   startApp,
   wrongResponse,
 } from './helpers';
@@ -29,7 +33,11 @@ let kit: ReturnType<typeof staffKit>;
 beforeEach(async () => {
   clock = new FakeClock();
   ctx = await startApp(
-    { BOOTSTRAP_ADMIN_EMAIL: ADMIN.email, BOOTSTRAP_ADMIN_PASSWORD: ADMIN.password },
+    {
+      BOOTSTRAP_ADMIN_EMAIL: ADMIN.email,
+      BOOTSTRAP_ADMIN_PASSWORD: ADMIN.password,
+      CONTENT_SEED_DIR: '',
+    },
     clock,
   );
   kit = staffKit(() => ctx, clock);
@@ -409,5 +417,402 @@ describe('releases and pointers', () => {
       (await kit.post(`${base}/rollback`, t.editor.token, { ...common, environment: 'staging' }))
         .status,
     ).toBe(404);
+  });
+});
+
+describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
+  const UNIT = 'mathematics.quadratic-equations';
+  const learner = `/v1/content/mathematics/${UNIT}`;
+  const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+  const store = () => ctx.app.get<ContentStore>(CONTENT_STORE);
+
+  async function publishVersion(label: string, t: Awaited<ReturnType<typeof team>>) {
+    const src = golden();
+    src.unit.packVersion = label;
+    const id = (await create(t.author.token, src)).body.id as string;
+    await act(t.author.token, id, 'submit');
+    await solve(t.reviewer.token, id);
+    await act(t.reviewer.token, id, 'approve');
+    const res = await act(t.editor.token, id, 'publish');
+    expect(res.status).toBe(200);
+    return { id, releaseId: res.body.releaseId as string };
+  }
+  const promote = (t: Awaited<ReturnType<typeof team>>, releaseId: string) =>
+    kit.post(`${base}/promote`, t.editor.token, {
+      unitId: UNIT,
+      releaseId,
+      reason: 'smoke tests passed',
+    });
+  const rollback = (t: Awaited<ReturnType<typeof team>>, environment: string, releaseId: string) =>
+    kit.post(`${base}/rollback`, t.editor.token, {
+      unitId: UNIT,
+      environment,
+      releaseId,
+      reason: 'restore earlier content',
+    });
+  const manifest = () => ctx.http().get(`${learner}/manifest`);
+  const staging = (t: Awaited<ReturnType<typeof team>>) =>
+    kit.get(`${base}/serve/staging/${UNIT}/manifest`, t.editor.token);
+
+  it('serves nothing before any release, and never falls back to files', async () => {
+    expect((await manifest()).status).toBe(404);
+    const profile = await newProfile(ctx.http);
+    const keys = await ctx
+      .http()
+      .get('/v1/pack/keys')
+      .set('Authorization', `Bearer ${profile.token}`);
+    expect(keys.status).toBe(404);
+    const progress = await ctx
+      .http()
+      .get('/v1/progress')
+      .set('Authorization', `Bearer ${profile.token}`);
+    expect(progress.body.objectives).toEqual([]);
+  });
+
+  it('production serves only what was promoted; staging serves the newest publication', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    expect((await manifest()).status).toBe(404); // staged, not promoted
+    expect((await staging(t)).body.release).toMatchObject({
+      id: v1.releaseId,
+      sequence: 1,
+      environment: 'staging',
+    });
+    expect((await promote(t, v1.releaseId)).status).toBe(204);
+    const prod = await manifest();
+    expect(prod.status).toBe(200);
+    expect(prod.body.release).toMatchObject({
+      id: v1.releaseId,
+      sequence: 1,
+      environment: 'production',
+    });
+    expect(prod.body.packVersion).toBe('1.0.0');
+
+    const v2 = await publishVersion('1.1.0', t);
+    expect((await manifest()).body.release.id).toBe(v1.releaseId); // production unchanged by publishing
+    expect((await staging(t)).body.release).toMatchObject({ id: v2.releaseId, sequence: 2 });
+    expect((await promote(t, v2.releaseId)).status).toBe(204);
+    expect((await manifest()).body).toMatchObject({
+      packVersion: '1.1.0',
+      release: { sequence: 2 },
+    });
+  });
+
+  it('served files hash to the manifest and come only from the live release', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const m = (await manifest()).body;
+    for (const f of m.files.filter((x: { path: string }) => x.path !== 'keys.json')) {
+      const res = await ctx.http().get(`${learner}/releases/${v1.releaseId}/files/${f.path}`);
+      expect(res.status, f.path).toBe(200);
+      expect(sha(res.text), f.path).toBe(f.sha256);
+    }
+    expect(
+      (await ctx.http().get(`${learner}/releases/${v1.releaseId}/files/keys.json`)).status,
+    ).toBe(404);
+    expect(
+      (await ctx.http().get(`${learner}/releases/${randomUUID()}/files/unit.json`)).status,
+    ).toBe(404);
+    expect(
+      (
+        await ctx
+          .http()
+          .get(`/v1/content/mathematics/other/releases/${v1.releaseId}/files/unit.json`)
+      ).status,
+    ).toBe(404);
+
+    // A newer release supersedes v1: its files are gone (410), the new ones are served.
+    const v2 = await publishVersion('1.1.0', t);
+    await promote(t, v2.releaseId);
+    expect(
+      (await ctx.http().get(`${learner}/releases/${v1.releaseId}/files/unit.json`)).status,
+    ).toBe(410);
+    expect(
+      (await ctx.http().get(`${learner}/releases/${v2.releaseId}/files/unit.json`)).status,
+    ).toBe(200);
+  });
+
+  it('the manifest sequence is the release sequence, and rollback is a higher sequence restoring older content', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const hash1 = (await manifest()).body.contentHash;
+    const v2 = await publishVersion('1.1.0', t);
+    await promote(t, v2.releaseId);
+    const hash2 = (await manifest()).body.contentHash;
+    expect(hash2).not.toBe(hash1);
+
+    const back = await rollback(t, 'production', v1.releaseId);
+    expect(back.body.sequence).toBe(3);
+    const m = (await manifest()).body;
+    expect(m.release).toMatchObject({ id: back.body.releaseId, sequence: 3 });
+    expect(m.contentHash).toBe(hash1); // the earlier content, under a higher sequence
+    expect(m.packVersion).toBe('1.0.0');
+    // Keys follow the same release.
+    const profile = await newProfile(ctx.http);
+    const keys = await ctx
+      .http()
+      .get('/v1/pack/keys')
+      .set('Authorization', `Bearer ${profile.token}`);
+    expect(keys.body).toMatchObject({ releaseSequence: 3, contentHash: hash1 });
+    // The superseded release is not downloadable; the restoring one is.
+    expect(
+      (await ctx.http().get(`${learner}/releases/${v2.releaseId}/files/unit.json`)).status,
+    ).toBe(410);
+    expect(
+      (await ctx.http().get(`${learner}/releases/${back.body.releaseId}/files/unit.json`)).status,
+    ).toBe(200);
+  });
+
+  it('withdrawing the live version falls back through a new release; clients never see withdrawn content', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    const v2 = await publishVersion('1.1.0', t);
+    await promote(t, v1.releaseId).then(() => promote(t, v2.releaseId));
+    expect((await manifest()).body.packVersion).toBe('1.1.0');
+    expect((await act(t.editor.token, v2.id, 'withdraw', 'wrong key found in QE3.4')).status).toBe(
+      200,
+    );
+    const m = (await manifest()).body;
+    expect(m).toMatchObject({ packVersion: '1.0.0', release: { sequence: 3 } });
+    expect(
+      (await ctx.http().get(`${learner}/releases/${v2.releaseId}/files/unit.json`)).status,
+    ).toBe(410);
+    // Withdrawing the last live version leaves nothing to serve.
+    await act(t.editor.token, v1.id, 'withdraw', 'retire everything');
+    expect((await manifest()).status).toBe(404);
+  });
+
+  it('a pointer to a missing, withdrawn, mismatched or unpublished release is refused safely and audited', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const rel = (await store().getRelease(v1.releaseId)) as ReleaseRecord;
+    const point = (releaseId: string | null) =>
+      store().applyReleaseChange({
+        pointers: [
+          {
+            subjectId: 'mathematics',
+            unitId: UNIT,
+            environment: 'production',
+            releaseId,
+            updatedAt: new Date(),
+            updatedBy: 'test',
+          },
+        ],
+        audits: [],
+      });
+    const expectRefused = async (why: string) => {
+      const res = await manifest();
+      expect(res.status, why).toBe(503);
+      expect(JSON.stringify(res.body), why).not.toMatch(/hash|version_|release_/); // nothing about stored state leaks
+    };
+
+    await point(randomUUID());
+    await expectRefused('release missing');
+
+    await store().applyReleaseChange({
+      withdrawReleaseIds: { ids: [rel.id], at: new Date() },
+      pointers: [],
+      audits: [],
+    });
+    await point(rel.id);
+    await expectRefused('release withdrawn');
+
+    const forged: ReleaseRecord = {
+      ...rel,
+      id: randomUUID(),
+      sequence: 99,
+      contentHash: '0'.repeat(64),
+      withdrawnAt: null,
+    };
+    await store().applyReleaseChange({ release: forged, pointers: [], audits: [] });
+    await point(forged.id);
+    await expectRefused('hash does not match the version');
+
+    const other: ReleaseRecord = {
+      ...rel,
+      id: randomUUID(),
+      sequence: 100,
+      unitId: 'mathematics.other',
+      withdrawnAt: null,
+    };
+    await store().applyReleaseChange({ release: other, pointers: [], audits: [] });
+    await point(other.id);
+    await expectRefused('release belongs to another unit');
+
+    const live: ReleaseRecord = { ...rel, id: randomUUID(), sequence: 101, withdrawnAt: null };
+    await store().applyReleaseChange({ release: live, pointers: [], audits: [] });
+    await point(live.id);
+    expect((await manifest()).status).toBe(200); // a consistent release is served again
+    await store().transition(
+      v1.id,
+      'published',
+      'withdrawn',
+      { withdrawnBy: 'x', withdrawnAt: new Date() },
+      { audits: [] },
+    );
+    await expectRefused('version no longer published');
+
+    const log = (await kit.get('/v1/console/audit?action=content.serve.refused&limit=50', t.admin))
+      .body.events as {
+      metadata: { code: string };
+    }[];
+    expect(new Set(log.map((e) => e.metadata.code))).toEqual(
+      new Set([
+        'release_missing',
+        'release_withdrawn',
+        'version_mismatch',
+        'release_mismatch',
+        'version_not_published',
+      ]),
+    );
+  });
+
+  it('a version approved or published by its own author is refused', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    expect((await manifest()).status).toBe(200);
+    // Corrupt the stored decision so the approver is the author.
+    const v = (await store().getVersion(v1.id)) as VersionRecord;
+    await store().transition(
+      v1.id,
+      'published',
+      'published',
+      { decidedBy: v.authorId },
+      { audits: [] },
+    );
+    expect((await manifest()).status).toBe(503);
+  });
+
+  it('concurrent pointer changes and reads never yield a mixed or failed response', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const v2 = await publishVersion('1.1.0', t);
+    const valid = async () => {
+      const releases = (await store().listReleases('mathematics')) as ReleaseRecord[];
+      const labels = new Map<string, string>();
+      for (const r of releases)
+        labels.set(r.id, ((await store().getVersion(r.versionId)) as VersionRecord).label);
+      return new Map(releases.map((r) => [r.sequence, labels.get(r.id) as string]));
+    };
+    const reads = Array.from({ length: 40 }, () => manifest());
+    const moves = [
+      rollback(t, 'production', v1.releaseId),
+      rollback(t, 'production', v2.releaseId),
+      rollback(t, 'production', v1.releaseId),
+    ];
+    const results = await Promise.all([...reads, ...moves]);
+    const known = await valid();
+    for (const r of results.slice(0, 40)) {
+      expect(r.status).toBe(200);
+      // Every response pairs a sequence with the content of exactly that release.
+      expect(known.get(r.body.release.sequence)).toBe(r.body.packVersion);
+    }
+    const seqs = ((await store().listReleases('mathematics')) as ReleaseRecord[])
+      .map((r) => r.sequence)
+      .sort((a, b) => a - b);
+    expect(new Set(seqs).size).toBe(seqs.length); // no sequence was issued twice
+  });
+
+  it('an item carried unchanged into a later release keeps its earlier publication time; a changed item does not', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const profile = await newProfile(ctx.http);
+    clock.time = new Date(clock.time.getTime() + 3_600_000);
+    const [unchanged, changed] = publicItems
+      .filter((i) => i.bank === 'main')
+      .slice(0, 2)
+      .map((i) => i.id) as [string, string];
+    const record = recorder(clock);
+    const answered = [record(profile.deviceId, unchanged, 0), record(profile.deviceId, changed, 1)];
+
+    // Hours later a new release carries the first item unchanged and edits the second.
+    clock.time = new Date(clock.time.getTime() + 5 * 3_600_000);
+    const src = golden();
+    src.unit.packVersion = '1.1.0';
+    const edited = src.items.find((i: { id: string }) => i.id === changed);
+    edited.stem = `${edited.stem} (reworded)`;
+    const id = (await create(t.author.token, src)).body.id as string;
+    await act(t.author.token, id, 'submit');
+    await solve(t.reviewer.token, id);
+    await act(t.reviewer.token, id, 'approve');
+    const published = await act(t.editor.token, id, 'publish');
+    expect((await promote(t, published.body.releaseId)).status).toBe(204);
+
+    const res = await ctx
+      .http()
+      .post('/v1/evidence')
+      .set({ Authorization: `Bearer ${profile.token}` })
+      .send({ records: answered });
+    expect(res.status).toBe(200);
+    const [a, b] = res.body.results as { status: string; reasons?: string[] }[];
+    // Answered while release 1 was live: nothing out of bounds, even though only release 2 is live now.
+    expect(a?.reasons ?? []).not.toContain('out_of_bounds');
+    // The edited item is a new item version, first published hours after the claimed answer.
+    expect(b?.reasons).toContain('out_of_bounds');
+  });
+
+  it('a stored source that no longer validates or builds is refused at publish, with nothing committed', async () => {
+    const t = await team();
+    const id = (await create(t.author.token)).body.id as string;
+    await act(t.author.token, id, 'submit');
+    await solve(t.reviewer.token, id);
+    await act(t.reviewer.token, id, 'approve');
+    // Corrupt the stored source after approval (as a bad restore or manual edit would).
+    const stored = (await store().getVersion(id)) as VersionRecord;
+    (stored.source as { items: unknown[] }).items = [{ id: 'broken' }];
+    const res = await act(t.editor.token, id, 'publish');
+    expect(res.status).toBe(409);
+    expect((await kit.get(`${base}/releases`, t.editor.token)).body.releases).toHaveLength(0);
+    expect((await store().getVersion(id))?.state).toBe('approved');
+  });
+
+  it('superseded files are not cacheable for long: withdrawal reaches clients within the manifest window', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const file = await ctx.http().get(`${learner}/releases/${v1.releaseId}/files/unit.json`);
+    expect(file.headers['cache-control']).toBe('public, max-age=60');
+    expect(file.headers['cache-control']).not.toMatch(/immutable/);
+    const m = await manifest();
+    expect(m.headers['cache-control']).toBe('public, max-age=60');
+    expect(m.headers['etag']).toBe(`"${v1.releaseId}"`);
+  });
+
+  it('a staging deployment serves the staging pointer and never production', async () => {
+    await ctx.app.close();
+    ctx = await startApp(
+      {
+        BOOTSTRAP_ADMIN_EMAIL: ADMIN.email,
+        BOOTSTRAP_ADMIN_PASSWORD: ADMIN.password,
+        CONTENT_SEED_DIR: '',
+        CONTENT_ENVIRONMENT: 'staging',
+      },
+      clock,
+    );
+    kit = staffKit(() => ctx, clock);
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    expect((await manifest()).body.release).toMatchObject({
+      id: v1.releaseId,
+      environment: 'staging',
+    });
+    await promote(t, v1.releaseId);
+    const v2 = await publishVersion('1.1.0', t);
+    // Production holds v1 and staging v2; this deployment shows only staging.
+    expect((await manifest()).body).toMatchObject({
+      packVersion: '1.1.0',
+      release: { id: v2.releaseId },
+    });
+    const prod = await kit.get(`${base}/serve/production/${UNIT}/manifest`, t.editor.token);
+    expect(prod.body.release).toMatchObject({ id: v1.releaseId, environment: 'production' });
+    expect((await kit.get(`${base}/serve/preview/${UNIT}/manifest`, t.editor.token)).status).toBe(
+      404,
+    );
   });
 });

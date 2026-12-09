@@ -6,6 +6,7 @@ import type { AppConfig } from '../config/config';
 import { ConsoleController } from '../console/console.controller';
 import { FlagsService } from '../flags/flags.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
+import { ReleaseServingService } from '../distribution/release-serving.service';
 import { MemoryContentStore } from '../lifecycle/memory.content.store';
 import { PrismaContentStore } from '../lifecycle/prisma.content.store';
 import { ExperimentsController } from '../experiments/experiments.controller';
@@ -40,11 +41,21 @@ import { PrismaPlatformStore } from './prisma.platform.store';
           : new PrismaContentStore(config.DATABASE_URL as string),
     },
     LifecycleService,
+    ReleaseServingService,
     AuditService,
     FlagsService,
     StaffService,
     StaffGuard,
   ],
-  exports: [PLATFORM_STORE, AuditService, FlagsService, StaffService, StaffGuard],
+  exports: [
+    PLATFORM_STORE,
+    CONTENT_STORE,
+    LifecycleService,
+    ReleaseServingService,
+    AuditService,
+    FlagsService,
+    StaffService,
+    StaffGuard,
+  ],
 })
 export class PlatformModule {}

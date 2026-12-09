@@ -24,10 +24,12 @@ export class HealthController {
     } catch {
       throw new ServiceUnavailableException('Database unavailable');
     }
+    const active = await this.content.active();
     return {
       status: 'ready',
-      pack: this.content.manifest.packId,
-      packStatus: this.content.manifest.status,
+      pack: active?.manifest.packId ?? null,
+      packStatus: active?.manifest.status ?? null,
+      release: active ? { id: active.releaseId, sequence: active.sequence } : null,
     };
   }
 }

@@ -22,6 +22,10 @@ export function analyse(source: UnitSource): ValidationResult {
   return { ok: problems.length === 0, problems };
 }
 
+/** The full pack for a validated source, as built for a release. Deterministic for a given source and time. */
+export const buildReleasePack = (source: unknown, builtAt: Date) =>
+  buildPack(source as UnitSource, builtAt, validatorsFor((source as UnitSource).unit.subject.id));
+
 export interface BuiltView {
   items: PackItem[];
   keys: Map<string, ItemKey>;

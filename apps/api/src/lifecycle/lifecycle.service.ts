@@ -14,7 +14,7 @@ import { canonical, sha256Hex } from '../common/canonical';
 import type { Clock } from '../common/clock';
 import { fromZod } from '../common/problem.filter';
 import { CLOCK, CONTENT_STORE } from '../common/tokens';
-import { analyse, buildView, parseSource } from './analysis';
+import { analyse, buildReleasePack, buildView, parseSource } from './analysis';
 import { ReleaseConflict } from './content.store';
 import type {
   BlindSolveRecord,
@@ -231,6 +231,93 @@ export class LifecycleService {
     return rec;
   }
 
+  /** Re-runs validation on a stored source; a source that cannot even be analysed does not validate. */
+  private revalidates(source: unknown): boolean {
+    try {
+      return analyse(source as UnitSource).ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Development and test fixture: publishes a source as release 1 on both pointers, in one transaction, if the unit has
+   * no release yet. It is a system action with its own audit entries and is refused by configuration in production.
+   */
+  async seed(source: UnitSource, publishedAt?: Date): Promise<void> {
+    const subjectId = source.unit.subject.id;
+    const existing = (await this.store.listReleases(subjectId)).filter(
+      (r) => r.unitId === source.unit.id,
+    );
+    if (existing.length > 0) return;
+    const now = publishedAt ?? this.clock.now();
+    const author = 'system:seed';
+    const rec: VersionRecord = {
+      id: randomUUID(),
+      subjectId,
+      unitId: source.unit.id,
+      label: source.unit.packVersion,
+      state: 'approved',
+      contentHash: sha256Hex(canonical(source)),
+      source,
+      validation: analyse(source),
+      authorId: author,
+      createdAt: now,
+      submittedAt: now,
+      decidedBy: 'system:seed-approver',
+      decidedAt: now,
+      decisionReason: 'seed fixture',
+      publishedBy: null,
+      publishedAt: null,
+      withdrawnBy: null,
+      withdrawnAt: null,
+    };
+    if (!rec.validation.ok)
+      throw new Error(`Seed content failed validation: ${rec.validation.problems.join('; ')}`);
+    const sys = (
+      action: string,
+      targetType: string,
+      targetId: string,
+      metadata: Record<string, unknown>,
+    ): NewAudit => ({
+      at: now,
+      actorType: 'system',
+      actorId: author,
+      action,
+      targetType,
+      targetId,
+      reason: 'seed fixture',
+      metadata,
+    });
+    await this.store.createVersion(
+      rec,
+      sys('content.seed.created', 'content_version', rec.id, { unitId: rec.unitId }),
+    );
+    const rel = this.newRelease(rec, 1, null, author, now);
+    const pointers = (['staging', 'production'] as const).map((e) =>
+      this.pointer(rec, e, rel.id, author, now),
+    );
+    await this.store.transition(
+      rec.id,
+      'approved',
+      'published',
+      { publishedBy: 'system:seed-publisher', publishedAt: now },
+      {
+        release: rel,
+        pointers,
+        audits: [
+          sys('content.seed.published', 'content_version', rec.id, {
+            releaseId: rel.id,
+            sequence: 1,
+          }),
+          ...pointers.map((p) =>
+            this.moved(author, rec, p.environment, null, rel.id, 'seed fixture'),
+          ),
+        ],
+      },
+    );
+  }
+
   /** Runs one lifecycle action: gates first, then a conditional state change, then the audit entry. */
   async act(
     subjectId: string,
@@ -243,8 +330,7 @@ export class LifecycleService {
     const v = await this.load(subjectId, id);
     const solves = await this.store.listBlindSolves(id);
     // Publication re-runs the checks rather than trusting the result stored at creation.
-    const validationOk =
-      action === 'publish' ? analyse(v.source as UnitSource).ok : v.validation.ok;
+    const validationOk = action === 'publish' ? this.revalidates(v.source) : v.validation.ok;
     const violations = gate({
       action,
       state: v.state,
@@ -288,6 +374,14 @@ export class LifecycleService {
     });
     const all = (await this.store.listReleases(subjectId)).filter((r) => r.unitId === v.unitId);
     const nextSeq = Math.max(0, ...all.map((r) => r.sequence)) + 1;
+    if (action === 'publish') {
+      // A release that cannot be built must never be committed: learners would get 503 for it.
+      try {
+        buildReleasePack(v.source, now);
+      } catch {
+        throw new ConflictException('pack_build_failed');
+      }
+    }
     let change: Parameters<ContentStore['transition']>[4] = { audits: [base] };
     let releaseId: string | undefined;
     if (action === 'publish') {

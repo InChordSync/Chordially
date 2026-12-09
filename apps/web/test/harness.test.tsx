@@ -7,7 +7,7 @@ import { PackIntegrityError } from '@chordially/offline-sync';
 import { App } from '../src/App';
 import { LocalStore, openAppDb } from '../src/lib/db';
 import { loadPack } from '../src/lib/pack';
-import { file, makeFetch, root } from './fake-network';
+import { file, makeFetch, root, serveContent } from './fake-network';
 
 let n = 0;
 const newStore = async () => new LocalStore(await openAppDb(`harness-${(n += 1)}`));
@@ -68,28 +68,24 @@ describe('test-harness route (AC-R0-5 support)', () => {
 });
 
 describe('pack download verification', () => {
-  const served = (override: Record<string, string> = {}) =>
-    (async (input: RequestInfo | URL) => {
-      const name = String(input).replace('/content/', '').replace('.json', '');
-      return new Response(
-        override[name] ??
-          readFileSync(join(root, 'apps/web/public/content', `${name}.json`), 'utf8'),
-      );
-    }) as unknown as typeof fetch;
+  const served = (over: { sequence?: number; files?: Record<string, string> } = {}) =>
+    (async (input: RequestInfo | URL) =>
+      serveContent(String(input), over) ??
+      new Response('', { status: 404 })) as unknown as typeof fetch;
+  const raw = (name: string) =>
+    readFileSync(join(root, 'build-content/public', `${name}.json`), 'utf8');
 
   it('loads and stores a pack whose files match its manifest', async () => {
     const store = await newStore();
     const pack = await loadPack(store, served());
     expect(pack.manifest.packId).toBe(file('manifest').packId);
+    expect(pack.manifest.release).toMatchObject({ sequence: 1 });
     expect(await store.get('pack')).toBeDefined();
   });
   it('refuses a tampered pack and says why when there is no earlier copy', async () => {
     const store = await newStore();
-    const tampered = readFileSync(join(root, 'apps/web/public/content/items.json'), 'utf8').replace(
-      '"easy"',
-      '"hard"',
-    );
-    await expect(loadPack(store, served({ items: tampered }))).rejects.toBeInstanceOf(
+    const tampered = raw('items').replace('"easy"', '"hard"');
+    await expect(loadPack(store, served({ files: { items: tampered } }))).rejects.toBeInstanceOf(
       PackIntegrityError,
     );
     expect(await store.get('pack')).toBeUndefined();
@@ -97,12 +93,53 @@ describe('pack download verification', () => {
   it('keeps using the last verified pack when a later download fails verification', async () => {
     const store = await newStore();
     await loadPack(store, served());
-    const tampered = readFileSync(join(root, 'apps/web/public/content/unit.json'), 'utf8').replace(
-      'Quadratic',
-      'Quadratik',
-    );
-    const pack = await loadPack(store, served({ unit: tampered }));
+    const tampered = raw('unit').replace('Quadratic', 'Quadratik');
+    const pack = await loadPack(store, served({ files: { unit: tampered } }));
     expect(JSON.stringify(pack.unit)).not.toContain('Quadratik');
+  });
+  it('rejects a manifest whose release sequence is lower than one already accepted, and keeps the stored pack', async () => {
+    const store = await newStore();
+    await loadPack(store, served({ sequence: 5 }));
+    const pack = await loadPack(store, served({ sequence: 4 }));
+    expect(pack.manifest.release?.sequence).toBe(5);
+    expect(
+      ((await store.get('pack')) as { manifest: { release: { sequence: number } } }).manifest
+        .release.sequence,
+    ).toBe(5);
+    // An equal or higher sequence is accepted.
+    expect((await loadPack(store, served({ sequence: 6 }))).manifest.release?.sequence).toBe(6);
+  });
+  it('asks again once when the manifest it was given names a release that has since been superseded (410)', async () => {
+    const store = await newStore();
+    const staleId = '0195f3a0-7b1c-7000-8000-0000000000aa';
+    let manifests = 0;
+    const f = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/manifest')) {
+        manifests += 1;
+        if (manifests === 1)
+          return new Response(
+            JSON.stringify({
+              ...file('manifest'),
+              release: { id: staleId, sequence: 1, environment: 'production' },
+            }),
+          );
+        return serveContent(url) as Response;
+      }
+      if (url.includes(staleId)) return new Response('', { status: 410 });
+      return serveContent(url) ?? new Response('', { status: 404 });
+    }) as unknown as typeof fetch;
+    const pack = await loadPack(store, f);
+    expect(manifests).toBe(2);
+    expect(pack.manifest.release?.id).not.toBe(staleId);
+  });
+  it('refuses a manifest that does not name a release', async () => {
+    const store = await newStore();
+    const f = (async (input: RequestInfo | URL) =>
+      String(input).endsWith('/manifest')
+        ? new Response(raw('manifest'))
+        : new Response('', { status: 404 })) as unknown as typeof fetch;
+    await expect(loadPack(store, f)).rejects.toThrow(/release/);
   });
 });
 

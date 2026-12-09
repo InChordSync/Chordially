@@ -43,6 +43,8 @@ export class EvidenceService {
    */
   async ingest(profileId: string, request: IngestRequest): Promise<IngestResponse> {
     const receivedAt = this.clock.now();
+    // One release is used for the whole batch, so every record is marked against the same content.
+    const active = await this.content.active();
     const batchId = randomUUID();
     const results: (IngestResult | null)[] = request.records.map(() => null);
     const toStore: { index: number; record: NewRecord }[] = [];
@@ -79,8 +81,8 @@ export class EvidenceService {
       }
       seen.set(record.evidenceId, hash);
 
-      const key = this.content.key(record.itemId);
-      const release = this.content.release(record.itemId);
+      const key = active?.key(record.itemId);
+      const release = active?.release(record.itemId);
       if (!key || !release) {
         const claimed = new Date(record.answeredAt).getTime();
         results[index] = {
