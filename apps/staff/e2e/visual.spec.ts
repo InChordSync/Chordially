@@ -24,8 +24,22 @@ for (const [name, width, height] of [
       await goInApp(page, '/console');
       await page.waitForLoadState('networkidle');
       await page.screenshot({ path: `${dir}/console-${name}-${scheme}.png`, fullPage: true });
+      await signInUi(page, await staff('author'));
       await goInApp(page, '/studio/authoring');
-      await page.screenshot({ path: `${dir}/stub-${name}-${scheme}.png`, fullPage: true });
+      await page.waitForLoadState('networkidle');
+      await page.screenshot({ path: `${dir}/authoring-${name}-${scheme}.png`, fullPage: true });
+      await page.getByRole('button', { name: 'New draft from a version' }).click();
+      await page.getByLabel('Why this draft?').fill('screenshot draft');
+      await page.getByRole('button', { name: 'Create draft' }).click();
+      await page.getByRole('region', { name: 'Editor' }).waitFor();
+      if (width >= 1360)
+        await page
+          .getByRole('navigation', { name: 'Outline' })
+          .getByRole('button', { name: 'Q1.1' })
+          .click();
+      else await page.getByLabel('Jump to').selectOption('item:Q1.1');
+      await page.waitForLoadState('networkidle');
+      await page.screenshot({ path: `${dir}/workspace-${name}-${scheme}.png` });
     });
   }
 }

@@ -95,6 +95,16 @@ export class StudioController {
     return { ...d, version: summary(d.version) };
   }
 
+  /**
+   * The stored source, for authors to edit or to base a new draft on. Authoring needs the answer keys, so this is
+   * gated by content.edit; reviewers get the key-free blind view instead and never this route.
+   */
+  @Get('versions/:id/source')
+  @Requires('content.edit')
+  async source(@Param('subjectId') subjectId: string, @Param('id') id: string) {
+    return { source: (await this.lifecycle.detail(subjectId, id)).version.source };
+  }
+
   @Get('versions/:id/blind-view')
   @Requires('content.review')
   blindView(@Param('subjectId') subjectId: string, @Param('id') id: string) {
