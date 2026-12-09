@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import type { ItemKey } from '@chordially/contracts';
@@ -13,11 +14,15 @@ let n = 0;
 export const newState = (): NetState => ({ online: true, ingested: [] });
 
 /** Mounts the whole app on a fresh device database, at a hash route. */
-export async function mount(state: NetState, hash = '#/', existing?: LocalStore) {
+export async function mount(
+  state: NetState,
+  hash = '#/',
+  existing?: LocalStore,
+): Promise<{ store: LocalStore; unmount(): void; findByRole: typeof screen.findByRole }> {
   window.location.hash = hash;
   const store = existing ?? new LocalStore(await openAppDb(`app-${(n += 1)}-${Date.now()}`));
   const view = render(<App deps={{ store, fetchFn: makeFetch(state) }} />);
-  return { store, ...view };
+  return { store, unmount: view.unmount, findByRole: view.findByRole };
 }
 
 export const items: {
