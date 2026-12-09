@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// Whole-app renders sign in through a real form; a loaded CI runner needs more than the 1s default.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => cleanup());
 

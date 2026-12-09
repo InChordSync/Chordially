@@ -26,7 +26,16 @@ async function enter(u: FakeUser) {
   );
   await ui.keyboard(GOOD_CODE);
   await ui.click(screen.getByRole('button', { name: 'Verify' }));
-  await waitFor(() => expect(view.router.state.location.pathname).not.toBe('/mfa'));
+  // Settle before returning. Leaving /mfa is not enough: the index route lands on '/' first and HomeRedirect then
+  // replaces it, which would race with the navigation the test performs next. A user with no usable role stays on
+  // '/' and sees the no-access state.
+  await waitFor(() => {
+    const at = view.router.state.location.pathname;
+    expect(at).not.toBe('/mfa');
+    if (at === '/')
+      expect(screen.getByRole('heading', { name: 'No staff roles yet' })).toBeVisible();
+    else expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+  });
   return view;
 }
 const denied = () => screen.findByRole('heading', { name: "You don't have access to this area" });
