@@ -1,17 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { LocalStore, openAppDb } from '../src/lib/db';
-import { makeFetch } from './fake-network';
-
-let n = 0;
-async function mount(state: { online: boolean; ingested: string[] }, hash = '#/') {
-  window.location.hash = hash;
-  const store = new LocalStore(await openAppDb(`app-${(n += 1)}`));
-  render(<App deps={{ store, fetchFn: makeFetch(state) }} />);
-  return store;
-}
+import { mount } from './helpers';
 
 describe('app (offline-first flow)', () => {
   it('shows the objectives and the draft-content notice', async () => {
@@ -23,8 +13,9 @@ describe('app (offline-first flow)', () => {
 
   it('marks a Practise answer on the device, then syncs it', async () => {
     const state = { online: true, ingested: [] as string[] };
-    const store = await mount(state, '#/practise/QE2');
+    const { store } = await mount(state, '#/practise/QE2');
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
     const radios = await screen.findAllByRole('radio').catch(() => []);
     if (radios.length > 0) await user.click(radios[0]!);
     else await user.type(await screen.findByRole('textbox'), '2');
@@ -38,12 +29,13 @@ describe('app (offline-first flow)', () => {
   it('works offline: answers are marked and queued, and uploaded once back online', async () => {
     const state = { online: true, ingested: [] as string[] };
     // Prime the device while online (pack and keys cached), then go offline.
-    const first = await mount(state, '#/');
+    const { store: first } = await mount(state, '#/');
     await screen.findByRole('heading', { level: 1 });
     await waitFor(async () => expect(await first.get('keys')).toBeTruthy());
     state.online = false;
     window.location.hash = '#/practise/QE2';
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
     const radios = await screen.findAllByRole('radio').catch(() => []);
     if (radios.length > 0) await user.click(radios[0]!);
     else await user.type(await screen.findByRole('textbox'), '2');
@@ -58,9 +50,10 @@ describe('app (offline-first flow)', () => {
 
   it('hint use is recorded as assisted', async () => {
     const state = { online: true, ingested: [] as string[] };
-    const store = await mount(state, '#/practise/QE1');
+    const { store } = await mount(state, '#/practise/QE1');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'I need a hint' }));
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Show a hint' }));
     const radios = screen.queryAllByRole('radio');
     if (radios.length > 0) await user.click(radios[0]!);
     else await user.type(screen.getByRole('textbox'), '1');

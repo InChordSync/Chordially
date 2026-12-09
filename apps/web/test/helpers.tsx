@@ -4,12 +4,12 @@ import type { UserEvent } from '@testing-library/user-event';
 import type { ItemKey } from '@chordially/contracts';
 import { App } from '../src/App';
 import { LocalStore, openAppDb } from '../src/lib/db';
+import { LEARNER_KEY } from '../src/lib/learner';
+import type { LearnerState } from '../src/lib/learner';
 import { file, keys, makeFetch } from './fake-network';
+import type { FakeState } from './fake-network';
 
-export interface NetState {
-  online: boolean;
-  ingested: string[];
-}
+export type NetState = FakeState;
 let n = 0;
 export const newState = (): NetState => ({ online: true, ingested: [] });
 
@@ -71,6 +71,17 @@ export async function answerOnScreen(
     await user.type(box, response);
   }
   return response;
+}
+
+/** The id of the question the learner is looking at in the active practice session. */
+export async function currentPracticeItem(store: LocalStore): Promise<string> {
+  let id: string | undefined;
+  await waitFor(async () => {
+    const learner = await store.get<LearnerState>(LEARNER_KEY);
+    id = learner?.practice.find((p) => !p.finishedAt)?.currentItemId;
+    expect(id).toBeTruthy();
+  });
+  return id as string;
 }
 
 export async function ready() {
