@@ -100,10 +100,10 @@
     {
       "id": "R0-C.token-epoch",
       "workstream": "R0-C",
-      "title": "Token epoch claim reserved",
-      "status": "not_done",
-      "evidence": [],
-      "notes": "Reserved in the design (SAD 16.13.6) but not added to the token format."
+      "title": "Token epoch claim reserved (not enforced before R1)",
+      "status": "implemented",
+      "evidence": ["apps/api/test/token.test.ts"],
+      "notes": "Every token carries epoch 0 and nothing rejects on it; enforcement is R1 (SAD 12.2, 16.13.6)."
     },
     {
       "id": "R0-I.console",
@@ -119,11 +119,11 @@
       "title": "Content lifecycle: two-person rule, blind-solve gate, no AI approval path, releases, pointers with rollback",
       "status": "implemented",
       "evidence": [
+        "apps/api/test/content.store.test.ts",
         "apps/api/test/rules.test.ts",
-        "apps/api/test/studio.test.ts",
-        "apps/api/test/content.store.test.ts"
+        "apps/api/test/studio.test.ts"
       ],
-      "notes": "Every transition requires an MFA-verified staff session, so none can occur without a human actor. The served pack is still read from files at startup; the release pointer is recorded and audited but does not yet select what is served."
+      "notes": "Every transition requires an MFA-verified staff session. State change, release, pointer and audit entries commit in one transaction. Releases carry a strictly increasing sequence per unit; rollback and fall-back create a new release, never a lower sequence. Staging and production pointers are separate and promotion is explicit. The served pack is still read from files at startup; pointers do not yet select what is served."
     },
     {
       "id": "R0-G.studio",
@@ -168,9 +168,14 @@
       "id": "R0-D.stimulus",
       "workstream": "R0-D",
       "title": "Stimulus non-preclusion tests",
-      "status": "partial",
-      "evidence": ["packages/contracts/test/nonpreclusion.test.ts"],
-      "notes": "NP-S2 and NP-S5 done. NP-S1 (migration dry run), NP-S3 (content-render in a non-lesson container) and NP-S4 (assembler ordered group) are not done."
+      "status": "implemented",
+      "evidence": [
+        "packages/contracts/test/nonpreclusion.test.ts",
+        "apps/api/test/nonpreclusion.test.ts",
+        "packages/content-tools/test/nonpreclusion.test.ts",
+        "packages/extension-fixture/test/nonpreclusion.test.ts"
+      ],
+      "notes": "NP-S1 to NP-S5 each have a test. NP-S1 needs TEST_DATABASE_URL (runs in CI). NP-S4 pins the contract shape only, because R0 has no assembler."
     },
     {
       "id": "R0-J.offline-sync",

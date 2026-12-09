@@ -240,27 +240,33 @@ model ContentNote {
 }
 
 model ContentRelease {
-  id          String    @id @db.Uuid
-  subjectId   String
-  unitId      String
-  versionId   String    @db.Uuid
-  contentHash String
-  createdAt   DateTime
-  createdBy   String
-  withdrawnAt DateTime?
+  id                String    @id @db.Uuid
+  subjectId         String
+  unitId            String
+  versionId         String    @db.Uuid
+  contentHash       String
+  /// Strictly increasing per unit. Devices refuse a manifest whose sequence goes backwards, so a rollback is a new
+  /// release that restores earlier content, never a move to an earlier release (SAD 12.7, 16.13).
+  sequence          Int
+  restoresReleaseId String?   @db.Uuid
+  createdAt         DateTime
+  createdBy         String
+  withdrawnAt       DateTime?
 
+  @@unique([subjectId, unitId, sequence])
   @@index([subjectId, createdAt])
 }
 
-/// Which release is live for a unit. Moving it is a rollback or a roll-forward, and is audited.
+/// Which release is live for a unit in an environment. Publish writes staging; promote writes production.
 model ContentPointer {
-  subjectId String
-  unitId    String
-  releaseId String?  @db.Uuid
-  updatedAt DateTime
-  updatedBy String
+  subjectId   String
+  unitId      String
+  environment String
+  releaseId   String?  @db.Uuid
+  updatedAt   DateTime
+  updatedBy   String
 
-  @@id([subjectId, unitId])
+  @@id([subjectId, unitId, environment])
 }
 
 /// One exposure per profile and experiment: the learner actually saw the assigned variant.

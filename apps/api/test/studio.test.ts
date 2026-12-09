@@ -122,6 +122,7 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
     });
     expect(releases.body.pointers[0]).toMatchObject({
       unitId: 'mathematics.quadratic-equations',
+      environment: 'staging',
       releaseId: published.body.releaseId,
     });
 
@@ -306,61 +307,107 @@ describe('releases and pointers', () => {
     expect(res.status).toBe(200);
     return { id, releaseId: res.body.releaseId as string };
   }
-  const pointerOf = async (token: string) =>
-    (await kit.get(`${base}/releases`, token)).body.pointers[0]?.releaseId ?? null;
 
-  it('publishing moves the pointer; it can be rolled back and forward, and each move is audited', async () => {
+  const UNIT = 'mathematics.quadratic-equations';
+  const state = async (token: string) => (await kit.get(`${base}/releases`, token)).body;
+  const pointerIn = (
+    body: { pointers: { environment: string; releaseId: string | null }[] },
+    env: string,
+  ) => body.pointers.find((p) => p.environment === env)?.releaseId ?? null;
+
+  it('publishing writes staging only; promotion moves production forward and is audited', async () => {
     const t = await team();
     const v1 = await publishVersion('1.0.0', t);
+    let st = await state(t.editor.token);
+    expect(pointerIn(st, 'staging')).toBe(v1.releaseId);
+    expect(pointerIn(st, 'production')).toBeNull();
+    const promote = (releaseId: string) =>
+      kit.post(`${base}/promote`, t.editor.token, { unitId: UNIT, releaseId, reason: 'ready' });
+    expect((await promote(v1.releaseId)).status).toBe(204);
     const v2 = await publishVersion('1.1.0', t);
-    expect(await pointerOf(t.editor.token)).toBe(v2.releaseId);
-    const back = await kit.post(`${base}/pointer`, t.editor.token, {
-      unitId: 'mathematics.quadratic-equations',
-      releaseId: v1.releaseId,
-      reason: 'regression in 1.1.0',
-    });
-    expect(back.status).toBe(204);
-    expect(await pointerOf(t.editor.token)).toBe(v1.releaseId);
-    await kit.post(`${base}/pointer`, t.editor.token, {
-      unitId: 'mathematics.quadratic-equations',
-      releaseId: v2.releaseId,
-      reason: 'fixed forward',
-    });
-    expect(await pointerOf(t.editor.token)).toBe(v2.releaseId);
+    // v1 is no longer on staging, so it cannot be promoted again; v2 can.
+    expect((await promote(v1.releaseId)).status).toBe(409);
+    expect((await promote(v2.releaseId)).status).toBe(204);
+    st = await state(t.editor.token);
+    expect(pointerIn(st, 'production')).toBe(v2.releaseId);
     const moves = (
       await kit.get('/v1/console/audit?action=content.pointer.moved&limit=50', t.admin)
     ).body.events;
-    expect(moves).toHaveLength(4);
-    expect(moves[0]).toMatchObject({
-      reason: 'fixed forward',
-      metadata: { from: v1.releaseId, to: v2.releaseId },
-    });
+    expect(
+      moves.map((m: { metadata: { environment: string } }) => m.metadata.environment).sort(),
+    ).toEqual(['production', 'production', 'staging', 'staging']);
   });
-  it('withdrawing the live version falls the pointer back to the previous release', async () => {
+
+  it('rollback is a NEW higher-numbered release, so sequences never go backwards', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    const v2 = await publishVersion('1.1.0', t);
+    const res = await kit.post(`${base}/rollback`, t.editor.token, {
+      unitId: UNIT,
+      environment: 'staging',
+      releaseId: v1.releaseId,
+      reason: 'regression in 1.1.0',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.sequence).toBe(3);
+    const st = await state(t.editor.token);
+    expect(pointerIn(st, 'staging')).toBe(res.body.releaseId);
+    const restored = st.releases.find((r: { id: string }) => r.id === res.body.releaseId);
+    expect(restored).toMatchObject({
+      versionId: v1.id,
+      restoresReleaseId: v1.releaseId,
+      sequence: 3,
+    });
+    const seqs = st.releases.map((r: { sequence: number }) => r.sequence).sort();
+    expect(seqs).toEqual([1, 2, 3]);
+    // Rolling forward again is also a new release.
+    const fwd = await kit.post(`${base}/rollback`, t.editor.token, {
+      unitId: UNIT,
+      environment: 'staging',
+      releaseId: v2.releaseId,
+      reason: 'fixed forward',
+    });
+    expect(fwd.body.sequence).toBe(4);
+    const again = await kit.post(`${base}/rollback`, t.editor.token, {
+      unitId: UNIT,
+      environment: 'staging',
+      releaseId: v2.releaseId,
+      reason: 'no-op',
+    });
+    expect(again.status).toBe(409);
+  });
+
+  it('withdrawing the live version restores the previous content through a new release', async () => {
     const t = await team();
     const v1 = await publishVersion('1.0.0', t);
     const v2 = await publishVersion('1.1.0', t);
     expect(
       (await act(t.editor.token, v2.id, 'withdraw', 'wrong answer found in QE3.4')).body,
     ).toMatchObject({ state: 'withdrawn' });
-    expect(await pointerOf(t.editor.token)).toBe(v1.releaseId);
-    const bad = await kit.post(`${base}/pointer`, t.editor.token, {
-      unitId: 'mathematics.quadratic-equations',
+    let st = await state(t.editor.token);
+    const live = st.releases.find((r: { id: string }) => r.id === pointerIn(st, 'staging'));
+    expect(live).toMatchObject({ versionId: v1.id, sequence: 3, restoresReleaseId: v1.releaseId });
+    expect(st.releases.find((r: { id: string }) => r.id === v2.releaseId).withdrawnAt).toBeTruthy();
+    const bad = await kit.post(`${base}/rollback`, t.editor.token, {
+      unitId: UNIT,
+      environment: 'staging',
       releaseId: v2.releaseId,
       reason: 'try withdrawn',
     });
     expect(bad.status).toBe(409);
     await act(t.editor.token, v1.id, 'withdraw', 'retire everything');
-    expect(await pointerOf(t.editor.token)).toBeNull();
+    st = await state(t.editor.token);
+    expect(pointerIn(st, 'staging')).toBeNull();
   });
-  it('refuses a pointer move to an unknown release or another unit', async () => {
+
+  it('refuses promotion or rollback for an unknown release or another unit', async () => {
     const t = await team();
     const v1 = await publishVersion('1.0.0', t);
-    const res = await kit.post(`${base}/pointer`, t.editor.token, {
-      unitId: 'mathematics.other',
-      releaseId: v1.releaseId,
-      reason: 'wrong unit',
-    });
-    expect(res.status).toBe(404);
+    const common = { unitId: 'mathematics.other', releaseId: v1.releaseId, reason: 'wrong unit' };
+    expect((await kit.post(`${base}/promote`, t.editor.token, common)).status).toBe(404);
+    expect(
+      (await kit.post(`${base}/rollback`, t.editor.token, { ...common, environment: 'staging' }))
+        .status,
+    ).toBe(404);
   });
 });

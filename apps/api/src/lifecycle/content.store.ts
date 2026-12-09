@@ -1,4 +1,5 @@
 import type { VersionState } from './rules';
+import type { NewAudit } from '../platform/platform.store';
 
 export interface ValidationResult {
   ok: boolean;
@@ -63,12 +64,18 @@ export interface NoteRecord {
   text: string;
   createdAt: Date;
 }
+export type Environment = 'staging' | 'production';
+export const ENVIRONMENTS: readonly Environment[] = ['staging', 'production'];
+
 export interface ReleaseRecord {
   id: string;
   subjectId: string;
   unitId: string;
   versionId: string;
   contentHash: string;
+  /** Strictly increasing per unit. A rollback is a new, higher-numbered release that restores earlier content. */
+  sequence: number;
+  restoresReleaseId: string | null;
   createdAt: Date;
   createdBy: string;
   withdrawnAt: Date | null;
@@ -76,33 +83,55 @@ export interface ReleaseRecord {
 export interface PointerRecord {
   subjectId: string;
   unitId: string;
+  environment: Environment;
   releaseId: string | null;
   updatedAt: Date;
   updatedBy: string;
 }
 
-/** Persistence port for the content lifecycle. State changes are conditional on the expected state. */
+/** One atomic change to releases and pointers, with the audit entries that describe it. */
+export interface ReleaseChange {
+  release?: ReleaseRecord;
+  withdrawReleaseIds?: { ids: string[]; at: Date };
+  pointers: PointerRecord[];
+  audits: NewAudit[];
+}
+
+/**
+ * Persistence port for the content lifecycle. Every mutation takes the audit entries that describe it and commits them
+ * in the same transaction, so a content change can never exist without its audit record, or the reverse.
+ */
 export interface ContentStore {
-  createVersion(rec: VersionRecord): Promise<void>;
+  createVersion(rec: VersionRecord, audit: NewAudit): Promise<void>;
   getVersion(id: string): Promise<VersionRecord | undefined>;
   listVersions(subjectId: string): Promise<VersionRecord[]>;
-  /** Moves a version from one state to another only if it is still in `from`. Returns false if it was not. */
+  /**
+   * Moves a version from `from` to `to` only if it is still in `from`, and applies the release change and audits with
+   * it. Returns false, changing nothing, if the version was not in `from`.
+   */
   transition(
     id: string,
     from: VersionState,
     to: VersionState,
     patch: VersionPatch,
+    change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
   ): Promise<boolean>;
 
-  addBlindSolve(rec: BlindSolveRecord): Promise<void>;
+  addBlindSolve(rec: BlindSolveRecord, audit: NewAudit): Promise<void>;
   listBlindSolves(versionId: string): Promise<BlindSolveRecord[]>;
-  addNote(rec: NoteRecord): Promise<void>;
+  addNote(rec: NoteRecord, audit: NewAudit): Promise<void>;
   listNotes(versionId: string): Promise<NoteRecord[]>;
 
-  createRelease(rec: ReleaseRecord): Promise<void>;
   getRelease(id: string): Promise<ReleaseRecord | undefined>;
   listReleases(subjectId: string): Promise<ReleaseRecord[]>;
-  withdrawRelease(id: string, at: Date): Promise<void>;
-  getPointer(subjectId: string, unitId: string): Promise<PointerRecord | undefined>;
-  setPointer(rec: PointerRecord): Promise<void>;
+  getPointer(
+    subjectId: string,
+    unitId: string,
+    environment: Environment,
+  ): Promise<PointerRecord | undefined>;
+  listPointers(subjectId: string): Promise<PointerRecord[]>;
+  /** Promotion, rollback and fall-back. Throws ReleaseConflict if the release sequence was taken concurrently. */
+  applyReleaseChange(change: ReleaseChange): Promise<void>;
 }
+
+export class ReleaseConflict extends Error {}

@@ -4,6 +4,9 @@ import { CLOCK, CONFIG } from '../common/tokens';
 import type { Clock } from '../common/clock';
 import type { AppConfig } from '../config/config';
 
+/** Token epoch (SAD 12.2, 16.13.6). Reserved in R0: every token carries it, nothing rejects on it until R1. */
+export const TOKEN_EPOCH = 0;
+
 /** Compact HMAC-signed bearer token: base64url(payload).base64url(hmac-sha256). Identifies an anonymous profile. */
 @Injectable()
 export class TokenService {
@@ -17,7 +20,7 @@ export class TokenService {
       this.clock.now().getTime() + this.config.TOKEN_TTL_DAYS * 86_400_000,
     );
     const payload = Buffer.from(
-      JSON.stringify({ pid: profileId, exp: expiresAt.getTime() }),
+      JSON.stringify({ pid: profileId, exp: expiresAt.getTime(), epoch: TOKEN_EPOCH }),
     ).toString('base64url');
     return { token: `${payload}.${this.sign(payload)}`, expiresAt };
   }

@@ -28,8 +28,16 @@ const Solve = z
 const Note = z
   .object({ source: z.enum(['human', 'ai']), text: z.string().trim().min(1).max(4000) })
   .strict();
-const Pointer = z
+const Promote = z
   .object({ unitId: z.string().min(1).max(128), releaseId: z.string().uuid(), reason: Reason })
+  .strict();
+const Rollback = z
+  .object({
+    unitId: z.string().min(1).max(128),
+    environment: z.enum(['staging', 'production']),
+    releaseId: z.string().uuid(),
+    reason: Reason,
+  })
   .strict();
 
 const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
@@ -188,15 +196,30 @@ export class StudioController {
     return this.lifecycle.releases(subjectId);
   }
 
-  @Post('pointer')
+  @Post('promote')
   @HttpCode(204)
   @Requires('content.publish')
-  async pointer(
+  async promote(
     @Param('subjectId') subjectId: string,
     @Body() body: unknown,
     @Req() req: StaffRequest,
   ) {
-    const b = parse(Pointer, body);
-    await this.lifecycle.movePointer(subjectId, actor(req), b.unitId, b.releaseId, b.reason);
+    const b = parse(Promote, body);
+    await this.lifecycle.promote(subjectId, actor(req), b.unitId, b.releaseId, b.reason);
+  }
+
+  @Post('rollback')
+  @HttpCode(200)
+  @Requires('content.publish')
+  rollback(@Param('subjectId') subjectId: string, @Body() body: unknown, @Req() req: StaffRequest) {
+    const b = parse(Rollback, body);
+    return this.lifecycle.rollback(
+      subjectId,
+      actor(req),
+      b.unitId,
+      b.environment,
+      b.releaseId,
+      b.reason,
+    );
   }
 }
