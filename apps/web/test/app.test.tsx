@@ -15,9 +15,9 @@ async function mount(state: { online: boolean; ingested: string[] }, hash = '#/'
 
 describe('app (offline-first flow)', () => {
   it('shows the objectives and the draft-content notice', async () => {
-    await mount({ online: true, ingested: [] });
-    expect(await screen.findByText('Mathematics: Quadratic Equations')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Practise' })).toHaveLength(7);
+    await mount({ online: true, ingested: [] }, '#/learn/u/mathematics.quadratic-equations');
+    expect(await screen.findByRole('heading', { name: 'Quadratic Equations' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Practise QE\d$/ })).toHaveLength(7);
     expect(screen.getByText(/Draft content/)).toBeInTheDocument();
   });
 
@@ -39,7 +39,7 @@ describe('app (offline-first flow)', () => {
     const state = { online: true, ingested: [] as string[] };
     // Prime the device while online (pack and keys cached), then go offline.
     const first = await mount(state, '#/');
-    await screen.findByText('Mathematics: Quadratic Equations');
+    await screen.findByRole('heading', { level: 1 });
     await waitFor(async () => expect(await first.get('keys')).toBeTruthy());
     state.online = false;
     window.location.hash = '#/practise/QE2';
@@ -82,8 +82,12 @@ describe('app (offline-first flow)', () => {
 
   it('shows a lesson with worked examples and the check items', async () => {
     await mount({ online: true, ingested: [] }, '#/learn/QE1');
-    expect(await screen.findByRole('heading', { name: /What is a quadratic/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Worked examples' })).toBeInTheDocument();
-    expect(screen.getByText(/do not count towards Mastered/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    const steps = screen.getByRole('navigation', { name: 'Lesson steps' });
+    expect(within(steps).getByRole('link', { name: /Worked example WE1\.1/ })).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(within(steps).getByRole('link', { name: 'Check your understanding' }));
+    expect(await screen.findByText(/do not count towards Mastered/)).toBeInTheDocument();
   });
 });

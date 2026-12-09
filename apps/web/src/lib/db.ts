@@ -1,6 +1,7 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import type { EvidenceRecord } from '@chordially/contracts';
+import type { Verification } from '@chordially/offline-sync';
 
 export interface LocalEvidence extends EvidenceRecord {
   /** Marked on this device. The server re-marks and is authoritative. */
@@ -9,6 +10,8 @@ export interface LocalEvidence extends EvidenceRecord {
   synced: 0 | 1;
   /** Set when the server rejected the record, so it is not re-sent forever. */
   rejectedReason?: string;
+  /** The server's own marking, trust and eligibility, once it has accepted the record. Display only. */
+  verification?: Verification;
 }
 
 interface Schema extends DBSchema {
@@ -67,7 +70,12 @@ export class LocalStore {
     const rows = await this.db.getAllFromIndex('evidence', 'by-synced', 0);
     return rows.sort((a, b) => a.deviceSeq - b.deviceSeq).slice(0, limit);
   }
-  async markSynced(results: { evidenceId: string; rejectedReason?: string }[]) {
+  async getEvidence(evidenceId: string): Promise<LocalEvidence | undefined> {
+    return this.db.get('evidence', evidenceId);
+  }
+  async markSynced(
+    results: { evidenceId: string; rejectedReason?: string; verification?: Verification }[],
+  ) {
     const tx = this.db.transaction('evidence', 'readwrite');
     for (const r of results) {
       const row = await tx.store.get(r.evidenceId);
@@ -76,6 +84,7 @@ export class LocalStore {
           ...row,
           synced: 1,
           ...(r.rejectedReason ? { rejectedReason: r.rejectedReason } : {}),
+          ...(r.verification ? { verification: r.verification } : {}),
         });
     }
     await tx.done;
@@ -83,7 +92,7 @@ export class LocalStore {
   async markAllUnsynced() {
     const tx = this.db.transaction('evidence', 'readwrite');
     for (const row of await tx.store.getAll()) {
-      const { rejectedReason: _r, ...rest } = row;
+      const { rejectedReason: _r, verification: _v, ...rest } = row;
       await tx.store.put({ ...rest, synced: 0 });
     }
     await tx.done;

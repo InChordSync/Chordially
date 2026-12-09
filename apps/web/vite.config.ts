@@ -12,7 +12,7 @@ export default defineConfig({
         name: 'Chordially',
         short_name: 'Chordially',
         description: 'Learn, practise and prepare for exams. Works offline.',
-        theme_color: '#1d4ed8',
+        theme_color: '#635bff',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',

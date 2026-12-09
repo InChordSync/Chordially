@@ -18,6 +18,8 @@ import { loadKeys, loadPack } from './lib/pack';
 import type { LoadedPack } from './lib/pack';
 import { localProgress } from './lib/progress';
 import type { LocalProgress } from './lib/progress';
+import { emptyLearner, LEARNER_KEY, normaliseLearner } from './lib/learner';
+import type { LearnerState } from './lib/learner';
 import { ensureDeviceId, ensureProfile, getProfile } from './lib/session';
 import { syncOutbox } from './lib/sync';
 
@@ -31,9 +33,13 @@ export interface AnswerInput {
   presentedAt: number;
   /** When the learner answered (ms since epoch). Defaults to now. */
   answeredAt?: number;
+  /** Reserved up front by sessions that must never double-record (an exam). A repeat of an id is a no-op. */
+  evidenceId?: string;
 }
 export interface AnswerOutcome extends MarkResult {
   key: ItemKey;
+  /** The saved evidence id, when the answer was recognised. */
+  evidenceId?: string;
 }
 
 export interface AppState {
@@ -44,6 +50,9 @@ export interface AppState {
   evidence: LocalEvidence[];
   local: LocalProgress;
   server?: ProgressResponse;
+  /** What the learner has done on this device: lessons, practice sessions, exams. */
+  learner: LearnerState;
+  updateLearner(change: (current: LearnerState) => LearnerState): void;
   online: boolean;
   pending: number;
   record(input: AnswerInput): Promise<AnswerOutcome>;
@@ -69,6 +78,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const [keys, setKeys] = useState<Map<string, ItemKey> | null>(null);
   const [evidence, setEvidence] = useState<LocalEvidence[]>([]);
   const [server, setServer] = useState<ProgressResponse>();
+  const [learner, setLearner] = useState<LearnerState>(emptyLearner);
+  const learnerRef = useRef<LearnerState>(emptyLearner());
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const storeRef = useRef<LocalStore | undefined>(undefined);
   const tokenRef = useRef<string | undefined>(undefined);
@@ -120,6 +131,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         }
         const k = await loadKeys(store, api, loaded);
         if (cancelled) return;
+        learnerRef.current = normaliseLearner(await store.get(LEARNER_KEY));
+        setLearner(learnerRef.current);
         setPack(loaded);
         setKeys(k);
         await refresh();
@@ -152,6 +165,13 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     };
   }, [syncNow]);
 
+  // One write per change, applied in order, and never read back from React state: two changes in one tick both land.
+  const updateLearner = useCallback((change: (current: LearnerState) => LearnerState) => {
+    learnerRef.current = change(learnerRef.current);
+    setLearner(learnerRef.current);
+    void storeRef.current?.set(LEARNER_KEY, learnerRef.current);
+  }, []);
+
   const record = useCallback(
     async (input: AnswerInput): Promise<AnswerOutcome> => {
       const store = storeRef.current;
@@ -165,8 +185,11 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       // Elapsed time the question was on screen. A best-effort figure; the server only bounds-checks it.
       const activeMs = Math.max(0, Math.min(answeredAt - input.presentedAt, 86_400_000));
       if (marked.recognised) {
+        const evidenceId = input.evidenceId ?? crypto.randomUUID();
+        // A repeated id is the same answer delivered twice (a retried submission): keep the first, add nothing.
+        if (await store.getEvidence(evidenceId)) return { ...marked, key, evidenceId };
         await store.addEvidence({
-          evidenceId: crypto.randomUUID(),
+          evidenceId,
           deviceId,
           deviceSeq: await store.nextSeq(),
           itemId: input.itemId,
@@ -186,6 +209,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         });
         await refresh();
         void syncNow();
+        return { ...marked, key, evidenceId };
       }
       return { ...marked, key };
     },
@@ -202,6 +226,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     evidence,
     local,
     server,
+    learner,
+    updateLearner,
     online,
     pending,
     record,

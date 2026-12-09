@@ -5,7 +5,7 @@ import { formatClock, scoreExam } from '../lib/exam';
 import type { ExamResult } from '../lib/exam';
 import { useApp } from '../state';
 
-export function ExamPrep() {
+export function ExamPrep(_: { resultId?: string }) {
   const { pack, keys, record } = useApp();
   const set = pack?.unit.examSets[0];
   const [started, setStarted] = useState<number>();

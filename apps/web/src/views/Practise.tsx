@@ -7,7 +7,8 @@ import { selectNextItem } from '../lib/practice';
 import { useApp } from '../state';
 import type { AnswerOutcome } from '../state';
 
-export function Practise({ objectiveId }: { objectiveId: string }) {
+export function Practise({ objectiveId: given }: { objectiveId?: string; resultId?: string }) {
+  const objectiveId = given ?? '';
   const { pack, evidence, local, server, record } = useApp();
   const [value, setValue] = useState('');
   const [outcome, setOutcome] = useState<AnswerOutcome>();

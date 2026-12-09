@@ -5,6 +5,16 @@ export interface Settlement {
   evidenceId: string;
   /** Set when the record is parked rather than accepted, so it is never re-sent. */
   rejectedReason?: string;
+  /** What the server decided about an accepted record: its own marking, trust level and eligibility. */
+  verification?: Verification;
+}
+
+/** The server's verdict on one record. The device shows it; it never computes or overrides it. */
+export interface Verification {
+  serverCorrect?: boolean;
+  trust?: 'P' | 'L' | 'X';
+  eligibility?: 'eligible' | 'excluded' | 'held';
+  reasons?: string[];
 }
 
 /** The device's durable queue. The sync code only ever marks records; it never deletes them. */
@@ -44,11 +54,18 @@ export function planSettlement(
     if (r.evidenceId === null || !sentIds.has(r.evidenceId) || seen.has(r.evidenceId)) continue;
     if (r.status === 'unknown_item' && r.retryable) continue;
     seen.add(r.evidenceId);
+    const rejected = isRejected(r) || r.status === 'unknown_item';
+    const verification: Verification = {
+      ...(r.serverCorrect !== undefined ? { serverCorrect: r.serverCorrect } : {}),
+      ...(r.trust ? { trust: r.trust } : {}),
+      ...(r.eligibility ? { eligibility: r.eligibility } : {}),
+      ...(r.reasons ? { reasons: r.reasons } : {}),
+    };
     out.push({
       evidenceId: r.evidenceId,
-      ...(isRejected(r) || r.status === 'unknown_item'
-        ? { rejectedReason: r.reasonCode ?? r.status }
-        : {}),
+      ...(rejected ? { rejectedReason: r.reasonCode ?? r.status } : {}),
+      // A duplicate repeats the original verdict; either way the verdict is what the server last said.
+      ...(!rejected && Object.keys(verification).length > 0 ? { verification } : {}),
     });
   }
   return out;
