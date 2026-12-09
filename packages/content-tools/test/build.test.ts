@@ -17,6 +17,7 @@ import {
   SourceWorkedExample,
 } from '../src';
 import type { UnitSource } from '../src';
+import { verifyContentBinding } from '@chordially/extension-math';
 
 const dir = join(__dirname, '../../../content/mathematics/quadratic-equations');
 const read = <T extends z.ZodTypeAny>(f: string, s: T): z.infer<T> =>
@@ -91,5 +92,19 @@ describe('pack build', () => {
     const unit = JSON.parse(pack.publicFiles.find((f) => f.path === 'unit.json')?.content ?? '{}');
     expect(unit.objectives[1].highestDifficulty).toBe('challenging');
     expect(unit.objectives[0].highestDifficulty).toBe('intermediate');
+  });
+});
+
+describe('extension validators gate publication (AC-R0-1)', () => {
+  const gate = [(s: UnitSource) => verifyContentBinding(s.items)];
+  it('publishes the golden unit when the verifier agrees', () => {
+    expect(() => buildPack(load(), when, gate)).not.toThrow();
+  });
+  it('blocks publication when a key is corrupted', () => {
+    const src = load();
+    const q = src.items.find((i) => i.id === 'Q2.1');
+    if (q?.responseType !== 'multiple_choice') throw new Error('fixture');
+    for (const c of q.choices) c.correct = c.id === 'c';
+    expect(() => buildPack(src, when, gate)).toThrow(/Q2\.1: content key c disagrees/);
   });
 });

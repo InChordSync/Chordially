@@ -81,8 +81,15 @@ export function validateSource(src: UnitSource): string[] {
   return problems;
 }
 
-export function buildPack(src: UnitSource, builtAt: Date): BuiltPack {
-  const problems = validateSource(src);
+/** A subject extension's validator: returns problems that block publication. */
+export type ExtensionValidator = (src: UnitSource) => string[];
+
+export function buildPack(
+  src: UnitSource,
+  builtAt: Date,
+  extensionValidators: ExtensionValidator[] = [],
+): BuiltPack {
+  const problems = [...validateSource(src), ...extensionValidators.flatMap((v) => v(src))];
   if (problems.length > 0) throw new ContentValidationError(problems);
   const misconceptionLabel = new Map(src.misconceptions.map((m) => [m.id, m.label]));
 

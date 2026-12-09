@@ -1,7 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import { verifyContentBinding } from '@chordially/extension-math';
 import { buildPack, ContentValidationError } from './build';
+import type { ExtensionValidator } from './build';
 import {
   SourceItem,
   SourceLesson,
@@ -30,7 +32,10 @@ function main() {
     misconceptions: read(dir, 'misconceptions.json', SourceMisconceptions),
   };
   const epoch = process.env['SOURCE_DATE_EPOCH'];
-  const pack = buildPack(source, epoch ? new Date(Number(epoch) * 1000) : new Date());
+  // Subject extensions gate publication: the maths verifier must agree with every key in the golden unit.
+  const validators: ExtensionValidator[] =
+    source.unit.subject.id === 'mathematics' ? [(src) => verifyContentBinding(src.items)] : [];
+  const pack = buildPack(source, epoch ? new Date(Number(epoch) * 1000) : new Date(), validators);
   for (const [out, files] of [
     [arg('out-public'), pack.publicFiles],
     [arg('out-keys'), pack.keyFiles],

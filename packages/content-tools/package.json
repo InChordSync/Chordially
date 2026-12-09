@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@chordially/contracts": "workspace:*",
+    "@chordially/extension-math": "workspace:*",
     "katex": "^0.16.21",
     "zod": "^3.24.1"
   },

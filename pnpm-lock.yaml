@@ -185,6 +185,9 @@ importers:
       '@chordially/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@chordially/extension-math':
+        specifier: workspace:*
+        version: link:../extension-math
       katex:
         specifier: ^0.16.21
         version: 0.16.47
@@ -211,6 +214,21 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
+      tsup:
+        specifier: ^8.3.5
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.34)(typescript@5.7.3)
+      typescript:
+        specifier: ~5.7.3
+        version: 5.7.3
+      vitest:
+        specifier: ^3.0.2
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@25.0.1)(terser@5.51.4)
+
+  packages/extension-math:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.5
+        version: 22.20.7
       tsup:
         specifier: ^8.3.5
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.34)(typescript@5.7.3)
