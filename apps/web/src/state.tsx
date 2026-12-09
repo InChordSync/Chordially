@@ -96,7 +96,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         tokenRef.current = profile?.token;
         if (profile) outcome = await syncOutbox(store, api);
       }
-      if (outcome === 'offline' || outcome === 'unauthorised') return;
+      if (outcome === 'offline' || outcome === 'unauthorised' || outcome === 'rate_limited') return;
       setServer(await api.progress().catch(() => undefined));
     } finally {
       syncing.current = false;
