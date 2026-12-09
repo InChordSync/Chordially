@@ -244,6 +244,7 @@ export type ProgressResponse = z.infer<typeof ProgressResponse>;
 // ---------------------------------------------------------------- profiles and errors
 
 export const CreateProfileRequest = z.object({ deviceId: z.string().uuid() });
+export const RegisterDeviceRequest = z.object({ deviceId: z.string().uuid() }).strict();
 export const CreateProfileResponse = z.object({
   profileId: z.string().uuid(),
   token: z.string(),

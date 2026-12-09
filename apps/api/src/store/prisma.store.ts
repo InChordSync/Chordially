@@ -57,6 +57,23 @@ export class PrismaStore implements Store, OnModuleDestroy {
   async profileExists(profileId: string) {
     return (await this.db.profile.count({ where: { id: profileId } })) > 0;
   }
+  async addDevice(profileId: string, deviceId: string) {
+    const existing = await this.db.device.findUnique({
+      where: { id: deviceId },
+      select: { profileId: true },
+    });
+    if (existing) return existing.profileId === profileId;
+    try {
+      await this.db.device.create({ data: { id: deviceId, profileId } });
+      return true;
+    } catch {
+      // Lost a race with a concurrent registration of the same id: re-read to see who owns it.
+      return (
+        (await this.db.device.findUnique({ where: { id: deviceId }, select: { profileId: true } }))
+          ?.profileId === profileId
+      );
+    }
+  }
   async deviceRegisteredAt(profileId: string, deviceId: string) {
     return (
       await this.db.device.findFirst({

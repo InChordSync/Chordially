@@ -28,6 +28,12 @@ export class MemoryStore implements Store {
   async profileExists(profileId: string) {
     return this.profiles.has(profileId);
   }
+  async addDevice(profileId: string, deviceId: string) {
+    const owner = [...this.profiles.entries()].find(([, d]) => d.has(deviceId));
+    if (owner && owner[0] !== profileId) return false;
+    if (!owner) this.profiles.get(profileId)?.set(deviceId, this.now());
+    return true;
+  }
   async deviceRegisteredAt(profileId: string, deviceId: string) {
     return this.profiles.get(profileId)?.get(deviceId);
   }

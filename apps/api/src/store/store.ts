@@ -76,6 +76,8 @@ export interface Store {
   createProfile(profileId: string, deviceId: string): Promise<void>;
   profileExists(profileId: string): Promise<boolean>;
   /** When the device credential was registered to this profile, or undefined if it is not registered. */
+  /** Registers another device for a profile. Returns false if the device id belongs to another profile. */
+  addDevice(profileId: string, deviceId: string): Promise<boolean>;
   deviceRegisteredAt(profileId: string, deviceId: string): Promise<Date | undefined>;
   countEvidenceSince(profileId: string, since: Date): Promise<number>;
   ingest(

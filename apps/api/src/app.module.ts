@@ -7,6 +7,7 @@ import type { AppConfig } from './config/config';
 import { ContentModule } from './content/content.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { HealthModule } from './health/health.module';
+import { PlatformModule } from './platform/platform.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { ProgressModule } from './progress/progress.module';
 import { StoreModule } from './store/store.module';
@@ -38,6 +39,7 @@ export class AppModule {
           { name: 'profiles', ttl: 60_000, limit: config.PROFILE_RATE_LIMIT_PER_MINUTE },
         ]),
         StoreModule,
+        PlatformModule,
         ContentModule,
         ProfilesModule,
         EvidenceModule,
