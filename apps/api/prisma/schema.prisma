@@ -207,6 +207,8 @@ model ContentVersion {
   withdrawnAt    DateTime?
   solves         ContentBlindSolve[]
   notes          ContentNote[]
+  reviews        ContentReview[]
+  findings       ContentFinding[]
 
   @@index([subjectId, createdAt])
 }
@@ -235,6 +237,41 @@ model ContentNote {
   text      String
   createdAt DateTime
   version   ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
+}
+
+/// One reviewer's review of one version: opened, then submitted with a server-computed outcome.
+model ContentReview {
+  id          String         @id @db.Uuid
+  versionId   String         @db.Uuid
+  reviewerId  String
+  contentHash String
+  status      String
+  outcome     String?
+  startedAt   DateTime
+  submittedAt DateTime?
+  version     ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, reviewerId])
+}
+
+/// A reviewer's finding against an identifiable part of a version. `internal` findings are the reviewer's private
+/// notes: only their writer reads them. `author` findings are shown to the version's author once the review is submitted.
+model ContentFinding {
+  id           String         @id @db.Uuid
+  versionId    String         @db.Uuid
+  reviewerId   String
+  locationKind String
+  locationId   String
+  category     String
+  severity     String
+  text         String
+  visibility   String
+  resolved     Boolean
+  createdAt    DateTime
+  updatedAt    DateTime
+  version      ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
 
   @@index([versionId])
 }

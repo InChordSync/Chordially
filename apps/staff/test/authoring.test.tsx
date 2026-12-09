@@ -310,7 +310,7 @@ describe('version detail', () => {
   });
   it('shows a loading state, then a not-found state for an unknown version', async () => {
     await signInThen(author(), '/studio/authoring/mathematics/nope', {
-      studio: { versions: [PUBLISHED], latencyMs: 20 },
+      studio: { versions: [PUBLISHED], latencyMs: 250 },
     });
     expect(await screen.findByRole('status', { name: 'Loading' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Version not found' })).toBeInTheDocument();

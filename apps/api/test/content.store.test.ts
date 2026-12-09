@@ -134,6 +134,88 @@ function contract(
       });
       expect((await store.listNotes(v.id))[0]?.source).toBe('ai');
     });
+    it('limits blind-solve attempts atomically, per solver and version, under concurrency', async () => {
+      const v = version({ state: 'in_review' });
+      await store.createVersion(v, audit());
+      const solve = (solverId: string) => ({
+        id: randomUUID(),
+        versionId: v.id,
+        solverId,
+        contentHash: 'h',
+        createdAt: new Date(),
+        total: 1,
+        matched: 0,
+        covered: 1,
+        required: 1,
+        mismatchedItemIds: ['Q1'],
+      });
+      const results = await Promise.all(
+        Array.from({ length: 14 }, () => store.addBlindSolve(solve('r1'), audit(), 5)),
+      );
+      expect(results.filter(Boolean)).toHaveLength(5);
+      expect((await store.listBlindSolves(v.id)).filter((s) => s.solverId === 'r1')).toHaveLength(
+        5,
+      );
+      // Another solver has their own five, and a call without a limit still records.
+      const other = await Promise.all(
+        Array.from({ length: 7 }, () => store.addBlindSolve(solve('r2'), audit(), 5)),
+      );
+      expect(other.filter(Boolean)).toHaveLength(5);
+      expect(await store.addBlindSolve(solve('r3'), audit())).toBe(true);
+      expect(await store.addBlindSolve(solve('r1'), audit(), 5)).toBe(false);
+    });
+    it('stores one review per reviewer and version, submits it once, and freezes findings after', async () => {
+      const v = version({ state: 'in_review' });
+      await store.createVersion(v, audit());
+      const rec = (reviewerId: string) => ({
+        id: randomUUID(),
+        versionId: v.id,
+        reviewerId,
+        contentHash: 'h',
+        status: 'in_progress' as const,
+        outcome: null,
+        startedAt: new Date(),
+        submittedAt: null,
+      });
+      const first = await store.startReview(rec('r1'), audit('review.started'));
+      expect(first.created).toBe(true);
+      const again = await store.startReview(rec('r1'), audit('review.started'));
+      expect(again).toMatchObject({ created: false, review: { id: first.review.id } });
+      expect((await store.startReview(rec('r2'), audit())).created).toBe(true);
+      expect(await store.listReviews(v.id)).toHaveLength(2);
+
+      const finding = {
+        id: randomUUID(),
+        versionId: v.id,
+        reviewerId: 'r1',
+        locationKind: 'item' as const,
+        locationId: 'Q1',
+        category: 'accuracy' as const,
+        severity: 'major' as const,
+        text: 'note',
+        visibility: 'internal' as const,
+        resolved: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      await store.addFinding(finding, audit());
+      expect(await store.updateFinding(finding.id, { resolved: true }, new Date(), audit())).toBe(
+        true,
+      );
+      expect((await store.listFindings(v.id))[0]).toMatchObject({
+        resolved: true,
+        visibility: 'internal',
+        reviewerId: 'r1',
+      });
+      expect(await store.submitReview(first.review.id, 'clean', new Date(), audit())).toBe(true);
+      expect(await store.submitReview(first.review.id, 'clean', new Date(), audit())).toBe(false);
+      expect(await store.updateFinding(finding.id, { text: 'late' }, new Date(), audit())).toBe(
+        false,
+      );
+      expect((await store.listFindings(v.id))[0]?.text).toBe('note');
+      const stored = (await store.listReviews(v.id)).find((r) => r.reviewerId === 'r1');
+      expect(stored).toMatchObject({ status: 'submitted', outcome: 'clean' });
+    });
     it('publishes atomically: state, release and pointer commit together', async () => {
       const v = version({ state: 'approved' });
       await store.createVersion(v, audit());

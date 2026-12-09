@@ -17,7 +17,9 @@ import { Requires } from '../access/decorators';
 import { unavailable } from '../content/content.controller';
 import { ReleaseServingService } from '../distribution/release-serving.service';
 import { fromZod } from '../common/problem.filter';
+import { CATEGORIES, LOCATION_KINDS, SEVERITIES } from '../lifecycle/content.store';
 import type { VersionRecord } from '../lifecycle/content.store';
+import { ReviewService } from '../lifecycle/review.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import type { LifecycleAction } from '../lifecycle/rules';
 import { StaffGuard } from '../staff/staff.guard';
@@ -30,8 +32,35 @@ const CreateVersion = z
   .object({ source: z.unknown(), reason: Reason, basedOn: z.string().uuid().optional() })
   .strict();
 const Solve = z
-  .object({ answers: z.record(z.string().min(1).max(64), z.string().max(200)) })
+  .object({
+    answers: z.record(z.string().min(1).max(64), z.string().max(200)),
+    /** The content hash the reviewer was shown; the solve is refused if the version is not that content. */
+    contentHash: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
+  })
   .strict();
+const NewFinding = z
+  .object({
+    locationKind: z.enum(LOCATION_KINDS),
+    locationId: z.string().min(1).max(128),
+    category: z.enum(CATEGORIES),
+    severity: z.enum(SEVERITIES),
+    text: z.string().trim().min(1).max(2000),
+    visibility: z.enum(['author', 'internal']),
+  })
+  .strict();
+const FindingChange = z
+  .object({
+    category: z.enum(CATEGORIES).optional(),
+    severity: z.enum(SEVERITIES).optional(),
+    text: z.string().trim().min(1).max(2000).optional(),
+    visibility: z.enum(['author', 'internal']).optional(),
+    resolved: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 const Note = z
   .object({ source: z.enum(['human', 'ai']), text: z.string().trim().min(1).max(4000) })
   .strict();
@@ -65,6 +94,7 @@ const summary = ({ source: _source, ...rest }: VersionRecord) => rest;
 export class StudioController {
   constructor(
     @Inject(LifecycleService) private readonly lifecycle: LifecycleService,
+    @Inject(ReviewService) private readonly reviews: ReviewService,
     @Inject(ReleaseServingService) private readonly serving: ReleaseServingService,
   ) {}
 
@@ -98,7 +128,12 @@ export class StudioController {
   @Requires('content.read')
   async detail(@Param('subjectId') subjectId: string, @Param('id') id: string) {
     const d = await this.lifecycle.detail(subjectId, id);
-    return { ...d, version: summary(d.version) };
+    // A reviewer's per-item disagreements and their notes are theirs; the shared record carries only the tallies.
+    return {
+      ...d,
+      version: summary(d.version),
+      solves: d.solves.map(({ mismatchedItemIds: _m, ...rest }) => rest),
+    };
   }
 
   /**
@@ -119,10 +154,22 @@ export class StudioController {
     return { source };
   }
 
+  @Get('review-queue')
+  @Requires('content.review')
+  async queue(@Param('subjectId') subjectId: string, @Req() req: StaffRequest) {
+    return { reviews: await this.reviews.queue(subjectId, actor(req)) };
+  }
+
   @Get('versions/:id/blind-view')
   @Requires('content.review')
-  blindView(@Param('subjectId') subjectId: string, @Param('id') id: string) {
-    return this.lifecycle.blindView(subjectId, id);
+  blindView(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.lifecycle.blindView(subjectId, actor(req), id);
   }
 
   @Post('versions/:id/blind-solves')
@@ -134,7 +181,86 @@ export class StudioController {
     @Body() body: unknown,
     @Req() req: StaffRequest,
   ) {
-    return this.lifecycle.blindSolve(subjectId, actor(req), id, parse(Solve, body).answers);
+    const b = parse(Solve, body);
+    return this.lifecycle.blindSolve(subjectId, actor(req), id, b.answers, b.contentHash);
+  }
+
+  /** Opens (or reopens) the caller's review of a version. */
+  @Post('versions/:id/review')
+  @HttpCode(200)
+  @Requires('content.review')
+  startReview(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+  ) {
+    return this.reviews.start(subjectId, actor(req), id);
+  }
+
+  /** The caller's own review: status, their solve and their findings, private notes included. */
+  @Get('versions/:id/review')
+  @Requires('content.review')
+  async myReview(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.reviews.mine(subjectId, actor(req), id);
+  }
+
+  @Post('versions/:id/review/findings')
+  @HttpCode(201)
+  @Requires('content.review')
+  addFinding(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.reviews.addFinding(subjectId, actor(req), id, parse(NewFinding, body));
+  }
+
+  @Post('versions/:id/review/findings/:findingId')
+  @HttpCode(200)
+  @Requires('content.review')
+  updateFinding(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Param('findingId') findingId: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.reviews.updateFinding(
+      subjectId,
+      actor(req),
+      id,
+      findingId,
+      parse(FindingChange, body),
+    );
+  }
+
+  @Post('versions/:id/review/submit')
+  @HttpCode(200)
+  @Requires('content.review')
+  submitReview(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+  ) {
+    return this.reviews.submit(subjectId, actor(req), id);
+  }
+
+  /** The review outcome and author-visible findings for the version's author. */
+  @Get('versions/:id/feedback')
+  @Requires('content.edit')
+  feedback(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+  ) {
+    return this.reviews.feedback(subjectId, actor(req), id);
   }
 
   @Post('versions/:id/notes')

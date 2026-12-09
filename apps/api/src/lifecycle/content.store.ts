@@ -64,6 +64,44 @@ export interface NoteRecord {
   text: string;
   createdAt: Date;
 }
+export type ReviewStatus = 'in_progress' | 'submitted';
+export type ReviewOutcome = 'clean' | 'changes_requested';
+/** One reviewer's review of one version. There is at most one per reviewer and version. */
+export interface ReviewRecord {
+  id: string;
+  versionId: string;
+  reviewerId: string;
+  contentHash: string;
+  status: ReviewStatus;
+  outcome: ReviewOutcome | null;
+  startedAt: Date;
+  submittedAt: Date | null;
+}
+export const LOCATION_KINDS = ['unit', 'item', 'lesson', 'example', 'misconception'] as const;
+export const CATEGORIES = ['accuracy', 'clarity', 'notation', 'pedagogy', 'other'] as const;
+export const SEVERITIES = ['blocking', 'major', 'minor', 'suggestion'] as const;
+export type LocationKind = (typeof LOCATION_KINDS)[number];
+export type FindingCategory = (typeof CATEGORIES)[number];
+export type FindingSeverity = (typeof SEVERITIES)[number];
+/** `internal` findings are the reviewer's private notes; `author` findings reach the author once the review is submitted. */
+export type FindingVisibility = 'author' | 'internal';
+export interface FindingRecord {
+  id: string;
+  versionId: string;
+  reviewerId: string;
+  locationKind: LocationKind;
+  locationId: string;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  text: string;
+  visibility: FindingVisibility;
+  resolved: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export type FindingPatch = Partial<
+  Pick<FindingRecord, 'category' | 'severity' | 'text' | 'visibility' | 'resolved'>
+>;
 export type Environment = 'staging' | 'production';
 export const ENVIRONMENTS: readonly Environment[] = ['staging', 'production'];
 
@@ -117,10 +155,27 @@ export interface ContentStore {
     change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
   ): Promise<boolean>;
 
-  addBlindSolve(rec: BlindSolveRecord, audit: NewAudit): Promise<void>;
+  /**
+   * Records a solve. With `maxAttempts`, it is recorded only if this solver has fewer than that many solves of the
+   * version, counted and written as one atomic step; false means the limit was already reached and nothing changed.
+   */
+  addBlindSolve(rec: BlindSolveRecord, audit: NewAudit, maxAttempts?: number): Promise<boolean>;
   listBlindSolves(versionId: string): Promise<BlindSolveRecord[]>;
   addNote(rec: NoteRecord, audit: NewAudit): Promise<void>;
   listNotes(versionId: string): Promise<NoteRecord[]>;
+
+  /** Creates the review unless this reviewer already has one for the version; returns the review that stands. */
+  startReview(
+    rec: ReviewRecord,
+    audit: NewAudit,
+  ): Promise<{ review: ReviewRecord; created: boolean }>;
+  listReviews(versionId: string): Promise<ReviewRecord[]>;
+  /** Submits an in-progress review. Returns false, changing nothing, if it was not in progress. */
+  submitReview(id: string, outcome: ReviewOutcome, at: Date, audit: NewAudit): Promise<boolean>;
+  addFinding(rec: FindingRecord, audit: NewAudit): Promise<void>;
+  /** Edits a finding only while its writer's review is still in progress; false if that no longer holds. */
+  updateFinding(id: string, patch: FindingPatch, at: Date, audit: NewAudit): Promise<boolean>;
+  listFindings(versionId: string): Promise<FindingRecord[]>;
 
   getRelease(id: string): Promise<ReleaseRecord | undefined>;
   listReleases(subjectId: string): Promise<ReleaseRecord[]>;

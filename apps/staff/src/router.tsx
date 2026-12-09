@@ -3,6 +3,8 @@ import type { RouteObject } from 'react-router-dom';
 import { RequireAuth, RequireMfa, RequirePermission } from './auth/guards';
 import { AuthoringHome } from './routes/authoring/AuthoringHome';
 import { VersionWorkspace } from './routes/authoring/VersionWorkspace';
+import { ReviewQueue } from './routes/review/ReviewQueue';
+import { ReviewWorkspace } from './routes/review/ReviewWorkspace';
 import { ComingSoon } from './routes/ComingSoon';
 import { subjectName } from './lib/unit';
 import { ConsoleOverview } from './routes/ConsoleOverview';
@@ -54,13 +56,14 @@ export const routes: RouteObject[] = [
                     handle: { crumb: 'Review' },
                     element: <RequirePermission anyOf={['content.review']} />,
                     children: [
+                      { index: true, element: <ReviewQueue /> },
                       {
-                        index: true,
-                        element: (
-                          <ComingSoon title="Review" icon="eye">
-                            The review queue and blind-solve screen arrive in a later increment.
-                          </ComingSoon>
-                        ),
+                        path: ':subjectId/:versionId',
+                        handle: {
+                          crumb: (p: Record<string, string | undefined>) =>
+                            `${subjectName(p['subjectId'] ?? '')} · blind review`,
+                        },
+                        element: <ReviewWorkspace />,
                       },
                     ],
                   },

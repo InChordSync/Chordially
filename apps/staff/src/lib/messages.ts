@@ -37,6 +37,21 @@ export function studioMessage(e: unknown): string {
     const reasons = e.title.split(',');
     if (e.status === 403 && reasons.includes('only_author_may_submit'))
       return "Only this version's author can submit it. Open your own draft to submit.";
+    if (e.status === 403 && e.title === 'two_person_rule')
+      return 'You wrote this version, so you cannot review it. Another reviewer has to.';
+    if (e.status === 403 && e.title === 'only_author_may_read_feedback')
+      return 'Only the version’s author can read its review feedback.';
+    if (e.status === 409 && e.title === 'blind_solve_attempts_exhausted')
+      return 'You have used all your attempts at this solve. Record your findings instead.';
+    if (e.status === 409 && e.title === 'blind_solve_required')
+      return 'Submit your independent solve before you submit the review.';
+    if (e.status === 409 && e.title === 'review_already_submitted')
+      return 'This review has already been submitted and can no longer be changed.';
+    if (e.status === 409 && e.title === 'review_not_started') return 'Start the review first.';
+    if (e.status === 409 && e.title === 'version_changed')
+      return 'This version changed since you opened it. Reload to review the current content.';
+    if (e.status === 409 && e.title === 'unknown_location')
+      return 'That part of the unit does not exist in this version.';
     if (e.status === 403 && e.title === 'source_withheld_in_review')
       return 'This version is in review, so only its author can open its source. Reviewers see the answer-free blind view instead.';
     if (e.status === 403) return "You don't have permission to do that in this subject.";
