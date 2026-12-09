@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Feedback } from '../components/Feedback';
 import { Html } from '../components/Html';
 import { ItemView } from '../components/ItemView';
@@ -99,11 +99,19 @@ function LearnCheck({ itemId }: { itemId: string }) {
   const [value, setValue] = useState('');
   const [outcome, setOutcome] = useState<AnswerOutcome>();
   const [error, setError] = useState<string>();
+  const shownAt = useRef(Date.now());
   if (!item || !pack) return null;
   const submit = async () => {
     try {
       setOutcome(
-        await record({ itemId, response: value, mode: 'learn', assisted: false, guessed: false }),
+        await record({
+          itemId,
+          response: value,
+          mode: 'learn',
+          assisted: false,
+          guessed: false,
+          presentedAt: shownAt.current,
+        }),
       );
       setError(undefined);
     } catch (e) {

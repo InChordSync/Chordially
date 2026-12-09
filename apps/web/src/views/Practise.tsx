@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Feedback } from '../components/Feedback';
 import { Html } from '../components/Html';
 import { ItemView } from '../components/ItemView';
@@ -15,6 +15,7 @@ export function Practise({ objectiveId }: { objectiveId: string }) {
   const [guessed, setGuessed] = useState(false);
   const [error, setError] = useState<string>();
   const [round, setRound] = useState(0);
+  const shownAt = useRef(Date.now());
 
   const objective = pack?.unit.objectives.find((o) => o.id === objectiveId);
   const history = useMemo(
@@ -45,6 +46,10 @@ export function Practise({ objectiveId }: { objectiveId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pack, objective, history],
   );
+  const currentItemId = item?.id;
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, [currentItemId]);
   if (!pack || !objective || !item)
     return (
       <p>
@@ -59,7 +64,14 @@ export function Practise({ objectiveId }: { objectiveId: string }) {
   const submit = async () => {
     try {
       setOutcome(
-        await record({ itemId: item.id, response: value, mode: 'practise', assisted, guessed }),
+        await record({
+          itemId: item.id,
+          response: value,
+          mode: 'practise',
+          assisted,
+          guessed,
+          presentedAt: shownAt.current,
+        }),
       );
       setError(undefined);
     } catch (e) {

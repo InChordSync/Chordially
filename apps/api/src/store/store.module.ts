@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
-import { CONFIG, STORE } from '../common/tokens';
+import { CLOCK, CONFIG, STORE } from '../common/tokens';
+import type { Clock } from '../common/clock';
 import type { AppConfig } from '../config/config';
 import { MemoryStore } from './memory.store';
 import { PrismaStore } from './prisma.store';
@@ -9,10 +10,10 @@ import { PrismaStore } from './prisma.store';
   providers: [
     {
       provide: STORE,
-      inject: [CONFIG],
-      useFactory: (config: AppConfig) =>
+      inject: [CONFIG, CLOCK],
+      useFactory: (config: AppConfig, clock: Clock) =>
         config.STORE === 'memory'
-          ? new MemoryStore()
+          ? new MemoryStore(() => clock.now())
           : new PrismaStore(config.DATABASE_URL as string),
     },
   ],

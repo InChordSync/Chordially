@@ -9,6 +9,8 @@ const record = {
   packVersion: '2026.12.0',
   mode: 'practise',
   response: 'b',
+  presentedAt: '2026-12-09T09:58:00.000Z',
+  activeMs: 30000,
   assisted: false,
   guessed: false,
   answeredAt: '2026-12-09T10:00:00.000Z',
@@ -32,10 +34,20 @@ describe('evidence contracts', () => {
     expect(IngestRequest.safeParse({ records: [record] }).success).toBe(true);
   });
 
-  it('does not let a client set server-owned fields to pass through', () => {
-    const parsed = EvidenceRecord.parse({ ...record, correct: true, difficulty: 'easy' });
-    expect(parsed).not.toHaveProperty('correct');
-    expect(parsed).not.toHaveProperty('difficulty');
+  it('rejects server-owned fields a client tries to set', () => {
+    for (const forged of [
+      { correct: true },
+      { trust: 'P' },
+      { receivedAt: '2026-12-09T10:00:00.000Z' },
+      { ingestSeq: 1 },
+      { difficulty: 'easy' },
+    ]) {
+      expect(EvidenceRecord.safeParse({ ...record, ...forged }).success).toBe(false);
+    }
+  });
+
+  it('validates the envelope only; records are checked one at a time by the server', () => {
+    expect(IngestRequest.safeParse({ records: [{ garbage: true }, record] }).success).toBe(true);
   });
 });
 

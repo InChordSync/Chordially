@@ -14,6 +14,7 @@
   "dependencies": {
     "@chordially/assessment-core": "workspace:*",
     "@chordially/contracts": "workspace:*",
+    "@chordially/offline-sync": "workspace:*",
     "@chordially/mastery-engine": "workspace:*",
     "idb": "^8.0.1",
     "katex": "^0.16.21",

@@ -20,6 +20,18 @@ const schema = z
     PACK_KEYS_DIR: z.string().min(1),
     STORE: z.enum(['prisma', 'memory']).default('prisma'),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+    EVIDENCE_RECEIPT_WINDOW_MINUTES: z.coerce.number().positive().default(10),
+    EVIDENCE_SKEW_THRESHOLD_MINUTES: z.coerce.number().positive().default(5),
+    EVIDENCE_ACTIVE_FLOOR_MS: z.coerce.number().int().min(0).default(300),
+    EVIDENCE_ANOMALY_PER_HOUR: z.coerce.number().int().positive().default(600),
+    /** Bearer token that unlocks GET /metrics. Unset means the endpoint does not exist. */
+    METRICS_TOKEN: z.string().min(24).optional(),
+    STAFF_SESSION_HOURS: z.coerce.number().positive().default(8),
+    STAFF_MAX_FAILED_LOGINS: z.coerce.number().int().min(1).default(5),
+    STAFF_LOCKOUT_MINUTES: z.coerce.number().positive().default(15),
+    /** Seeds the first platform administrator when no staff exist. Rotate the password after first sign-in. */
+    BOOTSTRAP_ADMIN_EMAIL: z.string().email().optional(),
+    BOOTSTRAP_ADMIN_PASSWORD: z.string().min(12).optional(),
     PROFILE_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
   })
   .superRefine((c, ctx) => {

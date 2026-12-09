@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { loadConfig } from '../src/config/config';
-import { FakeClock, mainItems, newProfile, record, startApp, wrongResponse } from './helpers';
+import { FakeClock, mainItems, newProfile, recorder, startApp, wrongResponse } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof startApp>>;
 let clock: FakeClock;
+let record: ReturnType<typeof recorder>;
 beforeEach(async () => {
   clock = new FakeClock();
+  record = recorder(clock);
   ctx = await startApp({}, clock);
 });
 afterEach(async () => {
@@ -110,10 +112,10 @@ describe('profiles and auth', () => {
 describe('evidence ingest', () => {
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
-  it('marks on the server and ignores any client claim of correctness', async () => {
+  it('re-marks on the server whatever the client claims, and keeps the claim only as information', async () => {
     const { token, deviceId } = await newProfile(ctx.http);
     const item = mainItems('QE2')[0]!.id;
-    const rec = { ...record(deviceId, item, 0, { response: wrongResponse(item) }), correct: true };
+    const rec = record(deviceId, item, 0, { response: wrongResponse(item), clientMark: true });
     const res = await ctx
       .http()
       .post('/v1/evidence')
@@ -123,8 +125,32 @@ describe('evidence ingest', () => {
     expect(res.body.results[0]).toMatchObject({
       status: 'accepted',
       trust: 'P',
+      eligibility: 'eligible',
       serverCorrect: false,
     });
+  });
+
+  it('rejects forged server-owned fields as malformed, without sinking the rest of the batch', async () => {
+    const { token, deviceId } = await newProfile(ctx.http);
+    const items = mainItems('QE2');
+    const forged = [
+      { correct: true },
+      { trust: 'P' },
+      { receivedAt: '2026-01-01T00:00:00.000Z' },
+      { ingestSeq: 1 },
+    ];
+    const records = [
+      ...forged.map((f, i) => ({ ...record(deviceId, items[0]!.id, i), ...f })),
+      record(deviceId, items[1]!.id, 9),
+    ];
+    const res = await ctx.http().post('/v1/evidence').set(auth(token)).send({ records });
+    expect(res.body.results.map((r: { status: string }) => r.status)).toEqual([
+      'rejected_malformed',
+      'rejected_malformed',
+      'rejected_malformed',
+      'rejected_malformed',
+      'accepted',
+    ]);
   });
 
   it('is idempotent: a retry reports duplicate and does not double count', async () => {
@@ -170,7 +196,7 @@ describe('evidence ingest', () => {
       res.body.results.map(
         (r: { status: string; reasonCode?: string }) => r.reasonCode ?? r.status,
       ),
-    ).toEqual(['unknown_item', 'unrecognised_response', 'accepted']);
+    ).toEqual(['unknown_item', 'invalid_response', 'accepted']);
   });
 
   it('refuses another profile re-using an evidence id', async () => {
@@ -186,11 +212,14 @@ describe('evidence ingest', () => {
       .http()
       .post('/v1/evidence')
       .set(auth(b.token))
-      .send({ records: [rec] });
-    expect(res.body.results[0]).toMatchObject({ status: 'rejected', reasonCode: 'id_conflict' });
+      .send({ records: [{ ...rec, deviceId: b.deviceId }] });
+    expect(res.body.results[0]).toMatchObject({
+      status: 'rejected_conflict',
+      reasonCode: 'id_conflict',
+    });
   });
 
-  it('assigns trust: P, L for learn mode, X for assisted or guessed', async () => {
+  it('assigns trust by the server: P when promptly received, X with reasons when assisted or learn mode', async () => {
     const { token, deviceId } = await newProfile(ctx.http);
     const [a, b, c] = mainItems('QE3');
     const res = await ctx
@@ -204,16 +233,17 @@ describe('evidence ingest', () => {
           record(deviceId, c!.id, 2, { assisted: true }),
         ],
       });
-    expect(res.body.results.map((r: { trust: string }) => r.trust)).toEqual(['P', 'L', 'X']);
+    expect(res.body.results.map((r: { trust: string }) => r.trust)).toEqual(['P', 'X', 'X']);
+    expect(res.body.results.map((r: { reasons: string[] }) => r.reasons)).toEqual([
+      [],
+      ['not_mastery_evidence'],
+      ['assisted'],
+    ]);
   });
 
   it('validates the request shape strictly', async () => {
     const { token } = await newProfile(ctx.http);
-    const bad = await ctx
-      .http()
-      .post('/v1/evidence')
-      .set(auth(token))
-      .send({ records: [{ evidenceId: 'x' }] });
+    const bad = await ctx.http().post('/v1/evidence').set(auth(token)).send({ records: 'nope' });
     expect(bad.status).toBe(400);
     expect(bad.body.status).toBe(400);
     expect(
@@ -280,9 +310,19 @@ describe('progress derived from evidence', () => {
       .post('/v1/evidence')
       .set(auth(token))
       .send({
-        records: [record(deviceId, item, 1, { answeredAt: '2026-11-01T00:00:00.000Z' })],
+        records: [
+          record(deviceId, item, 1, {
+            answeredAt: new Date(clock.now().getTime() - 8 * 86_400_000).toISOString(),
+            presentedAt: new Date(clock.now().getTime() - 8 * 86_400_000 - 30_000).toISOString(),
+          }),
+        ],
       });
-    expect(res.body.results[0].status).toBe('accepted');
+    // An impossible claim (before the device or the release existed) is retained but excluded.
+    expect(res.body.results[0]).toMatchObject({
+      status: 'accepted',
+      trust: 'X',
+      reasons: ['out_of_bounds'],
+    });
     expect((await objectiveState(token, 'QE2')).qualifyingAttempts).toBe(1);
   });
 

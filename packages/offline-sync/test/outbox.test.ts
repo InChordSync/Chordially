@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import type { IngestResponse, IngestResult } from '@chordially/contracts';
+import { planSettlement, syncOutbox } from '../src/outbox';
+import type { IngestTransport, OutboxStorage, Settlement } from '../src/outbox';
+
+interface Rec {
+  evidenceId: string;
+  deviceSeq: number;
+}
+const rec = (n: number): Rec => ({ evidenceId: `e${n}`, deviceSeq: n });
+
+/** A device outbox that never deletes: records are only marked, as in the real store. */
+class FakeOutbox implements OutboxStorage<Rec> {
+  readonly all = new Map<string, { rec: Rec; synced: boolean; reason?: string }>();
+  constructor(records: Rec[]) {
+    for (const r of records) this.all.set(r.evidenceId, { rec: r, synced: false });
+  }
+  async unsynced(limit: number) {
+    return [...this.all.values()]
+      .filter((x) => !x.synced)
+      .map((x) => x.rec)
+      .sort((a, b) => a.deviceSeq - b.deviceSeq)
+      .slice(0, limit);
+  }
+  async markSynced(results: Settlement[]) {
+    for (const r of results) {
+      const row = this.all.get(r.evidenceId);
+      if (row) {
+        row.synced = true;
+        if (r.rejectedReason) row.reason = r.rejectedReason;
+      }
+    }
+  }
+  get pending() {
+    return [...this.all.values()].filter((x) => !x.synced).map((x) => x.rec.evidenceId);
+  }
+}
+
+const ok = (
+  id: string,
+  status: IngestResult['status'] = 'accepted',
+  extra: Partial<IngestResult> = {},
+): IngestResult => ({ evidenceId: id, status, ...extra });
+const response = (results: IngestResult[]): IngestResponse => ({
+  batchId: 'b',
+  receivedAt: new Date().toISOString(),
+  results,
+});
+const httpError = (status: number) => Object.assign(new Error(`http ${status}`), { status });
+
+/** A scripted server: each call returns or throws the next step. */
+const script = (
+  steps: (((records: Rec[]) => IngestResponse) | Error)[],
+): IngestTransport<Rec> & { calls: Rec[][] } => {
+  const calls: Rec[][] = [];
+  return {
+    calls,
+    async ingest(records) {
+      calls.push(records);
+      const step = steps[Math.min(calls.length - 1, steps.length - 1)] as
+        ((r: Rec[]) => IngestResponse) | Error;
+      if (step instanceof Error) throw step;
+      return step(records);
+    },
+  };
+};
+const acceptAll = (records: Rec[]) => response(records.map((r) => ok(r.evidenceId)));
+
+describe('planSettlement', () => {
+  const sent = new Set(['a', 'b', 'c']);
+  it('settles accepted and duplicate; parks rejections with their reason', () => {
+    const plan = planSettlement(sent, [
+      ok('a'),
+      ok('b', 'duplicate'),
+      ok('c', 'rejected_malformed', { reasonCode: 'invalid_response' }),
+    ]);
+    expect(plan).toEqual([
+      { evidenceId: 'a' },
+      { evidenceId: 'b' },
+      { evidenceId: 'c', rejectedReason: 'invalid_response' },
+    ]);
+  });
+  it('keeps a retryable unknown item queued and parks a permanent one', () => {
+    expect(
+      planSettlement(sent, [
+        ok('a', 'unknown_item', { retryable: true }),
+        ok('b', 'unknown_item', { retryable: false }),
+      ]),
+    ).toEqual([{ evidenceId: 'b', rejectedReason: 'unknown_item' }]);
+  });
+  it('ignores results for records that were not sent, without an id, or repeated', () => {
+    expect(
+      planSettlement(sent, [
+        ok('zzz'),
+        { evidenceId: null, status: 'rejected_malformed' },
+        ok('a'),
+        ok('a'),
+      ]),
+    ).toEqual([{ evidenceId: 'a' }]);
+  });
+  it('treats a conflict as final: the server keeps the original', () => {
+    expect(
+      planSettlement(sent, [ok('a', 'rejected_conflict', { reasonCode: 'id_conflict' })]),
+    ).toEqual([{ evidenceId: 'a', rejectedReason: 'id_conflict' }]);
+  });
+});
+
+describe('client sync chaos tests (R0-J)', () => {
+  it('uploads in order and in batches, then reports nothing to do', async () => {
+    const box = new FakeOutbox([rec(3), rec(1), rec(2), rec(5), rec(4)]);
+    const server = script([acceptAll]);
+    expect(await syncOutbox(box, server, { batchSize: 2 })).toBe('synced');
+    expect(server.calls.map((c) => c.map((r) => r.deviceSeq))).toEqual([[1, 2], [3, 4], [5]]);
+    expect(box.pending).toEqual([]);
+    expect(await syncOutbox(box, server, { batchSize: 2 })).toBe('nothing');
+  });
+  it('offline: a network failure keeps every record queued and loses nothing', async () => {
+    const box = new FakeOutbox([rec(1), rec(2)]);
+    expect(
+      await syncOutbox(box, script([new TypeError('Failed to fetch')]), { batchSize: 10 }),
+    ).toBe('offline');
+    expect(box.pending).toEqual(['e1', 'e2']);
+    expect(await syncOutbox(box, script([httpError(503)]), { batchSize: 10 })).toBe('offline');
+    expect(box.pending).toEqual(['e1', 'e2']);
+  });
+  it('drops mid-run: what was settled stays settled, the rest goes next time', async () => {
+    const box = new FakeOutbox([rec(1), rec(2), rec(3), rec(4)]);
+    const server = script([acceptAll, new TypeError('connection lost')]);
+    expect(await syncOutbox(box, server, { batchSize: 2 })).toBe('offline');
+    expect(box.pending).toEqual(['e3', 'e4']);
+    expect(await syncOutbox(box, script([acceptAll]), { batchSize: 2 })).toBe('synced');
+    expect(box.pending).toEqual([]);
+  });
+  it('a lost response is harmless: the resend comes back as duplicate and settles', async () => {
+    const box = new FakeOutbox([rec(1), rec(2)]);
+    expect(await syncOutbox(box, script([new TypeError('response lost')]), { batchSize: 10 })).toBe(
+      'offline',
+    );
+    const dup = script([(records) => response(records.map((r) => ok(r.evidenceId, 'duplicate')))]);
+    expect(await syncOutbox(box, dup, { batchSize: 10 })).toBe('synced');
+    expect(box.pending).toEqual([]);
+  });
+  it('a partial answer settles what it mentions and stops instead of looping on the rest', async () => {
+    const box = new FakeOutbox([rec(1), rec(2), rec(3)]);
+    const server = script([
+      (records) => response([ok(records[0]!.evidenceId)]),
+      () => response([]),
+    ]);
+    await syncOutbox(box, server, { batchSize: 10, maxRounds: 50 });
+    expect(box.pending).toEqual(['e2', 'e3']);
+    expect(server.calls).toHaveLength(2);
+  });
+  it('an all-retryable answer stops the run without spinning', async () => {
+    const box = new FakeOutbox([rec(1)]);
+    const server = script([
+      (records) =>
+        response(records.map((r) => ok(r.evidenceId, 'unknown_item', { retryable: true }))),
+    ]);
+    expect(await syncOutbox(box, server, { batchSize: 10 })).toBe('nothing');
+    expect(server.calls).toHaveLength(1);
+    expect(box.pending).toEqual(['e1']);
+  });
+  it('401 stops for re-authentication and keeps everything queued', async () => {
+    const box = new FakeOutbox([rec(1)]);
+    expect(await syncOutbox(box, script([httpError(401)]), { batchSize: 10 })).toBe('unauthorised');
+    expect(box.pending).toEqual(['e1']);
+  });
+  it('429 backs off without parking anything', async () => {
+    const box = new FakeOutbox([rec(1)]);
+    expect(await syncOutbox(box, script([httpError(429)]), { batchSize: 10 })).toBe('rate_limited');
+    expect(box.pending).toEqual(['e1']);
+  });
+  it('a batch the server will never accept (4xx) is parked with its status and is not retried forever', async () => {
+    const box = new FakeOutbox([rec(1), rec(2)]);
+    const server = script([httpError(400)]);
+    await syncOutbox(box, server, { batchSize: 10 });
+    expect(box.pending).toEqual([]);
+    expect(box.all.get('e1')?.reason).toBe('http_400');
+    expect(server.calls).toHaveLength(1);
+  });
+  it('never deletes: whatever the server says, every record is still in the store afterwards', async () => {
+    const ids = [
+      'accepted',
+      'duplicate',
+      'rejected_malformed',
+      'rejected_conflict',
+      'unknown_item',
+    ] as const;
+    const box = new FakeOutbox(ids.map((_, i) => rec(i + 1)));
+    await syncOutbox(
+      box,
+      script([
+        (records) =>
+          response(records.map((r, i) => ok(r.evidenceId, ids[i], { retryable: false }))),
+      ]),
+      { batchSize: 10 },
+    );
+    expect(box.all.size).toBe(ids.length);
+  });
+  it('is idempotent under repeated and overlapping runs', async () => {
+    const box = new FakeOutbox([rec(1), rec(2), rec(3)]);
+    const server = script([acceptAll]);
+    const runs = await Promise.all([1, 2, 3].map(() => syncOutbox(box, server, { batchSize: 10 })));
+    expect(box.pending).toEqual([]);
+    expect(runs).toContain('synced');
+  });
+});

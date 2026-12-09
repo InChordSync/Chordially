@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { StatusBar } from './components/StatusBar';
 import { AppProvider, useApp } from './state';
 import type { Deps } from './state';
+import { harnessEnabled } from './lib/harness';
 import { ExamPrep } from './views/ExamPrep';
+import { Harness } from './views/Harness';
 import { Home } from './views/Home';
 import { Learn } from './views/Learn';
 import { Practise } from './views/Practise';
@@ -53,6 +55,8 @@ function Shell() {
               <Practise objectiveId={arg} />
             ) : mode === 'exam' ? (
               <ExamPrep />
+            ) : mode === 'harness' && harnessEnabled() ? (
+              <Harness />
             ) : (
               <Home />
             )}
