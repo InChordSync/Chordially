@@ -61,13 +61,23 @@ export function VersionWorkspace() {
     );
   if (data.status === 'error') {
     const missing = data.error instanceof ApiError && data.error.status === 404;
+    const withheld =
+      data.error instanceof ApiError && data.error.title === 'source_withheld_in_review';
     return (
       <ErrorState
-        title={missing ? 'Version not found' : 'Could not load this version'}
+        title={
+          missing
+            ? 'Version not found'
+            : withheld
+              ? 'Source withheld during review'
+              : 'Could not load this version'
+        }
         detail={
           missing
             ? 'It may have been removed, or it belongs to another subject.'
-            : describeError(data.error)
+            : withheld
+              ? studioMessage(data.error)
+              : describeError(data.error)
         }
         onRetry={data.reload}
       />
@@ -336,6 +346,7 @@ function Workspace({
       {dialog === 'save' ? (
         <SaveDialog
           source={source}
+          base={detail.version}
           subjectId={subjectId}
           onClose={() => setDialog(null)}
           onSaved={(id) => {
@@ -434,12 +445,14 @@ function ReasonField({
 
 function SaveDialog({
   source,
+  base,
   subjectId,
   onClose,
   onSaved,
   onJump,
 }: {
   source: UnitSource;
+  base: VersionDetail['version'];
   subjectId: string;
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -447,6 +460,24 @@ function SaveDialog({
 }) {
   const { api } = useAuth();
   const [reason, setReason] = useState('');
+  // Versions are never overwritten, so a save made while others exist becomes a separate draft. Say so.
+  const [newer, setNewer] = useState(0);
+  useEffect(() => {
+    let live = true;
+    api
+      .versions(subjectId)
+      .then((r) => {
+        if (live)
+          setNewer(
+            r.versions.filter((v) => v.unitId === base.unitId && v.createdAt > base.createdAt)
+              .length,
+          );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [api, subjectId, base.unitId, base.createdAt]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<{ path: string; message: string }[]>([]);
@@ -459,7 +490,7 @@ function SaveDialog({
     setError(null);
     setFields([]);
     try {
-      const created = await api.createVersion(subjectId, source, reason.trim());
+      const created = await api.createVersion(subjectId, source, reason.trim(), base.id);
       onSaved(created.id);
     } catch (err) {
       setBusy(false);
@@ -474,6 +505,15 @@ function SaveDialog({
           A version is never overwritten. Saving files your edits as a new draft version, and the
           server checks it straight away.
         </p>
+        {newer > 0 ? (
+          <div className="alert warn" role="status">
+            {newer === 1
+              ? 'Another version of this unit was'
+              : `${newer} other versions of this unit were`}{' '}
+            saved after the one you started from. Nothing is overwritten: your edits become a
+            separate draft, based on this version, and you can compare them in the version list.
+          </div>
+        ) : null}
         <ReasonField label="What changed?" value={reason} onChange={setReason} />
         {error ? (
           <div className="alert err" role="alert">

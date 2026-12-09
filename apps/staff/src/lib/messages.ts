@@ -37,6 +37,8 @@ export function studioMessage(e: unknown): string {
     const reasons = e.title.split(',');
     if (e.status === 403 && reasons.includes('only_author_may_submit'))
       return "Only this version's author can submit it. Open your own draft to submit.";
+    if (e.status === 403 && e.title === 'source_withheld_in_review')
+      return 'This version is in review, so only its author can open its source. Reviewers see the answer-free blind view instead.';
     if (e.status === 403) return "You don't have permission to do that in this subject.";
     if (e.status === 404) return 'That version was not found. It may belong to another subject.';
     if (e.status === 409 && reasons.includes('validation_failed'))
@@ -45,6 +47,10 @@ export function studioMessage(e: unknown): string {
       return 'This version has already moved on. Reload to see its current state.';
     if (e.status === 400 && e.title === 'subject_mismatch')
       return "This unit belongs to a different subject than the one you're working in.";
+    if (e.status === 400 && e.title === 'unit_mismatch')
+      return "A draft can't change its unit id. Put the unit id back to what it was, or import the document as a new unit.";
+    if (e.status === 413)
+      return 'This document is larger than the server accepts (256 KB). Remove content or split the unit, then try again.';
     if (e.status === 400) return 'The server could not accept this document. See the list below.';
     if (e.status === 429) return 'Too many requests. Wait a moment and try again.';
     return 'Something went wrong on our side. Try again in a moment.';

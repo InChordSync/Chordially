@@ -141,7 +141,13 @@ export class ReleaseServingService {
     if (!base) {
       if (sha256Hex(canonical(version.source)) !== rel.contentHash)
         throw new ContentUnavailable('hash_mismatch');
-      const pack = buildReleasePack(version.source, rel.createdAt);
+      // Content approved through the lifecycle is served as approved; only the seeded fixtures keep the status they declare.
+      const approved = !version.decidedBy.startsWith('system:');
+      const pack = buildReleasePack(
+        version.source,
+        rel.createdAt,
+        approved ? 'approved' : undefined,
+      );
       const file = (name: string) =>
         (pack.publicFiles.find((f) => f.path === name) as { content: string }).content;
       const files = { 'unit.json': file('unit.json'), 'items.json': file('items.json') };

@@ -169,8 +169,12 @@ export class StaffApi {
     );
   }
   /** Saving is creating: a version's source is immutable, so a change is a new draft version. */
-  createVersion(subjectId: string, source: unknown, reason: string) {
-    return this.post<VersionSummary>(`${this.subject(subjectId)}/versions`, { source, reason });
+  createVersion(subjectId: string, source: unknown, reason: string, basedOn?: string) {
+    return this.post<VersionSummary>(`${this.subject(subjectId)}/versions`, {
+      source,
+      reason,
+      ...(basedOn ? { basedOn } : {}),
+    });
   }
   submitVersion(subjectId: string, id: string, reason: string) {
     return this.post<{ state: VersionState }>(

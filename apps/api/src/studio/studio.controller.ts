@@ -8,8 +8,10 @@ import {
   Param,
   Post,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { Requires } from '../access/decorators';
 import { unavailable } from '../content/content.controller';
@@ -24,7 +26,9 @@ import type { StaffContext } from '../staff/staff.service';
 
 const Reason = z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500);
 const WithReason = z.object({ reason: Reason }).strict();
-const CreateVersion = z.object({ source: z.unknown(), reason: Reason }).strict();
+const CreateVersion = z
+  .object({ source: z.unknown(), reason: Reason, basedOn: z.string().uuid().optional() })
+  .strict();
 const Solve = z
   .object({ answers: z.record(z.string().min(1).max(64), z.string().max(200)) })
   .strict();
@@ -85,7 +89,9 @@ export class StudioController {
     @Req() req: StaffRequest,
   ) {
     const b = parse(CreateVersion, body);
-    return summary(await this.lifecycle.create(subjectId, actor(req), b.source, b.reason));
+    return summary(
+      await this.lifecycle.create(subjectId, actor(req), b.source, b.reason, b.basedOn),
+    );
   }
 
   @Get('versions/:id')
@@ -96,13 +102,21 @@ export class StudioController {
   }
 
   /**
-   * The stored source, for authors to edit or to base a new draft on. Authoring needs the answer keys, so this is
-   * gated by content.edit; reviewers get the key-free blind view instead and never this route.
+   * The stored source, for authors to edit or to base a new draft on. Authoring needs the answer keys, so this needs
+   * content.edit, and while a version is in review only its author may read it (whatever else the caller holds).
+   * Reads are audited, and the response is never cached.
    */
   @Get('versions/:id/source')
   @Requires('content.edit')
-  async source(@Param('subjectId') subjectId: string, @Param('id') id: string) {
-    return { source: (await this.lifecycle.detail(subjectId, id)).version.source };
+  async source(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const source = await this.lifecycle.readSource(subjectId, actor(req), id);
+    res.setHeader('Cache-Control', 'no-store');
+    return { source };
   }
 
   @Get('versions/:id/blind-view')

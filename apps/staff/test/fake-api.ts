@@ -149,6 +149,8 @@ export function createFakeApi(
 
   const sessions = new Map<string, Session>();
   const calls: string[] = [];
+  /** Bodies of accepted create-version requests. */
+  const posted: unknown[] = [];
   let n = 0;
 
   const fetchFn = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -228,6 +230,10 @@ export function createFakeApi(
             status: 400,
             errors: [{ path: `items.${bad}.difficulty`, message: 'Invalid enum value' }],
           });
+        const basedOn = (body as { basedOn?: string }).basedOn;
+        if (basedOn && versions.get(basedOn)?.unitId !== src.unit.id)
+          return problem(400, 'unit_mismatch');
+        posted.push(body);
         const problems = fakeValidate(src);
         const id = `v${versions.size + 1}`;
         const rec: VersionSummary = {
@@ -249,6 +255,9 @@ export function createFakeApi(
         if (!rec) return problem(404, 'Version not found');
         if (m[3] === 'source') {
           if (!canEdit(user)) return problem(403, 'forbidden');
+          // The server withholds the source of a version in review from everyone but its author.
+          if (rec.state === 'in_review' && rec.authorId !== 'u1')
+            return problem(403, 'source_withheld_in_review');
           return json(200, { source: sources.get(rec.id) });
         }
         if (m[3] === 'submit' && method === 'POST') {
@@ -296,6 +305,7 @@ export function createFakeApi(
   return {
     fetchFn,
     calls,
+    posted,
     /** Simulates the server revoking every live session (expiry, lockout, admin action). */
     revokeAll: () => sessions.clear(),
   };

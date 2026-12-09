@@ -171,7 +171,12 @@ export function AuthoringHome() {
       ) : null}
 
       {dialog === 'copy' && unit ? (
-        <CopyDialog subject={subject} versions={unit.versions} onClose={() => setDialog(null)} />
+        <CopyDialog
+          subject={subject}
+          versions={unit.versions}
+          me={me}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
       {dialog === 'import' ? (
         <ImportDialog subject={subject} onClose={() => setDialog(null)} />
@@ -181,22 +186,32 @@ export function AuthoringHome() {
 }
 
 /** A new draft that starts as an exact copy of an existing version, which stays untouched. */
+/** While a version is in review the server shows its source only to its author. */
+const readable = (v: VersionSummary, me: string) => v.state !== 'in_review' || v.authorId === me;
+
 function CopyDialog({
   subject,
   versions,
+  me,
   onClose,
 }: {
   subject: string;
   versions: VersionSummary[];
+  me: string;
   onClose: () => void;
 }) {
   const { api } = useAuth();
   const navigate = useNavigate();
-  const [base, setBase] = useState(versions[0]!.id);
+  const [base, setBase] = useState((versions.find((v) => readable(v, me)) ?? versions[0]!).id);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = reason.trim().length >= 5;
+  const ready =
+    reason.trim().length >= 5 &&
+    readable(
+      versions.find((v) => v.id === base)!,
+      me,
+    );
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,7 +220,7 @@ function CopyDialog({
     setError(null);
     try {
       const { source } = await api.versionSource(subject, base);
-      const created = await api.createVersion(subject, source, reason.trim());
+      const created = await api.createVersion(subject, source, reason.trim(), base);
       navigate(openPath(subject, created.id));
     } catch (err) {
       setBusy(false);
@@ -230,8 +245,9 @@ function CopyDialog({
             onChange={(e) => setBase(e.target.value)}
           >
             {versions.map((v) => (
-              <option key={v.id} value={v.id}>
+              <option key={v.id} value={v.id} disabled={!readable(v, me)}>
                 {v.label} · {v.state.replace('_', ' ')} · {when(v.createdAt)}
+                {readable(v, me) ? '' : ' · only its author can copy it'}
               </option>
             ))}
           </select>

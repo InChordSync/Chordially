@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, signInUi, test } from './fixtures';
+import { expect, goInApp, signInUi, test } from './fixtures';
 
 const unitDir = join(process.cwd(), '../../content/mathematics/quadratic-equations');
 const read = (f: string) => JSON.parse(readFileSync(join(unitDir, f), 'utf8'));
@@ -191,4 +191,35 @@ test('a reviewer is refused the authoring workspace', async ({ page, staff }) =>
   await expect(
     page.getByRole('heading', { name: "You don't have access to this area" }),
   ).toBeVisible();
+});
+
+test('a version in review keeps its source from everyone but its author, and the editor is told why', async ({
+  page,
+  browser,
+  staff,
+}) => {
+  await signInUi(page, await staff('author'));
+  await openAuthoring(page);
+  await newDraftFromSeed(page, 'e2e: a draft that goes to review');
+  const path = new URL(page.url()).pathname;
+  await page.getByRole('button', { name: 'Submit for review' }).first().click();
+  await page.getByLabel('Note for the reviewer').fill('ready for review');
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit for review' }).click();
+  await expect(page.getByText(/is in review and cannot be changed/)).toBeVisible();
+
+  // An editor holds both content.edit and content.review, and still cannot open the source.
+  const other = await browser.newContext();
+  const editorPage = await other.newPage();
+  await editorPage.goto('/');
+  await signInUi(editorPage, await staff('editor'));
+  await goInApp(editorPage, path);
+  await expect(
+    editorPage.getByRole('heading', { name: 'Source withheld during review' }),
+  ).toBeVisible();
+  await expect(editorPage.getByRole('region', { name: 'Editor' })).toHaveCount(0);
+  await expect(editorPage.locator('body')).not.toContainText('correctChoiceId');
+  await other.close();
+
+  // The author's own page still shows the version.
+  await expect(page.getByText(/is in review and cannot be changed/)).toBeVisible();
 });
