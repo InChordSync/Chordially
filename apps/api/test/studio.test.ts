@@ -10,6 +10,7 @@ import {
   correctResponse,
   items as publicItems,
   newProfile,
+  recorder,
   startApp,
   wrongResponse,
 } from './helpers';
@@ -715,6 +716,72 @@ describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
       .map((r) => r.sequence)
       .sort((a, b) => a - b);
     expect(new Set(seqs).size).toBe(seqs.length); // no sequence was issued twice
+  });
+
+  it('an item carried unchanged into a later release keeps its earlier publication time; a changed item does not', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const profile = await newProfile(ctx.http);
+    clock.time = new Date(clock.time.getTime() + 3_600_000);
+    const [unchanged, changed] = publicItems
+      .filter((i) => i.bank === 'main')
+      .slice(0, 2)
+      .map((i) => i.id) as [string, string];
+    const record = recorder(clock);
+    const answered = [record(profile.deviceId, unchanged, 0), record(profile.deviceId, changed, 1)];
+
+    // Hours later a new release carries the first item unchanged and edits the second.
+    clock.time = new Date(clock.time.getTime() + 5 * 3_600_000);
+    const src = golden();
+    src.unit.packVersion = '1.1.0';
+    const edited = src.items.find((i: { id: string }) => i.id === changed);
+    edited.stem = `${edited.stem} (reworded)`;
+    const id = (await create(t.author.token, src)).body.id as string;
+    await act(t.author.token, id, 'submit');
+    await solve(t.reviewer.token, id);
+    await act(t.reviewer.token, id, 'approve');
+    const published = await act(t.editor.token, id, 'publish');
+    expect((await promote(t, published.body.releaseId)).status).toBe(204);
+
+    const res = await ctx
+      .http()
+      .post('/v1/evidence')
+      .set({ Authorization: `Bearer ${profile.token}` })
+      .send({ records: answered });
+    expect(res.status).toBe(200);
+    const [a, b] = res.body.results as { status: string; reasons?: string[] }[];
+    // Answered while release 1 was live: nothing out of bounds, even though only release 2 is live now.
+    expect(a?.reasons ?? []).not.toContain('out_of_bounds');
+    // The edited item is a new item version, first published hours after the claimed answer.
+    expect(b?.reasons).toContain('out_of_bounds');
+  });
+
+  it('a stored source that no longer validates or builds is refused at publish, with nothing committed', async () => {
+    const t = await team();
+    const id = (await create(t.author.token)).body.id as string;
+    await act(t.author.token, id, 'submit');
+    await solve(t.reviewer.token, id);
+    await act(t.reviewer.token, id, 'approve');
+    // Corrupt the stored source after approval (as a bad restore or manual edit would).
+    const stored = (await store().getVersion(id)) as VersionRecord;
+    (stored.source as { items: unknown[] }).items = [{ id: 'broken' }];
+    const res = await act(t.editor.token, id, 'publish');
+    expect(res.status).toBe(409);
+    expect((await kit.get(`${base}/releases`, t.editor.token)).body.releases).toHaveLength(0);
+    expect((await store().getVersion(id))?.state).toBe('approved');
+  });
+
+  it('superseded files are not cacheable for long: withdrawal reaches clients within the manifest window', async () => {
+    const t = await team();
+    const v1 = await publishVersion('1.0.0', t);
+    await promote(t, v1.releaseId);
+    const file = await ctx.http().get(`${learner}/releases/${v1.releaseId}/files/unit.json`);
+    expect(file.headers['cache-control']).toBe('public, max-age=60');
+    expect(file.headers['cache-control']).not.toMatch(/immutable/);
+    const m = await manifest();
+    expect(m.headers['cache-control']).toBe('public, max-age=60');
+    expect(m.headers['etag']).toBe(`"${v1.releaseId}"`);
   });
 
   it('a staging deployment serves the staging pointer and never production', async () => {

@@ -81,7 +81,7 @@ export class DistributionController {
       throw new GoneException('release_superseded');
     }
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cache-Control', 'public, max-age=60');
     res.send(served.files[file as PackFile]);
   }
 }

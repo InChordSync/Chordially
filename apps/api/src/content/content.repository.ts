@@ -29,7 +29,10 @@ export class ActiveContent {
   /** Release facts for an item: when it became available (server-observed) and whether it is withdrawn. */
   release(itemId: string): { publishedAt: Date; withdrawn: boolean } | undefined {
     return this.items.has(itemId)
-      ? { publishedAt: this.served.publishedAt, withdrawn: false }
+      ? {
+          publishedAt: this.served.itemPublishedAt.get(itemId) ?? this.served.publishedAt,
+          withdrawn: false,
+        }
       : undefined;
   }
   item(id: string) {

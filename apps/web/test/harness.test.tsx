@@ -109,6 +109,30 @@ describe('pack download verification', () => {
     // An equal or higher sequence is accepted.
     expect((await loadPack(store, served({ sequence: 6 }))).manifest.release?.sequence).toBe(6);
   });
+  it('asks again once when the manifest it was given names a release that has since been superseded (410)', async () => {
+    const store = await newStore();
+    const staleId = '0195f3a0-7b1c-7000-8000-0000000000aa';
+    let manifests = 0;
+    const f = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/manifest')) {
+        manifests += 1;
+        if (manifests === 1)
+          return new Response(
+            JSON.stringify({
+              ...file('manifest'),
+              release: { id: staleId, sequence: 1, environment: 'production' },
+            }),
+          );
+        return serveContent(url) as Response;
+      }
+      if (url.includes(staleId)) return new Response('', { status: 410 });
+      return serveContent(url) ?? new Response('', { status: 404 });
+    }) as unknown as typeof fetch;
+    const pack = await loadPack(store, f);
+    expect(manifests).toBe(2);
+    expect(pack.manifest.release?.id).not.toBe(staleId);
+  });
   it('refuses a manifest that does not name a release', async () => {
     const store = await newStore();
     const f = (async (input: RequestInfo | URL) =>

@@ -41,22 +41,31 @@ export async function loadPack(
 ): Promise<LoadedPack> {
   try {
     const root = `/v1/content/${ACTIVE_UNIT.subjectId}/${ACTIVE_UNIT.unitId}`;
+    class Gone extends Error {}
     const get = async (path: string) => {
       const res = await fetchFn(`${root}/${path}`, { cache: 'no-cache' });
+      if (res.status === 410) throw new Gone(`pack ${path}: superseded`);
       if (!res.ok) throw new Error(`pack ${path}: ${res.status}`);
       // Read as text so the hash is taken over exactly the bytes that were served.
       return res.text();
     };
-    const manifest = PackManifest.parse(JSON.parse(await get('manifest')));
-    if (!manifest.release) throw new Error('pack manifest does not name a release');
-    const accepted = sequenceOf(await store.get('pack'));
-    if (manifest.release.sequence < accepted)
-      throw new PackRollbackError(manifest.release.sequence, accepted);
-    const base = `releases/${manifest.release.id}/files`;
-    const [unitText, itemsText] = await Promise.all([
-      get(`${base}/unit.json`),
-      get(`${base}/items.json`),
-    ]);
+    const fetchRelease = async () => {
+      const manifest = PackManifest.parse(JSON.parse(await get('manifest')));
+      if (!manifest.release) throw new Error('pack manifest does not name a release');
+      const accepted = sequenceOf(await store.get('pack'));
+      if (manifest.release.sequence < accepted)
+        throw new PackRollbackError(manifest.release.sequence, accepted);
+      const base = `releases/${manifest.release.id}/files`;
+      const [unitText, itemsText] = await Promise.all([
+        get(`${base}/unit.json`),
+        get(`${base}/items.json`),
+      ]);
+      return { manifest, unitText, itemsText };
+    };
+    // A manifest can be up to a minute old; if its release was superseded meanwhile (410), ask again once.
+    const { manifest, unitText, itemsText } = await fetchRelease().catch((e: unknown) =>
+      e instanceof Gone ? fetchRelease() : Promise.reject(e),
+    );
     // A pack that fails verification is never stored or used; the last verified copy stays in place.
     await verifyPackFiles(manifest, { 'unit.json': unitText, 'items.json': itemsText });
     const raw = { manifest, unit: JSON.parse(unitText), items: JSON.parse(itemsText) };

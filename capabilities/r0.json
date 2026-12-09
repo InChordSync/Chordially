@@ -287,7 +287,7 @@
         "apps/api/test/release-serving.pg.test.ts",
         "apps/web/test/harness.test.tsx"
       ],
-      "notes": "The API no longer reads pack files. Manifest, files and answer keys come from the pointed release, verified against its approved published version. The PostgreSQL tests run when TEST_DATABASE_URL is set (not in CI yet). Manifest signing remains deferred to before R1 GA."
+      "notes": "The API no longer reads pack files. Manifest, files and answer keys come from the pointed release, verified against its approved published version. Documented deviation from SAD 8.6/12.7: packs are built in-process on first request and cached per immutable release, not by an asynchronous post-commit worker; builds are deterministic and content-addressed, publish dry-runs the build so an unbuildable release is never committed, and the worker becomes necessary when packs move to object storage and a CDN (R0-B infrastructure). Evidence lower bound is the first publication of an identical item version, not promotion time (SAD 14.11). Manifest signing remains deferred to before R1 GA."
     }
   ]
 }

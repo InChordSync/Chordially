@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { UnitSource } from '@chordially/content-tools';
 import { PackItems, PackKeys, PackManifest, PackUnit } from '@chordially/contracts';
 import type { ItemKey, PackItem } from '@chordially/contracts';
 import { AuditService } from '../audit/audit.service';
@@ -42,6 +43,12 @@ export interface ServedRelease {
   contentHash: string;
   /** When the version became available (server-observed); the lower bound for evidence on its items. */
   publishedAt: Date;
+  /**
+   * Per item: the first time an identical item version was published in any release of the unit. A device could not
+   * have shown the item earlier (SAD 14.11), and an item carried unchanged into a later version keeps its earlier
+   * time, so answers given before that later release are not wrongly rejected.
+   */
+  itemPublishedAt: Map<string, Date>;
   manifest: PackManifest;
   files: Record<PackFile, string>;
   unit: PackUnit;
@@ -143,8 +150,10 @@ export class ReleaseServingService {
           (pack.keyFiles.find((f) => f.path === 'keys.json') as { content: string }).content,
         ),
       ).keys;
+      const itemPublishedAt = await this.firstPublished(subjectId, unitId, version.source);
       base = {
         releaseId: rel.id,
+        itemPublishedAt,
         sequence: rel.sequence,
         subjectId,
         unitId,
@@ -157,6 +166,8 @@ export class ReleaseServingService {
         items: PackItems.parse(JSON.parse(files['items.json'])).items,
         keys,
       };
+      // Bounded: a release is immutable, but a long-lived process should not keep every build it ever made.
+      if (this.built.size >= 32) this.built.delete(this.built.keys().next().value as string);
       this.built.set(cacheKey, base);
     }
     // The sequence in the manifest is the release's own, read from the release row on every call.
@@ -165,5 +176,21 @@ export class ReleaseServingService {
       release: { id: rel.id, sequence: rel.sequence, environment },
     });
     return { ...base, environment, sequence: rel.sequence, manifest };
+  }
+
+  private async firstPublished(subjectId: string, unitId: string, source: unknown) {
+    const items = (source as UnitSource).items;
+    const first = new Map<string, Date>();
+    const mine = new Map(items.map((i) => [i.id, canonical(i)]));
+    // Immutable inputs: a version's publication time never changes, and later versions can only add later times.
+    for (const v of await this.store.listVersions(subjectId)) {
+      if (v.unitId !== unitId || !v.publishedAt) continue;
+      for (const i of (v.source as UnitSource).items) {
+        if (mine.get(i.id) !== canonical(i)) continue;
+        const at = first.get(i.id);
+        if (!at || v.publishedAt < at) first.set(i.id, v.publishedAt);
+      }
+    }
+    return first;
   }
 }
