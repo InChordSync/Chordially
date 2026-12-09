@@ -1,0 +1,120 @@
+import { createBrowserRouter, createMemoryRouter } from 'react-router-dom';
+import type { RouteObject } from 'react-router-dom';
+import { RequireAuth, RequireMfa, RequirePermission } from './auth/guards';
+import { ComingSoon } from './routes/ComingSoon';
+import { ConsoleOverview } from './routes/ConsoleOverview';
+import { NotFound } from './routes/Forbidden';
+import { HomeRedirect } from './routes/HomeRedirect';
+import { Mfa } from './routes/Mfa';
+import { SignIn } from './routes/SignIn';
+import { StudioOverview } from './routes/StudioOverview';
+import { AppShell } from './shell/AppShell';
+import { CONSOLE_PERMISSIONS } from './shell/nav';
+
+export const routes: RouteObject[] = [
+  { path: '/sign-in', element: <SignIn /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      { path: '/mfa', element: <Mfa /> },
+      {
+        element: <RequireMfa />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { index: true, element: <HomeRedirect /> },
+              {
+                path: 'studio',
+                handle: { crumb: 'Studio' },
+                element: <RequirePermission anyOf={['content.read']} />,
+                children: [
+                  { index: true, handle: { crumb: 'Overview' }, element: <StudioOverview /> },
+                  {
+                    path: 'authoring',
+                    handle: { crumb: 'Authoring' },
+                    element: <RequirePermission anyOf={['content.edit']} />,
+                    children: [
+                      {
+                        index: true,
+                        element: (
+                          <ComingSoon title="Authoring" icon="pen">
+                            Structured editors for items, lessons and worked examples arrive in the
+                            next increment.
+                          </ComingSoon>
+                        ),
+                      },
+                    ],
+                  },
+                  {
+                    path: 'review',
+                    handle: { crumb: 'Review' },
+                    element: <RequirePermission anyOf={['content.review']} />,
+                    children: [
+                      {
+                        index: true,
+                        element: (
+                          <ComingSoon title="Review" icon="eye">
+                            The review queue and blind-solve screen arrive in a later increment.
+                          </ComingSoon>
+                        ),
+                      },
+                    ],
+                  },
+                  {
+                    path: 'releases',
+                    handle: { crumb: 'Releases' },
+                    children: [
+                      {
+                        index: true,
+                        element: (
+                          <ComingSoon title="Releases" icon="rocket">
+                            Release history, promotion and rollback arrive in a later increment.
+                          </ComingSoon>
+                        ),
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                path: 'console',
+                handle: { crumb: 'Console' },
+                element: <RequirePermission anyOf={CONSOLE_PERMISSIONS} />,
+                children: [
+                  { index: true, handle: { crumb: 'Overview' }, element: <ConsoleOverview /> },
+                  ...(
+                    [
+                      ['staff', 'Staff and roles', 'users', 'staff.manage'],
+                      ['audit', 'Audit log', 'log', 'audit.read'],
+                      ['flags', 'Feature flags', 'toggle', 'flags.manage'],
+                    ] as const
+                  ).map(([path, title, icon, permission]) => ({
+                    path,
+                    handle: { crumb: title },
+                    element: <RequirePermission anyOf={[permission]} />,
+                    children: [
+                      {
+                        index: true,
+                        element: (
+                          <ComingSoon title={title} icon={icon}>
+                            The Console administration screens arrive in the L2 increment.
+                          </ComingSoon>
+                        ),
+                      },
+                    ],
+                  })),
+                ],
+              },
+              { path: '*', element: <NotFound /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const createAppRouter = () => createBrowserRouter(routes);
+export const createTestRouter = (initial: string) =>
+  createMemoryRouter(routes, { initialEntries: [initial] });
