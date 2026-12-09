@@ -251,7 +251,7 @@ export class LifecycleService {
       required: main.length,
       mismatchedItemIds: mismatched,
     };
-    await this.store.addBlindSolve(
+    const recorded = await this.store.addBlindSolve(
       rec,
       this.entry(actorId, 'content.blind_solve.recorded', 'content_version', id, null, {
         subjectId,
@@ -262,7 +262,9 @@ export class LifecycleService {
         required: rec.required,
         mismatches: mismatched.length,
       }),
+      MAX_SOLVE_ATTEMPTS,
     );
+    if (!recorded) throw new ConflictException('blind_solve_attempts_exhausted');
     // The solver learns only how many disagreed and which items, never the keys.
     return {
       total,

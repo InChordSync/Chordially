@@ -155,7 +155,11 @@ export interface ContentStore {
     change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
   ): Promise<boolean>;
 
-  addBlindSolve(rec: BlindSolveRecord, audit: NewAudit): Promise<void>;
+  /**
+   * Records a solve. With `maxAttempts`, it is recorded only if this solver has fewer than that many solves of the
+   * version, counted and written as one atomic step; false means the limit was already reached and nothing changed.
+   */
+  addBlindSolve(rec: BlindSolveRecord, audit: NewAudit, maxAttempts?: number): Promise<boolean>;
   listBlindSolves(versionId: string): Promise<BlindSolveRecord[]>;
   addNote(rec: NoteRecord, audit: NewAudit): Promise<void>;
   listNotes(versionId: string): Promise<NoteRecord[]>;

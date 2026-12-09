@@ -134,6 +134,36 @@ function contract(
       });
       expect((await store.listNotes(v.id))[0]?.source).toBe('ai');
     });
+    it('limits blind-solve attempts atomically, per solver and version, under concurrency', async () => {
+      const v = version({ state: 'in_review' });
+      await store.createVersion(v, audit());
+      const solve = (solverId: string) => ({
+        id: randomUUID(),
+        versionId: v.id,
+        solverId,
+        contentHash: 'h',
+        createdAt: new Date(),
+        total: 1,
+        matched: 0,
+        covered: 1,
+        required: 1,
+        mismatchedItemIds: ['Q1'],
+      });
+      const results = await Promise.all(
+        Array.from({ length: 14 }, () => store.addBlindSolve(solve('r1'), audit(), 5)),
+      );
+      expect(results.filter(Boolean)).toHaveLength(5);
+      expect((await store.listBlindSolves(v.id)).filter((s) => s.solverId === 'r1')).toHaveLength(
+        5,
+      );
+      // Another solver has their own five, and a call without a limit still records.
+      const other = await Promise.all(
+        Array.from({ length: 7 }, () => store.addBlindSolve(solve('r2'), audit(), 5)),
+      );
+      expect(other.filter(Boolean)).toHaveLength(5);
+      expect(await store.addBlindSolve(solve('r3'), audit())).toBe(true);
+      expect(await store.addBlindSolve(solve('r1'), audit(), 5)).toBe(false);
+    });
     it('stores one review per reviewer and version, submits it once, and freezes findings after', async () => {
       const v = version({ state: 'in_review' });
       await store.createVersion(v, audit());

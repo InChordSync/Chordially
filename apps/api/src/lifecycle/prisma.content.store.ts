@@ -120,11 +120,21 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
     );
   }
 
-  async addBlindSolve(rec: BlindSolveRecord, audit: NewAudit) {
-    await this.db.$transaction([
-      this.db.contentBlindSolve.create({ data: rec }),
-      this.db.auditEvent.create({ data: auditData(audit) }),
-    ]);
+  async addBlindSolve(rec: BlindSolveRecord, audit: NewAudit, maxAttempts?: number) {
+    return this.db.$transaction(async (tx) => {
+      if (maxAttempts !== undefined) {
+        // One lock per (version, solver) for the rest of this transaction: concurrent attempts queue here, so the
+        // count below always includes every attempt that committed before this one.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`solve:${rec.versionId}:${rec.solverId}`}))`;
+        const used = await tx.contentBlindSolve.count({
+          where: { versionId: rec.versionId, solverId: rec.solverId },
+        });
+        if (used >= maxAttempts) return false;
+      }
+      await tx.contentBlindSolve.create({ data: rec });
+      await tx.auditEvent.create({ data: auditData(audit) });
+      return true;
+    });
   }
   async listBlindSolves(versionId: string) {
     return this.db.contentBlindSolve.findMany({

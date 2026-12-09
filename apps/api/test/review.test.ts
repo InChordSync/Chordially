@@ -293,6 +293,21 @@ describe('independent blind solve', () => {
       (await post(t.reviewer2.token, `/versions/${id}/blind-solves`, { answers: clean() })).status,
     ).toBe(201);
   });
+  it('never accepts more than five simultaneous attempts', async () => {
+    const t = await team();
+    const id = await inReview(t);
+    const wrong = { [mainIds[0] as string]: wrongResponse(mainIds[0] as string) };
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        post(t.reviewer.token, `/versions/${id}/blind-solves`, { answers: wrong }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 201)).toHaveLength(5);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(7);
+    expect((await kit.get(`${base}/versions/${id}/review`, t.reviewer.token)).body.attempts).toBe(
+      5,
+    );
+  });
   it('only accepts solves while the version is in review', async () => {
     const t = await team();
     const draft = (

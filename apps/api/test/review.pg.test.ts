@@ -16,6 +16,7 @@ const golden = (label: string) => ({
   workedExamples: read('worked-examples.json'),
   misconceptions: read('misconceptions.json'),
 });
+const mainIds = publicItems.filter((i) => i.bank === 'main').map((i) => i.id);
 const answers = () =>
   Object.fromEntries(
     publicItems.filter((i) => i.bank === 'main').map((i) => [i.id, correctResponse(i.id)]),
@@ -127,6 +128,38 @@ const answers = () =>
     ])
       expect(actions, a).toContain(a);
     expect(JSON.stringify(log)).not.toContain('pg private');
+  });
+
+  it('never accepts more than five simultaneous blind-solve attempts', async () => {
+    const id = await inReview(`rv-${run}-f`);
+    const wrong = { [mainIds[0] as string]: 'zzz' };
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        post(t.reviewer, `/versions/${id}/blind-solves`, { answers: wrong }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 201)).toHaveLength(5);
+    const refused = results.filter((r) => r.status !== 201);
+    expect(refused).toHaveLength(7);
+    for (const r of refused) {
+      expect(r.status).toBe(409);
+      expect(r.body.title).toBe('blind_solve_attempts_exhausted');
+    }
+    const db = new PrismaClient({ datasources: { db: { url: url as string } } });
+    try {
+      expect(await db.contentBlindSolve.count({ where: { versionId: id } })).toBe(5);
+      expect(
+        await db.auditEvent.count({
+          where: { targetId: id, action: 'content.blind_solve.recorded' },
+        }),
+      ).toBe(5);
+    } finally {
+      await db.$disconnect();
+    }
+    // A different reviewer is unaffected.
+    expect(
+      (await post(t.reviewer2, `/versions/${id}/blind-solves`, { answers: wrong })).status,
+    ).toBe(201);
   });
 
   it('a repeated or concurrent start leaves one review and one audit entry', async () => {

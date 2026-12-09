@@ -64,9 +64,17 @@ export class MemoryContentStore implements ContentStore {
     return true;
   }
 
-  async addBlindSolve(rec: BlindSolveRecord, audit: NewAudit) {
+  async addBlindSolve(rec: BlindSolveRecord, audit: NewAudit, maxAttempts?: number) {
+    // Counted and pushed with no await between, so concurrent callers cannot both pass the check.
+    if (
+      maxAttempts !== undefined &&
+      this.solves.filter((s) => s.versionId === rec.versionId && s.solverId === rec.solverId)
+        .length >= maxAttempts
+    )
+      return false;
     this.solves.push({ ...rec });
     await this.audit(audit);
+    return true;
   }
   async listBlindSolves(versionId: string) {
     return this.solves.filter((s) => s.versionId === versionId);
