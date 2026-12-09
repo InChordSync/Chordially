@@ -509,6 +509,16 @@ function ExamRun({ sessionId }: { sessionId: string }) {
             </div>
             {paletteButtons}
             {legend}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setPalette(false);
+                setConfirming(true);
+              }}
+            >
+              Submit exam
+            </button>
           </div>
         </div>
       )}

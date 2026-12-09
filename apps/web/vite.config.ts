@@ -35,7 +35,10 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5173, proxy: { '/v1': 'http://localhost:3000' } },
+  server: {
+    port: 5173,
+    proxy: { '/v1': process.env['WEB_API_URL'] ?? 'http://localhost:3000' },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],

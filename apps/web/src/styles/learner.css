@@ -1760,11 +1760,18 @@ a.unit-row:hover {
     justify-self: end;
   }
   .exam-foot {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--s-2);
+  }
+  .exam-foot .mid {
+    min-width: 0;
   }
   .exam-foot .mid .btn {
     padding: 0 var(--s-2);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .exam-top .btn.keep {
     padding: 0 var(--s-3);
