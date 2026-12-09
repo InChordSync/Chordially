@@ -57,6 +57,17 @@ export interface VersionSummary {
   createdAt: string;
   submittedAt: string | null;
 }
+export interface VersionDetail {
+  version: VersionSummary;
+  solves: { id: string; solverId: string }[];
+  notes: {
+    id: string;
+    authorId: string;
+    source: 'human' | 'ai';
+    text: string;
+    createdAt: string;
+  }[];
+}
 export interface ReleaseRecord {
   id: string;
   unitId: string;
@@ -141,6 +152,30 @@ export class StaffApi {
   versions(subjectId: string) {
     return this.call<{ versions: VersionSummary[] }>(
       `/v1/studio/subjects/${encodeURIComponent(subjectId)}/versions`,
+    );
+  }
+  private subject(subjectId: string) {
+    return `/v1/studio/subjects/${encodeURIComponent(subjectId)}`;
+  }
+  versionDetail(subjectId: string, id: string) {
+    return this.call<VersionDetail>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}`,
+    );
+  }
+  /** The stored unit document, for authors. Reviewers never receive it: they get the key-free blind view. */
+  versionSource(subjectId: string, id: string) {
+    return this.call<{ source: unknown }>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/source`,
+    );
+  }
+  /** Saving is creating: a version's source is immutable, so a change is a new draft version. */
+  createVersion(subjectId: string, source: unknown, reason: string) {
+    return this.post<VersionSummary>(`${this.subject(subjectId)}/versions`, { source, reason });
+  }
+  submitVersion(subjectId: string, id: string, reason: string) {
+    return this.post<{ state: VersionState }>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/submit`,
+      { reason },
     );
   }
   releases(subjectId: string) {

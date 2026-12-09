@@ -266,6 +266,21 @@ describe('scope and permissions', () => {
     expect((await act(author.token, id, 'publish')).status).toBe(403);
     expect((await kit.get(`${base}/versions/${id}/blind-view`, author.token)).status).toBe(403);
   });
+  it('the stored source is for authoring only: editors read it, reviewers get the key-free blind view', async () => {
+    const { author, reviewer } = await team();
+    const id = (await create(author.token)).body.id as string;
+    const res = await kit.get(`${base}/versions/${id}/source`, author.token);
+    expect(res.status).toBe(200);
+    expect(res.body.source.items.length).toBe(golden().items.length);
+    expect(JSON.stringify(res.body.source)).toContain('"correct"');
+    expect((await kit.get(`${base}/versions/${id}/source`, reviewer.token)).status).toBe(403);
+    // The metadata route still never carries the source.
+    expect(
+      (await kit.get(`${base}/versions/${id}`, author.token)).body.version.source,
+    ).toBeUndefined();
+    const other = await kit.get(`/v1/studio/subjects/physics/versions/${id}/source`, author.token);
+    expect(other.status).toBe(403);
+  });
   it('a mathematics staff member cannot author, read or act in another subject', async () => {
     const { author } = await team();
     expect((await kit.get('/v1/studio/subjects/physics/versions', author.token)).status).toBe(403);

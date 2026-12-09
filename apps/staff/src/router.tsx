@@ -1,7 +1,10 @@
 import { createBrowserRouter, createMemoryRouter } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
 import { RequireAuth, RequireMfa, RequirePermission } from './auth/guards';
+import { AuthoringHome } from './routes/authoring/AuthoringHome';
+import { VersionWorkspace } from './routes/authoring/VersionWorkspace';
 import { ComingSoon } from './routes/ComingSoon';
+import { subjectName } from './lib/unit';
 import { ConsoleOverview } from './routes/ConsoleOverview';
 import { NotFound } from './routes/Forbidden';
 import { HomeRedirect } from './routes/HomeRedirect';
@@ -35,14 +38,14 @@ export const routes: RouteObject[] = [
                     handle: { crumb: 'Authoring' },
                     element: <RequirePermission anyOf={['content.edit']} />,
                     children: [
+                      { index: true, element: <AuthoringHome /> },
                       {
-                        index: true,
-                        element: (
-                          <ComingSoon title="Authoring" icon="pen">
-                            Structured editors for items, lessons and worked examples arrive in the
-                            next increment.
-                          </ComingSoon>
-                        ),
+                        path: ':subjectId/:versionId',
+                        handle: {
+                          crumb: (p: Record<string, string | undefined>) =>
+                            `${subjectName(p['subjectId'] ?? '')} · version`,
+                        },
+                        element: <VersionWorkspace />,
                       },
                     ],
                   },

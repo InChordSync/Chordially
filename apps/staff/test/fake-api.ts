@@ -1,4 +1,5 @@
 import type { Assignment, Me, VersionSummary } from '../src/lib/api';
+import type { UnitSource } from '../src/lib/unit';
 
 export interface FakeUser {
   email: string;
@@ -43,11 +44,109 @@ export const VERSION: VersionSummary = {
   submittedAt: null,
 };
 
+/** A small but complete unit: one objective, a multiple-choice and a numeric question, a lesson, an example. */
+export const UNIT: UnitSource = {
+  unit: {
+    id: 'mathematics.quadratic-equations',
+    subject: { id: 'mathematics', name: 'Mathematics' },
+    title: 'Quadratic equations',
+    locale: 'en',
+    status: 'draft',
+    statusNote: '',
+    packVersion: '1.0.0',
+    objectives: [{ id: 'QE1', title: 'Recognise quadratics', evidenceTier: 'A', extension: false }],
+    examSets: [],
+  },
+  items: [
+    {
+      id: 'Q1.1',
+      objectiveId: 'QE1',
+      prerequisites: [],
+      difficulty: 'easy',
+      kind: 'conceptual',
+      bank: 'main',
+      stem: 'Which is quadratic?',
+      solution: 'Only B has $x^2$.',
+      followUp: null,
+      status: 'draft',
+      responseType: 'multiple_choice',
+      choices: [
+        { id: 'a', text: '$3x - 7 = 0$', correct: false, why: 'Linear.', misconceptionId: 'M1' },
+        { id: 'b', text: '$x^2 - 4x = 0$', correct: true, why: null, misconceptionId: null },
+      ],
+    },
+    {
+      id: 'Q1.2',
+      objectiveId: 'QE1',
+      prerequisites: [],
+      difficulty: 'easy',
+      kind: 'procedural',
+      bank: 'main',
+      stem: 'Solve $x - 3 = 0$.',
+      solution: null,
+      followUp: null,
+      status: 'draft',
+      responseType: 'numeric',
+      accepted: [{ value: 3, tolerance: 0 }],
+      commonWrong: [{ value: -3, tolerance: 0, misconceptionId: 'M1' }],
+    },
+  ],
+  lessons: [
+    {
+      id: 'L1',
+      objectiveId: 'QE1',
+      title: 'What is a quadratic?',
+      sections: [{ title: 'Idea', body: 'The highest power is $2$.' }],
+      workedExampleIds: ['E1'],
+      checkItemIds: ['Q1.1'],
+      watchOutFor: ['Linear is not quadratic'],
+    },
+  ],
+  workedExamples: [
+    {
+      id: 'E1',
+      objectiveId: 'QE1',
+      faded: false,
+      prompt: 'Solve $x^2=4$.',
+      answered: '$x=\\pm 2$',
+    },
+  ],
+  misconceptions: [{ id: 'M1', label: 'Any power counts as quadratic' }],
+};
+
+/** What the fake server's validation says about a source: the same wording the real service uses. */
+export function fakeValidate(source: UnitSource): string[] {
+  const out: string[] = [];
+  for (const i of source.items)
+    if (i.responseType === 'multiple_choice') {
+      const n = i.choices.filter((c) => c.correct).length;
+      if (n !== 1) out.push(`${i.id}: needs exactly one correct choice, has ${n}`);
+    }
+  return out;
+}
+
 /** An in-memory stand-in for the staff, Studio and Console endpoints, shaped exactly like the real API's responses. */
 export function createFakeApi(
   users: FakeUser[],
-  opts: { versions?: VersionSummary[]; studioFails?: boolean } = {},
+  opts: {
+    versions?: VersionSummary[];
+    sources?: Record<string, UnitSource>;
+    studioFails?: boolean;
+    /** Make a write fail with this status and title, to test error handling. */
+    failWrites?: { status: number; title: string };
+    /** Delay version reads, to test loading states. */
+    latencyMs?: number;
+  } = {},
 ) {
+  const versions = new Map((opts.versions ?? [VERSION]).map((v) => [v.id, { ...v }]));
+  const sources = new Map<string, UnitSource>(
+    [...versions.keys()].map((id) => [id, opts.sources?.[id] ?? UNIT]),
+  );
+  const canEdit = (user: FakeUser) =>
+    user.roles.some(
+      (r) => ['author', 'editor', 'platform_admin'].includes(r.role) && r.role !== 'platform_admin',
+    );
+
   const sessions = new Map<string, Session>();
   const calls: string[] = [];
   let n = 0;
@@ -102,7 +201,67 @@ export function createFakeApi(
     if (!session.mfaVerified) return problem(403, 'mfa_required');
     if (url.startsWith('/v1/studio/')) {
       if (opts.studioFails) return problem(500, 'Internal server error');
-      if (url.endsWith('/versions')) return json(200, { versions: opts.versions ?? [VERSION] });
+      const m = url.match(
+        /^\/v1\/studio\/subjects\/([^/]+)\/versions(?:\/([^/]+?)(?:\/(source|submit))?)?$/,
+      );
+      if (m && m[1] !== 'mathematics') return problem(403, 'forbidden');
+      if (m && !m[2] && method === 'GET') return json(200, { versions: [...versions.values()] });
+      if (m && !m[2] && method === 'POST') {
+        if (!canEdit(user)) return problem(403, 'forbidden');
+        if (opts.failWrites) return problem(opts.failWrites.status, opts.failWrites.title);
+        const src = (body as { source?: UnitSource }).source as UnitSource;
+        if (!src || typeof src !== 'object' || !('unit' in src))
+          return json(400, {
+            type: 'about:blank#validation',
+            title: 'Request validation failed',
+            status: 400,
+            errors: [{ path: 'unit', message: 'Required' }],
+          });
+        const bad =
+          src.items?.findIndex(
+            (i) => !['easy', 'intermediate', 'challenging'].includes(i.difficulty),
+          ) ?? -1;
+        if (bad >= 0)
+          return json(400, {
+            type: 'about:blank#validation',
+            title: 'Request validation failed',
+            status: 400,
+            errors: [{ path: `items.${bad}.difficulty`, message: 'Invalid enum value' }],
+          });
+        const problems = fakeValidate(src);
+        const id = `v${versions.size + 1}`;
+        const rec: VersionSummary = {
+          ...VERSION,
+          id,
+          label: src.unit.packVersion,
+          state: 'draft',
+          authorId: 'u1',
+          createdAt: new Date().toISOString(),
+          validation: { ok: problems.length === 0, problems },
+        };
+        versions.set(id, rec);
+        sources.set(id, JSON.parse(JSON.stringify(src)) as UnitSource);
+        return json(201, rec);
+      }
+      if (m && m[2]) {
+        if (opts.latencyMs) await new Promise((r) => setTimeout(r, opts.latencyMs));
+        const rec = versions.get(m[2]);
+        if (!rec) return problem(404, 'Version not found');
+        if (m[3] === 'source') {
+          if (!canEdit(user)) return problem(403, 'forbidden');
+          return json(200, { source: sources.get(rec.id) });
+        }
+        if (m[3] === 'submit' && method === 'POST') {
+          if (opts.failWrites) return problem(opts.failWrites.status, opts.failWrites.title);
+          if (rec.authorId !== 'u1') return problem(403, 'only_author_may_submit');
+          if (rec.state !== 'draft') return problem(409, `invalid_transition:${rec.state}->submit`);
+          if (!rec.validation.ok) return problem(409, 'validation_failed');
+          rec.state = 'in_review';
+          rec.submittedAt = new Date().toISOString();
+          return json(200, { state: 'in_review' });
+        }
+        return json(200, { version: rec, solves: [], notes: [] });
+      }
       if (url.endsWith('/releases'))
         return json(200, {
           releases: [
