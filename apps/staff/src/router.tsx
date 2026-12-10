@@ -7,7 +7,11 @@ import { ReviewQueue } from './routes/review/ReviewQueue';
 import { ReviewWorkspace } from './routes/review/ReviewWorkspace';
 import { ComingSoon } from './routes/ComingSoon';
 import { subjectName } from './lib/unit';
-import { ConsoleOverview } from './routes/ConsoleOverview';
+import { AuditLog } from './routes/console/AuditLog';
+import { ConsoleOverview } from './routes/console/ConsoleOverview';
+import { ContentReleases } from './routes/console/ContentReleases';
+import { Flags } from './routes/console/Flags';
+import { StaffAdmin } from './routes/console/StaffAdmin';
 import { NotFound } from './routes/Forbidden';
 import { HomeRedirect } from './routes/HomeRedirect';
 import { Mfa } from './routes/Mfa';
@@ -91,24 +95,16 @@ export const routes: RouteObject[] = [
                   { index: true, handle: { crumb: 'Overview' }, element: <ConsoleOverview /> },
                   ...(
                     [
-                      ['staff', 'Staff and roles', 'users', 'staff.manage'],
-                      ['audit', 'Audit log', 'log', 'audit.read'],
-                      ['flags', 'Feature flags', 'toggle', 'flags.manage'],
+                      ['staff', 'Staff and roles', 'staff.manage', <StaffAdmin />],
+                      ['audit', 'Audit log', 'audit.read', <AuditLog />],
+                      ['flags', 'Feature flags', 'flags.manage', <Flags />],
+                      ['content', 'Content releases', 'content.read', <ContentReleases />],
                     ] as const
-                  ).map(([path, title, icon, permission]) => ({
+                  ).map(([path, title, permission, page]) => ({
                     path,
                     handle: { crumb: title },
                     element: <RequirePermission anyOf={[permission]} />,
-                    children: [
-                      {
-                        index: true,
-                        element: (
-                          <ComingSoon title={title} icon={icon}>
-                            The Console administration screens arrive in the L2 increment.
-                          </ComingSoon>
-                        ),
-                      },
-                    ],
+                    children: [{ index: true, element: page }],
                   })),
                 ],
               },

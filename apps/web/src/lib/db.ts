@@ -38,7 +38,7 @@ export function openAppDb(name = 'chordially'): Promise<AppDb> {
 
 /** The offline outbox and local learner state. Everything the app needs to work without a network. */
 /** Reasons the server gave for turning an answer away because of its device, not the answer. */
-const DEVICE_REFUSALS = ['unknown_device', 'device_revoked'];
+export const DEVICE_REFUSALS = ['unknown_device', 'device_revoked'];
 
 export class LocalStore {
   constructor(private readonly db: AppDb) {}

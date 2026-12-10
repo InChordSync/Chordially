@@ -12,3 +12,8 @@ coverage/
 .vite/
 apps/web/dev-dist/
 apps/web/public/content/
+test-results/
+playwright-report/
+releases/
+release-provenance.json
+release-*.sha256

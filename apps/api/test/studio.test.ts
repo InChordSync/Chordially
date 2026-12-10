@@ -863,3 +863,24 @@ describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
     );
   });
 });
+
+describe('L9 release readiness', () => {
+  it('an objective under 12 items can be reviewed, but is never approved for learners', async () => {
+    const admin = await kit.signIn(ADMIN.email, ADMIN.password);
+    const author = await kit.staffWith(admin, 'author@chordially.test', 'author', 'mathematics');
+    const editor = await kit.staffWith(admin, 'editor@chordially.test', 'editor', 'mathematics');
+    const src = golden();
+    // Six QE7 questions filed under QE4 instead: still valid content, but QE7 now has only six.
+    const moved = new Set(['Q7.6', 'Q7.7', 'Q7.8', 'Q7.9', 'Q7.10', 'Q7.11']);
+    src.items = src.items.map((i: { id: string; objectiveId: string }) =>
+      moved.has(i.id) ? { ...i, objectiveId: 'QE4' } : i,
+    );
+    const created = await create(author.token, src);
+    expect(created.body.validation).toEqual({ ok: true, problems: [] });
+    const id = created.body.id as string;
+    expect((await act(author.token, id, 'submit')).body).toMatchObject({ state: 'in_review' });
+    const refused = await act(editor.token, id, 'approve');
+    expect(refused.status).toBe(409);
+    expect(reasons(refused)).toContain('not_ready_for_learners');
+  });
+});

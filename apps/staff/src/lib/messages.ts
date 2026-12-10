@@ -42,6 +42,8 @@ const APPROVAL_REASON: Record<string, string> = {
   blind_solve_not_clean:
     'No independent blind solve agrees with every answer key and covers every question.',
   validation_failed: 'This version has validation problems.',
+  not_ready_for_learners:
+    'Not ready for learners yet: every objective needs at least 12 questions, a lesson with worked examples, and a solution and feedback for every question.',
   two_person_rule: 'You wrote this version, so someone else has to approve it.',
 };
 
@@ -103,4 +105,32 @@ export function studioMessage(e: unknown): string {
     return 'Something went wrong on our side. Try again in a moment.';
   }
   return "Can't reach the server. Your edits are still here. Check your connection and try again.";
+}
+
+/** Plain words for the Console's refusals. The server decides every one of them. */
+const CONSOLE_REASON: Record<string, string> = {
+  global_scope_required:
+    'This change applies to the whole platform, so it needs an administrator for every subject.',
+  self_assignment: 'You cannot change your own roles. Ask another administrator.',
+  self_disable: 'You cannot disable your own account. Ask another administrator.',
+  last_global_admin:
+    'This would leave no administrator with MFA for the whole platform. Give someone else that role first.',
+  staff_disabled: 'This account is disabled, so it cannot be given a role.',
+  forbidden: "You don't have permission to do this in that subject.",
+};
+
+export function consoleMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    const detail = (e.problem as { detail?: string } | undefined)?.detail ?? '';
+    const code = CONSOLE_REASON[e.title] ? e.title : CONSOLE_REASON[detail] ? detail : '';
+    if (code) return CONSOLE_REASON[code] as string;
+    if (e.status === 409 && /exists/i.test(detail))
+      return 'A staff account with that email already exists.';
+    if (e.status === 404)
+      return 'That record no longer exists, or is outside the subjects you administer.';
+    if (e.status === 400) return e.fieldErrors[0]?.message ?? 'Check the highlighted fields.';
+    if (e.status === 403) return "You don't have permission to do this.";
+    return 'The server could not complete the request.';
+  }
+  return "Can't reach the server. Check your connection and try again.";
 }

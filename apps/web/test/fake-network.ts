@@ -99,12 +99,18 @@ export interface FakeState {
   /** Objectives the server reports progress for. */
   progress?: Record<string, unknown>[];
   accounts?: FakeAccounts;
+  /** Statuses the next evidence uploads answer with, one per request, before the server behaves normally again. */
+  ingestFailures?: number[];
+  /** Every evidence upload's status, in order. */
+  ingestStatuses?: number[];
+  /** Pack files served instead of the built ones (a truncated download, say). */
+  contentFiles?: Record<string, string>;
 }
 export function makeFetch(state: FakeState) {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (!state.online) throw new TypeError('offline');
-    const content = serveContent(url);
+    const content = serveContent(url, state.contentFiles ? { files: state.contentFiles } : {});
     if (content) return content;
     const ok = (b: unknown, status = 200) =>
       status === 204 ? new Response(null, { status }) : new Response(JSON.stringify(b), { status });
@@ -254,6 +260,12 @@ export function makeFetch(state: FakeState) {
       });
     }
     if (url === '/v1/evidence') {
+      const failure = state.ingestFailures?.shift();
+      if (failure !== undefined) {
+        state.ingestStatuses?.push(failure);
+        return ok({ error: 'failed' }, failure);
+      }
+      state.ingestStatuses?.push(200);
       const body = JSON.parse(init?.body as string);
       // Evidence the server already holds is settled whatever device it names, as the real server does.
       const refusal = (r: { deviceId: string; evidenceId?: string }) =>

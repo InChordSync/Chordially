@@ -49,7 +49,13 @@ test.describe('Studio version management', () => {
     );
     const versions = page.getByRole('list', { name: 'Versions' });
     await expect(versions.getByText('Published').first()).toBeVisible();
-    await versions.getByRole('link').first().click();
+    // The seeded, published version: other tests (and the other browser project) add drafts to the same server.
+    await versions
+      .getByRole('listitem')
+      .filter({ hasText: 'Published' })
+      .first()
+      .getByRole('link')
+      .click();
     await expect(page.getByText(/cannot be changed/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit as new draft' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Validation results' })).toContainText(

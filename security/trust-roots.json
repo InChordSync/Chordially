@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "Reviewed public keys the learner app may embed (SAD 16.13.4). Manifest signing is not built yet (L11), so no key is trusted and a build that embeds any public key fails CI. Adding a key needs a security review.",
+  "keys": []
+}

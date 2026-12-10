@@ -92,6 +92,8 @@ export interface GateInput {
   authorId: string;
   approverId: string | null;
   validationOk: boolean;
+  /** Complete enough to be given to learners as approved (bank size per objective, lessons, solutions, feedback). */
+  readyForLearners: boolean;
   blindSolves: BlindSolveSummary[];
   /** The version being decided, and its content hash: reviews and findings of anything else never count. */
   versionId: string;
@@ -146,6 +148,9 @@ export function gate(i: GateInput): string[] {
   if (i.action === 'submit' || i.action === 'approve' || i.action === 'publish') {
     if (!i.validationOk) out.push('validation_failed');
   }
+  // A draft may be reviewed at any size, but nothing is approved for or published to learners until it is complete.
+  if ((i.action === 'approve' || i.action === 'publish') && !i.readyForLearners)
+    out.push('not_ready_for_learners');
   if (i.action === 'submit' && i.actorId !== i.authorId) out.push('only_author_may_submit');
 
   // Two-person rule: the author never approves, rejects, publishes or revokes the approval of their own work.

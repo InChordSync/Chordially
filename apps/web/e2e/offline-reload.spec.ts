@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { examSaved } from './helpers';
 
 /**
  * The production build with its service worker, served as a visitor would get it. Once the app has loaded online, the
@@ -33,6 +34,7 @@ test('offline: reloading the installed app opens it, and an exam in progress is 
   await page.getByRole('radio').first().check({ force: true });
   await page.getByRole('button', { name: /Next/ }).click();
   await expect(page.locator('.q-meta')).toContainText('Question 2 of');
+  await examSaved(page, 1);
 
   await context.setOffline(true);
   await page.reload();

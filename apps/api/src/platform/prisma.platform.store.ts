@@ -16,12 +16,26 @@ import type {
 
 @Injectable()
 export class PrismaPlatformStore implements PlatformStore, OnModuleDestroy {
-  private readonly db: PrismaClient;
-  constructor(url: string) {
-    this.db = new PrismaClient({ datasources: { db: { url } } });
+  private readonly db: Prisma.TransactionClient;
+  private readonly root: PrismaClient | undefined;
+  /** A database URL for the application's store, or an open transaction for a store scoped to it. */
+  constructor(source: string | Prisma.TransactionClient) {
+    if (typeof source === 'string') {
+      this.root = new PrismaClient({ datasources: { db: { url: source } } });
+      this.db = this.root;
+    } else {
+      this.root = undefined;
+      this.db = source;
+    }
   }
   async onModuleDestroy() {
-    await this.db.$disconnect();
+    await this.root?.$disconnect();
+  }
+
+  async transact<T>(work: (tx: PlatformStore) => Promise<T>): Promise<T> {
+    // Already inside a transaction: the work joins it.
+    if (!this.root) return work(this);
+    return this.root.$transaction((tx) => work(new PrismaPlatformStore(tx)));
   }
 
   async createStaff(rec: StaffRecord) {
@@ -90,6 +104,7 @@ export class PrismaPlatformStore implements PlatformStore, OnModuleDestroy {
         ...(q.action ? { action: q.action } : {}),
         ...(q.targetType ? { targetType: q.targetType } : {}),
         ...(q.targetId ? { targetId: q.targetId } : {}),
+        ...(q.subjectId ? { metadata: { path: ['subjectId'], equals: q.subjectId } } : {}),
         ...(q.from || q.to
           ? { at: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } }
           : {}),

@@ -111,7 +111,7 @@ describe('sidebar navigation follows the roles', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Overview', 'Staff and roles', 'Audit log', 'Feature flags']);
+    ).toEqual(['Overview', 'Staff and roles', 'Audit log', 'Feature flags', 'Content releases']);
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Console');
     await ui.click(within(nav).getByRole('link', { name: 'Audit log' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/console/audit'));

@@ -36,7 +36,7 @@ describe('AC-R0-4 capability registry', () => {
     for (const c of registry.capabilities) {
       if (c.id === 'R0-A.transition') continue;
       if (c.status === 'implemented') expect(c.evidence.length, c.id).toBeGreaterThan(0);
-      for (const e of c.evidence) expect(e, c.id).toMatch(/\.test\.tsx?$/);
+      for (const e of c.evidence) expect(e, c.id).toMatch(/\.(test|spec)\.tsx?$/);
     }
   });
   it('anything that is not fully implemented says what is missing', () => {

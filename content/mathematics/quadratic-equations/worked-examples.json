@@ -14,6 +14,13 @@
     "answered": "Write $3x(x+1) = 2 - x$ in standard form.\n1. Expand the left side: $3x^2 + ▢x$ [3].\n2. Add $x$ to both sides and subtract 2: $3x^2 + ▢x - ▢ = 0$ [4, 2].\n3. $a=3$, $b=▢$, $c=▢$ [4, −2]."
   },
   {
+    "id": "WE1.3",
+    "objectiveId": "QE1",
+    "faded": false,
+    "prompt": "Write $5 - x = 2x(x + 3)$ in standard form with $a > 0$.\n1. Expand the right: $2x^2 + 6x$.\n2. Move everything to the right: $0 = 2x^2 + 6x + x - 5$.\n3. Simplify: $2x^2 + 7x - 5 = 0$, so $a = 2$, $b = 7$, $c = -5$.",
+    "answered": "Write $5 - x = 2x(x + 3)$ in standard form with $a > 0$.\n1. Expand the right: $2x^2 + 6x$.\n2. Move everything to the right: $0 = 2x^2 + 6x + x - 5$.\n3. Simplify: $2x^2 + 7x - 5 = 0$, so $a = 2$, $b = 7$, $c = -5$."
+  },
+  {
     "id": "WE2.1",
     "objectiveId": "QE2",
     "faded": false,
@@ -91,6 +98,13 @@
     "answered": "Form the equation with roots $5$ and $-\\tfrac23$.\n1. Root $5 \\to (x-5)$. Root $-\\tfrac23 \\to (3x+▢)$ [2].\n2. $(x-5)(3x+2) = 3x^2 + 2x - 15x - 10 = 3x^2 - ▢x - 10$ [13]."
   },
   {
+    "id": "WE5.3",
+    "objectiveId": "QE5",
+    "faded": false,
+    "prompt": "Form an equation with integer coefficients and roots $\\tfrac34$ and $-2$.\n1. Root $\\tfrac34$ gives $(4x - 3)$; root $-2$ gives $(x + 2)$.\n2. Multiply: $4x^2 + 8x - 3x - 6 = 4x^2 + 5x - 6$.\n3. The equation is $4x^2 + 5x - 6 = 0$.",
+    "answered": "Form an equation with integer coefficients and roots $\\tfrac34$ and $-2$.\n1. Root $\\tfrac34$ gives $(4x - 3)$; root $-2$ gives $(x + 2)$.\n2. Multiply: $4x^2 + 8x - 3x - 6 = 4x^2 + 5x - 6$.\n3. The equation is $4x^2 + 5x - 6 = 0$."
+  },
+  {
     "id": "WE6.1",
     "objectiveId": "QE6",
     "faded": false,
@@ -105,6 +119,13 @@
     "answered": "A ball's height is $h = 30t - 5t^2$ metres after $t$ seconds. When is it 40 m high?\n1. $30t - 5t^2 = 40 \\Rightarrow 5t^2 - 30t + 40 = 0 \\Rightarrow t^2 - ▢t + 8 = 0$ [6].\n2. $(t-2)(t-▢) = 0$ [4].\n3. **Both roots make sense:** at $t = 2$ s on the way up, and $t = ▢$ s on the way down [4]."
   },
   {
+    "id": "WE6.3",
+    "objectiveId": "QE6",
+    "faded": false,
+    "prompt": "The product of two consecutive positive whole numbers is $72$. Find them.\n1. **Let** the numbers be $n$ and $n + 1$.\n2. **Equation:** $n(n + 1) = 72 \\Rightarrow n^2 + n - 72 = 0$.\n3. **Solve:** $(n + 9)(n - 8) = 0$, so $n = 8$ or $n = -9$.\n4. **Sense-check:** the numbers are positive, so they are **8 and 9** ($8 \\times 9 = 72$ ✓).",
+    "answered": "The product of two consecutive positive whole numbers is $72$. Find them.\n1. **Let** the numbers be $n$ and $n + 1$.\n2. **Equation:** $n(n + 1) = 72 \\Rightarrow n^2 + n - 72 = 0$.\n3. **Solve:** $(n + 9)(n - 8) = 0$, so $n = 8$ or $n = -9$.\n4. **Sense-check:** the numbers are positive, so they are **8 and 9** ($8 \\times 9 = 72$ ✓)."
+  },
+  {
     "id": "WE7.1",
     "objectiveId": "QE7",
     "faded": false,
@@ -117,5 +138,12 @@
     "faded": true,
     "prompt": "Find $k$ so that $4x^2 + kx + 1 = 0$ has equal roots.\n1. Equal roots means $\\Delta = ▢$.\n2. $k^2 - 4(4)(1) = 0 \\Rightarrow k^2 = ▢$.\n3. $k = ▢$ [±4]. **Both signs work.**",
     "answered": "Find $k$ so that $4x^2 + kx + 1 = 0$ has equal roots.\n1. Equal roots means $\\Delta = ▢$ [0].\n2. $k^2 - 4(4)(1) = 0 \\Rightarrow k^2 = ▢$ [16].\n3. $k = ▢$ [±4]. **Both signs work.**"
+  },
+  {
+    "id": "WE7.3",
+    "objectiveId": "QE7",
+    "faded": false,
+    "prompt": "Nature of the roots of $3x^2 + 5x - 1 = 0$?\n1. $a = 3$, $b = 5$, $c = -1$.\n2. $\\Delta = 25 - 4(3)(-1) = 25 + 12 = 37$.\n3. $\\Delta > 0$, so there are **two different real roots**.",
+    "answered": "Nature of the roots of $3x^2 + 5x - 1 = 0$?\n1. $a = 3$, $b = 5$, $c = -1$.\n2. $\\Delta = 25 - 4(3)(-1) = 25 + 12 = 37$.\n3. $\\Delta > 0$, so there are **two different real roots**."
   }
 ]

@@ -15,7 +15,14 @@ import { canonical, sha256Hex } from '../common/canonical';
 import type { Clock } from '../common/clock';
 import { fromZod } from '../common/problem.filter';
 import { CLOCK, CONTENT_STORE } from '../common/tokens';
-import { analyse, buildReleasePack, buildView, parseSource, withStatus } from './analysis';
+import {
+  analyse,
+  buildReleasePack,
+  buildView,
+  parseSource,
+  readiness,
+  withStatus,
+} from './analysis';
 import { ReleaseConflict } from './content.store';
 import type {
   BlindSolveRecord,
@@ -436,6 +443,8 @@ export class LifecycleService {
       approverId: v.decidedBy,
       // Publication re-runs the checks rather than trusting the result stored at creation.
       validationOk: action === 'publish' ? this.revalidates(v.source) : v.validation.ok,
+      readyForLearners:
+        action === 'approve' || action === 'publish' ? readiness(v.source).length === 0 : true,
       blindSolves: e.solves.map(summarise),
       versionId: v.id,
       contentHash: v.contentHash,
@@ -551,7 +560,8 @@ export class LifecycleService {
     if (action === 'publish') {
       // A release that cannot be built must never be committed: learners would get 503 for it.
       try {
-        buildReleasePack(v.source, now);
+        // Built exactly as learners will be served it: as approved content.
+        buildReleasePack(v.source, now, 'approved');
       } catch {
         throw new ConflictException('pack_build_failed');
       }

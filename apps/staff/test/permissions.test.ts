@@ -85,6 +85,7 @@ describe('navigation model', () => {
       'Staff and roles',
       'Audit log',
       'Feature flags',
+      'Content releases',
     ]);
     expect(labels('console', [grant('author')])).toEqual([]);
   });

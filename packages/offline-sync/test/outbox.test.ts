@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { IngestResponse, IngestResult } from '@chordially/contracts';
-import { planSettlement, syncOutbox } from '../src/outbox';
+import {
+  DEFAULT_RETRY,
+  planSettlement,
+  retryDelay,
+  RETRYABLE_OUTCOMES,
+  syncOutbox,
+} from '../src/outbox';
 import type { IngestTransport, OutboxStorage, Settlement } from '../src/outbox';
 
 interface Rec {
@@ -156,7 +162,8 @@ describe('client sync chaos tests (R0-J)', () => {
       await syncOutbox(box, script([new TypeError('Failed to fetch')]), { batchSize: 10 }),
     ).toBe('offline');
     expect(box.pending).toEqual(['e1', 'e2']);
-    expect(await syncOutbox(box, script([httpError(503)]), { batchSize: 10 })).toBe('offline');
+    // A 503 is a temporary server failure, reported as such; the records stay queued all the same.
+    expect(await syncOutbox(box, script([httpError(503)]), { batchSize: 10 })).toBe('server_error');
     expect(box.pending).toEqual(['e1', 'e2']);
   });
   it('drops mid-run: what was settled stays settled, the rest goes next time', async () => {
@@ -271,7 +278,50 @@ describe('client sync chaos tests (R0-J)', () => {
     await syncOutbox(box, server, { batchSize: 10 });
     expect(box.pending).toEqual([]);
     expect(box.all.get('e1')?.reason).toBe('http_400');
-    expect(server.calls).toHaveLength(1);
+    expect(box.all.get('e2')?.reason).toBe('http_400');
+    // The batch once, then each record once on its own; nothing after that.
+    expect(server.calls.map((c) => c.map((r) => r.evidenceId))).toEqual([
+      ['e1', 'e2'],
+      ['e1'],
+      ['e2'],
+    ]);
+    expect(await syncOutbox(box, server, { batchSize: 10 })).toBe('nothing');
+    expect(server.calls).toHaveLength(3);
+  });
+  it('a 4xx for a batch parks only the record the server refuses on its own; the others are delivered', async () => {
+    const box = new FakeOutbox([rec(1), rec(2), rec(3)]);
+    const server: IngestTransport<Rec> & { calls: Rec[][] } = {
+      calls: [],
+      async ingest(records) {
+        this.calls.push(records);
+        if (records.some((r) => r.evidenceId === 'e2')) throw httpError(413);
+        return acceptAll(records);
+      },
+    };
+    expect(await syncOutbox(box, server, { batchSize: 10 })).toBe('synced');
+    expect(box.pending).toEqual([]);
+    expect(box.all.get('e1')?.reason).toBeUndefined();
+    expect(box.all.get('e2')?.reason).toBe('http_413');
+    expect(box.all.get('e3')?.reason).toBeUndefined();
+  });
+  it('a temporary server failure (5xx, 408) keeps everything queued and is reported apart from being offline', async () => {
+    for (const status of [500, 502, 503, 408]) {
+      const box = new FakeOutbox([rec(1), rec(2)]);
+      expect(await syncOutbox(box, script([httpError(status)]), { batchSize: 10 })).toBe(
+        'server_error',
+      );
+      expect(box.pending).toEqual(['e1', 'e2']);
+    }
+    const box = new FakeOutbox([rec(1)]);
+    expect(
+      await syncOutbox(box, script([new TypeError('Failed to fetch')]), { batchSize: 10 }),
+    ).toBe('offline');
+  });
+  it('a temporary failure while isolating a refused batch stops the run and keeps the rest queued', async () => {
+    const box = new FakeOutbox([rec(1), rec(2)]);
+    const server = script([httpError(400), acceptAll, httpError(503)]);
+    expect(await syncOutbox(box, server, { batchSize: 10 })).toBe('server_error');
+    expect(box.pending).toEqual(['e2']);
   });
   it('never deletes: whatever the server says, every record is still in the store afterwards', async () => {
     const ids = [
@@ -298,5 +348,22 @@ describe('client sync chaos tests (R0-J)', () => {
     const runs = await Promise.all([1, 2, 3].map(() => syncOutbox(box, server, { batchSize: 10 })));
     expect(box.pending).toEqual([]);
     expect(runs).toContain('synced');
+  });
+});
+
+describe('retry policy', () => {
+  it('backs off exponentially with jitter, capped, and stops after the bounded number of attempts', () => {
+    const lo = () => 0;
+    const hi = () => 0.999999;
+    expect(retryDelay(1, DEFAULT_RETRY, lo)).toBe(1_000);
+    expect(retryDelay(1, DEFAULT_RETRY, hi)).toBe(2_000);
+    expect(retryDelay(3, DEFAULT_RETRY, lo)).toBe(4_000);
+    expect(retryDelay(8, DEFAULT_RETRY, hi)).toBeLessThanOrEqual(DEFAULT_RETRY.maxMs);
+    expect(retryDelay(20, { ...DEFAULT_RETRY, maxAttempts: 30 }, hi)).toBe(DEFAULT_RETRY.maxMs);
+    expect(retryDelay(DEFAULT_RETRY.maxAttempts + 1)).toBeNull();
+    expect(retryDelay(0)).toBeNull();
+  });
+  it('treats only undecided outcomes as retryable', () => {
+    expect([...RETRYABLE_OUTCOMES].sort()).toEqual(['offline', 'rate_limited', 'server_error']);
   });
 });
