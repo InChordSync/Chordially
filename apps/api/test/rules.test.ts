@@ -35,12 +35,25 @@ const input = (over: Partial<GateInput> = {}): GateInput => ({
   authorId: 'author',
   approverId: null,
   validationOk: true,
+  readyForLearners: true,
   blindSolves: [clean],
   versionId: 'v',
   contentHash: 'h',
   reviews: [review()],
   findings: [],
   ...over,
+});
+
+describe('L9 release readiness in the lifecycle gate', () => {
+  it('lets an incomplete draft be submitted and reviewed, but never approved or published', () => {
+    expect(
+      gate(input({ action: 'submit', state: 'draft', actorId: 'author', readyForLearners: false })),
+    ).not.toContain('not_ready_for_learners');
+    expect(gate(input({ readyForLearners: false }))).toContain('not_ready_for_learners');
+    expect(
+      gate(input({ action: 'publish', state: 'approved', readyForLearners: false })),
+    ).toContain('not_ready_for_learners');
+  });
 });
 
 describe('lifecycle state machine', () => {

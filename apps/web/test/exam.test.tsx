@@ -61,7 +61,11 @@ describe('L6 Exam prep: setup', () => {
     expect(objectives.filter((o) => o === 'QE3')).toHaveLength(3);
     expect(a.every((id) => pack.items.get(id)!.bank === 'main')).toBe(true);
     expect(new Set(a).size).toBe(6);
-    expect(buildCustomPaper(pack, ['QE1'], 99, 's')).toHaveLength(3);
+    // A request larger than the bank is capped at the objective's main-bank size.
+    const qe1Main = [...pack.items.values()].filter(
+      (i) => i.objectiveId === 'QE1' && i.bank === 'main',
+    ).length;
+    expect(buildCustomPaper(pack, ['QE1'], 99, 's')).toHaveLength(qe1Main);
   });
 });
 

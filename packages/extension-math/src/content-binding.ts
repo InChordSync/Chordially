@@ -1,9 +1,11 @@
+import { runBankExtensionVerification } from './bank-extension';
 import { runGoldenVerification } from './golden-verifier';
 
 /** The minimal shape of a content item this binding needs. Kept structural so the package has no content dependency. */
 export interface BindableItem {
   id: string;
   responseType: 'multiple_choice' | 'numeric';
+  stem?: string;
   choices?: { id: string; text: string; correct: boolean }[];
   accepted?: { value: number; tolerance: number }[];
   commonWrong?: { value: number; tolerance: number }[];
@@ -24,9 +26,38 @@ const plain = (tex: string) =>
  */
 export function verifyContentBinding(items: BindableItem[]): string[] {
   const problems: string[] = [];
-  const report = runGoldenVerification();
-  for (const c of report.failed) problems.push(`verifier: ${c.name}`);
+  const golden = runGoldenVerification();
+  const bank = runBankExtensionVerification(golden);
+  for (const c of [...golden.failed, ...bank.failed]) problems.push(`verifier: ${c.name}`);
+  // The golden unit and the bank extension are verified separately but bound to the content as one key set.
+  const report = {
+    mcKeys: { ...golden.mcKeys, ...bank.mcKeys },
+    numericAnswers: { ...golden.numericAnswers, ...bank.numericAnswers },
+  };
   const byId = new Map(items.map((i) => [i.id, i]));
+
+  // The equation a stem shows must be the one the key was derived from.
+  for (const [id, equation] of Object.entries(bank.stemEquations)) {
+    const stem = byId.get(id)?.stem;
+    if (stem !== undefined && !plain(stem).includes(plain(equation)))
+      problems.push(
+        `${id}: the stem does not show ${equation}, the equation the key was derived from`,
+      );
+  }
+  // No item reaches learners without an independent solution.
+  const verified = new Set([
+    ...Object.keys(report.mcKeys),
+    ...Object.keys(report.numericAnswers),
+    ...Object.keys(VALUE_KEYED),
+  ]);
+  // Some golden items are verified by named checks (a model, a discriminant) rather than by a bound key.
+  const named = (id: string) =>
+    golden.checks.some(
+      (c) => c.pass && (c.name.startsWith(`${id} `) || c.name.startsWith(`${id}:`)),
+    );
+  for (const item of items)
+    if (!verified.has(item.id) && !named(item.id))
+      problems.push(`${item.id}: no independent verification`);
 
   for (const [id, key] of Object.entries(report.mcKeys)) {
     const item = byId.get(id);

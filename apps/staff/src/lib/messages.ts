@@ -42,6 +42,8 @@ const APPROVAL_REASON: Record<string, string> = {
   blind_solve_not_clean:
     'No independent blind solve agrees with every answer key and covers every question.',
   validation_failed: 'This version has validation problems.',
+  not_ready_for_learners:
+    'Not ready for learners yet: every objective needs at least 12 questions, a lesson with worked examples, and a solution and feedback for every question.',
   two_person_rule: 'You wrote this version, so someone else has to approve it.',
 };
 

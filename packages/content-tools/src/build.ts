@@ -81,6 +81,47 @@ export function validateSource(src: UnitSource): string[] {
   return problems;
 }
 
+/**
+ * Items an objective needs before learners can be given it as approved content (golden unit §9.1, audit issue H-03:
+ * "each objective needs at least 12 reviewed items"). Counted as standalone items in the bank; follow-ups are not
+ * separately markable, so they do not count.
+ */
+export const MIN_ITEMS_PER_OBJECTIVE = 12;
+
+/**
+ * What stands between a unit and being given to learners as approved: bank size per objective, a lesson with worked
+ * examples, and a solution and feedback for every item. This never approves anything; human review in the lifecycle
+ * does. An empty list means the content is complete enough to be reviewed for release.
+ */
+export function readinessProblems(src: UnitSource): string[] {
+  const problems: string[] = [];
+  const weIds = new Set(src.workedExamples.map((w) => w.id));
+  for (const o of src.unit.objectives) {
+    const items = src.items.filter((i) => i.objectiveId === o.id);
+    if (items.length < MIN_ITEMS_PER_OBJECTIVE)
+      problems.push(
+        `objective ${o.id} has ${items.length} items; ${MIN_ITEMS_PER_OBJECTIVE} are needed before release`,
+      );
+    const lessons = src.lessons.filter((l) => l.objectiveId === o.id);
+    if (lessons.length === 0) problems.push(`objective ${o.id} has no lesson`);
+    for (const l of lessons) {
+      const examples = l.workedExampleIds.filter((id) => weIds.has(id));
+      if (examples.length < 2) problems.push(`lesson ${l.id} needs at least two worked examples`);
+      if (l.checkItemIds.length === 0) problems.push(`lesson ${l.id} has no check questions`);
+    }
+  }
+  for (const i of src.items) {
+    if (!i.solution?.trim()) problems.push(`${i.id}: no worked solution`);
+    // Follow-ups are an immediate retry in practice; exam items are reviewed after the paper instead.
+    if (i.bank === 'main' && !i.followUp) problems.push(`${i.id}: no follow-up question`);
+    if (i.responseType === 'multiple_choice')
+      for (const c of i.choices)
+        if (!c.correct && (!c.why?.trim() || !c.misconceptionId))
+          problems.push(`${i.id}/${c.id}: a wrong option needs feedback and a misconception`);
+  }
+  return problems;
+}
+
 /** A subject extension's validator: returns problems that block publication. */
 export type ExtensionValidator = (src: UnitSource) => string[];
 
@@ -89,7 +130,12 @@ export function buildPack(
   builtAt: Date,
   extensionValidators: ExtensionValidator[] = [],
 ): BuiltPack {
-  const problems = [...validateSource(src), ...extensionValidators.flatMap((v) => v(src))];
+  const problems = [
+    ...validateSource(src),
+    ...extensionValidators.flatMap((v) => v(src)),
+    // Approved content goes to learners as reviewed: it must also be complete enough to be released.
+    ...(src.unit.status === 'approved' ? readinessProblems(src) : []),
+  ];
   if (problems.length > 0) throw new ContentValidationError(problems);
   const misconceptionLabel = new Map(src.misconceptions.map((m) => [m.id, m.label]));
 

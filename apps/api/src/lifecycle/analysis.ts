@@ -1,7 +1,12 @@
 import type { z } from 'zod';
 import type { ReviewStatus as ReviewStatusSchema } from '@chordially/contracts';
 type ReviewStatus = z.infer<typeof ReviewStatusSchema>;
-import { buildPack, UnitSourceSchema, validateSource } from '@chordially/content-tools';
+import {
+  buildPack,
+  readinessProblems,
+  UnitSourceSchema,
+  validateSource,
+} from '@chordially/content-tools';
 import type { ExtensionValidator, UnitSource } from '@chordially/content-tools';
 import { mathExtension } from '@chordially/extension-math';
 import { ExtensionRegistry } from '@chordially/extension-sdk';
@@ -23,6 +28,15 @@ export function analyse(source: UnitSource): ValidationResult {
     ...validatorsFor(source.unit.subject.id).flatMap((v) => v(source)),
   ];
   return { ok: problems.length === 0, problems };
+}
+
+/** What keeps a source from being approved for learners. Never throws; an unreadable source is not ready. */
+export function readiness(source: unknown): string[] {
+  try {
+    return readinessProblems(source as UnitSource);
+  } catch {
+    return ['source_unreadable'];
+  }
 }
 
 /** The full pack for a validated source, as built for a release. Deterministic for a given source and time. */

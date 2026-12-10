@@ -49,6 +49,8 @@ async function answerAll(page: Page) {
 }
 
 test.describe('Studio blind review', () => {
+  // Each blind solve answers every main-bank question (76 since the L9 bank extension), some tests solve twice.
+  test.slow();
   test('a reviewer solves blind, records findings, submits, and the author sees the feedback', async ({
     page,
     browser,
