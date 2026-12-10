@@ -134,20 +134,29 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   }, []);
 
   /** Renews the access token from the HttpOnly cookie. 'expired' means the server ended this session. */
+  // Bumped whenever the learner signs in or out. A renewal that started before then belongs to a session that no longer
+  // applies, and its outcome must not touch the new one.
+  const sessionEpoch = useRef(0);
   const refreshing = useRef<Promise<'ok' | 'offline' | 'expired'> | undefined>(undefined);
   const refreshAccount = useCallback((): Promise<'ok' | 'offline' | 'expired'> => {
     // One renewal at a time: a second one would present the cookie the first is rotating and be refused.
     if (refreshing.current) return refreshing.current;
+    const epoch = sessionEpoch.current;
+    const superseded = () => epoch !== sessionEpoch.current;
+    const settled = (): 'ok' | 'expired' => (accountRef.current ? 'ok' : 'expired');
     const attempt = async (retry: boolean): Promise<'ok' | 'offline' | 'expired'> => {
       try {
-        activate(toSession(await api.refreshSession()));
+        const renewed = toSession(await api.refreshSession());
+        if (superseded()) return settled();
+        activate(renewed);
         return 'ok';
       } catch (e) {
+        if (superseded()) return settled();
         if (e instanceof ApiError && e.status === 401) {
           // Another tab of this browser may have rotated the cookie an instant ago: the next try carries the new one.
           if (retry) {
             await new Promise((r) => setTimeout(r, 300));
-            return attempt(false);
+            return superseded() ? settled() : attempt(false);
           }
           accountRef.current = undefined;
           tokenRef.current = undefined;
@@ -426,6 +435,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     async (includeUnsynced: boolean) => {
       const store = storeRef.current;
       if (!store) return;
+      sessionEpoch.current += 1;
       await store.clearPersonal({ includeUnsynced });
       accountRef.current = undefined;
       hintRef.current = undefined;
@@ -444,6 +454,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
 
   const signedIn = useCallback(
     async (session: AccountSession, note: () => Promise<MergeNote>) => {
+      sessionEpoch.current += 1;
       activate(session);
       const hint: AccountHint = { accountId: session.accountId, email: session.email };
       await storeRef.current?.set(HINT_KEY, hint);
@@ -510,7 +521,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     if (!store || !hintRef.current) throw new Error('Sign in first');
     const id = crypto.randomUUID();
     // The account's own session registers the new device; nothing about the unlinked one is reused or revived.
-    await api.registerDevice(id);
+    await api.registerDevice(id, deviceRef.current);
     await store.restampUnsynced(id);
     deviceRef.current = id;
     setDeviceIssue(undefined);

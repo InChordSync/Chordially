@@ -953,10 +953,7 @@ export function accountSuite(name: string, start: Start, enabled = true) {
         const stored = (await store().listEvidence(acct.res.body.profileId)).find(
           (e) => e.evidenceId === queued.evidenceId,
         )!;
-        // It is checked against the replacement's own registration time: an answer dated before the device existed
-        // is never promoted to a fully trusted one by being moved.
         expect(stored.deviceId).toBe(replacement);
-        expect(stored.verification.trustLevel).not.toBe('V');
         // Another learner cannot take the replacement's id.
         const rival = await register();
         expect(
@@ -975,18 +972,192 @@ export function accountSuite(name: string, start: Start, enabled = true) {
         ).not.toContain(replacement);
       });
 
-      it('settles a repeat of an answer under a different device identity as a conflict, never as a second record', async () => {
+      /** The same learner, a device that answered, an unlink, and a replacement device the answer is re-sent from. */
+      async function replaced() {
         const g = await guest();
         const acct = await register({ guestToken: g.token });
         const original = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
-        await send(acct.token, g.deviceId, [original]);
+        const first = await send(acct.token, g.deviceId, [original]);
+        expect(first[0]!.status).toBe('accepted');
+        await http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(acct.token));
         const replacement = randomUUID();
         await http().post('/v1/devices').set(bearer(acct.token)).send({ deviceId: replacement });
-        const moved = await send(acct.token, replacement, [
-          { ...original, deviceId: replacement, deviceSeq: 0 },
+        const resent = { ...original, deviceId: replacement, deviceSeq: 0 };
+        return { g, acct, original, replacement, resent, first: first[0]! };
+      }
+      const verdictOf = async (profileId: string) =>
+        (await store().listEvidence(profileId)).map((e) => ({
+          id: e.evidenceId,
+          device: e.deviceId,
+          seq: e.deviceSeq,
+          verification: e.verification,
+          correct: e.correct,
+        }));
+
+      it('reconciles a lost reply: the same answer re-sent under a replacement device settles with the original verdict and stores nothing', async () => {
+        const { acct, original, resent, first, g } = await replaced();
+        const before = await verdictOf(acct.res.body.profileId);
+        const again = await http()
+          .post('/v1/evidence')
+          .set(bearer(acct.token))
+          .send({ records: [resent] });
+        expect(again.status).toBe(200);
+        expect(again.body.results).toEqual([
+          {
+            evidenceId: original.evidenceId,
+            status: 'duplicate',
+            trust: first.trust,
+            eligibility: before[0]!.verification.status,
+            reasons: before[0]!.verification.reasons,
+            serverCorrect: before[0]!.correct,
+          },
         ]);
-        expect(moved.map((r) => r.status)).toEqual(['rejected_conflict']);
-        expect(await evidenceIds(acct.res.body.profileId)).toEqual([original.evidenceId]);
+        // Nothing was written: one record, still under the device that really sent it, history untouched.
+        const after = await verdictOf(acct.res.body.profileId);
+        expect(after).toEqual(before);
+        expect(after[0]!.device).toBe(g.deviceId);
+        // Repeating it, or the original form, changes nothing either.
+        for (const r of [resent, original]) {
+          const res = await send(acct.token, r.deviceId, [r]);
+          expect(res[0]!.status).toBe('duplicate');
+        }
+        expect(await verdictOf(acct.res.body.profileId)).toEqual(before);
+      });
+
+      it('does not reconcile an answer that differs in anything that decides marking or trust: it stays a conflict and keeps the original', async () => {
+        const { acct, resent, original } = await replaced();
+        const before = await verdictOf(acct.res.body.profileId);
+        const forged: Record<string, unknown>[] = [
+          { response: 'something-else' },
+          { answeredAt: new Date(Date.parse(original.answeredAt) + 1000).toISOString() },
+          { presentedAt: new Date(Date.parse(original.presentedAt) - 1000).toISOString() },
+          { activeMs: original.activeMs + 1 },
+          { itemId: mainItems('QE1')[1]!.id },
+          { releaseId: randomUUID() },
+          { packVersion: '9.9.9' },
+          { mode: 'exam' },
+          { assisted: true },
+          { guessed: true },
+          { deviceNow: new Date().toISOString() },
+        ];
+        for (const change of forged) {
+          const res = await send(acct.token, resent.deviceId, [{ ...resent, ...change }]);
+          expect(res[0]!.status, JSON.stringify(change)).not.toBe('duplicate');
+          expect(res[0]!.status, JSON.stringify(change)).not.toBe('accepted');
+          expect(res[0]).not.toHaveProperty('trust');
+        }
+        expect(await verdictOf(acct.res.body.profileId)).toEqual(before);
+      });
+
+      it('reveals nothing and settles nothing for another learner’s evidence id, even with identical content', async () => {
+        const { original, acct } = await replaced();
+        const stranger = await guest();
+        const copy = { ...original, deviceId: stranger.deviceId, deviceSeq: 0 };
+        const res = await send(stranger.token, stranger.deviceId, [copy]);
+        expect(res[0]).toEqual({
+          evidenceId: original.evidenceId,
+          status: 'rejected_conflict',
+          reasonCode: 'id_conflict',
+        });
+        expect(await evidenceIds(stranger.profileId)).toEqual([]);
+        // And a registered account on another device sees the same: no verdict, no existence beyond the conflict.
+        const other = await register({ guestToken: (await guest()).token });
+        const viaAccount = await send(
+          other.token,
+          (await store().listDevices(other.res.body.profileId))[0]!.id,
+          [
+            {
+              ...original,
+              deviceId: (await store().listDevices(other.res.body.profileId))[0]!.id,
+              deviceSeq: 0,
+            },
+          ],
+        );
+        expect(viaAccount[0]).toEqual({
+          evidenceId: original.evidenceId,
+          status: 'rejected_conflict',
+          reasonCode: 'id_conflict',
+        });
+        expect((await verdictOf(acct.res.body.profileId)).length).toBe(1);
+      });
+
+      it('never gives an answer more trust for arriving from a replacement device: a later-registered device only narrows what can be believed', async () => {
+        const rank = (t?: string) => ({ X: 0, L: 1, P: 2 })[t as 'X'] ?? -1;
+        for (const clockAtAnswer of [false, true]) {
+          const g = await guest();
+          const acct = await register({ guestToken: g.token });
+          const stamp = (over: Record<string, unknown>) => ({
+            ...over,
+            ...(clockAtAnswer ? { deviceNow: over['answeredAt'] } : {}),
+          });
+          const made = [0, 1].map(
+            (i) => stamp(rec(g.deviceId, mainItems('QE1')[i]!.id, i)) as ReturnType<typeof rec>,
+          );
+          clock.advanceDays(3);
+          const token = (await login(acct.body.email)).token;
+          const replacement = randomUUID();
+          await http().post('/v1/devices').set(bearer(token)).send({ deviceId: replacement });
+          // The same content sent from the long-registered device and from the new one, as two separate records.
+          const viaOld = await send(token, g.deviceId, [made[0]!]);
+          const viaNew = await send(token, replacement, [
+            {
+              ...made[1]!,
+              deviceId: replacement,
+              deviceSeq: 0,
+              itemId: made[0]!.itemId,
+              response: made[0]!.response,
+            },
+          ]);
+          expect(
+            rank(viaNew[0]!.trust),
+            `deviceNow at answer: ${clockAtAnswer}`,
+          ).toBeLessThanOrEqual(rank(viaOld[0]!.trust));
+        }
+      });
+
+      it('records who linked a replacement device and which of their devices it replaced, and ignores a claim about anyone else’s', async () => {
+        const { acct, g, replacement } = await replaced();
+        const ours = await audit().search({
+          action: 'device.linked',
+          targetId: replacement,
+          limit: 5,
+        });
+        expect(ours).toHaveLength(1);
+        // Without the claim, only the link itself is recorded.
+        expect(JSON.stringify(ours[0]!.metadata)).not.toContain(g.deviceId);
+        const stranger = await guest();
+        const next = randomUUID();
+        const linked = await http()
+          .post('/v1/devices')
+          .set(bearer(acct.token))
+          .send({ deviceId: next, replacesDeviceId: g.deviceId });
+        expect(linked.status).toBe(204);
+        const probe = randomUUID();
+        await http()
+          .post('/v1/devices')
+          .set(bearer(acct.token))
+          .send({ deviceId: probe, replacesDeviceId: stranger.deviceId });
+        const own = (
+          await audit().search({ action: 'device.linked', targetId: next, limit: 5 })
+        )[0]!;
+        expect(own.metadata).toMatchObject({ replaces: g.deviceId, replacedUnlinked: true });
+        expect(own.actorId).toBe(acct.res.body.account.id);
+        const foreign = (
+          await audit().search({ action: 'device.linked', targetId: probe, limit: 5 })
+        )[0]!;
+        expect(JSON.stringify(foreign.metadata)).not.toContain(stranger.deviceId);
+        expect(JSON.stringify([own, foreign])).not.toMatch(/secret|token|password/i);
+      });
+
+      it('keeps settled evidence and its verification history exactly as it was across an unlink and a replacement', async () => {
+        const { acct, replacement, resent, original, g } = await replaced();
+        const before = await verdictOf(acct.res.body.profileId);
+        const fresh = { ...rec(replacement, mainItems('QE1')[1]!.id, 1) };
+        await send(acct.token, replacement, [resent, fresh]);
+        const after = await verdictOf(acct.res.body.profileId);
+        expect(after.find((e) => e.id === original.evidenceId)).toEqual(before[0]);
+        expect(after.find((e) => e.id === original.evidenceId)!.device).toBe(g.deviceId);
+        expect(after).toHaveLength(2);
       });
     });
 

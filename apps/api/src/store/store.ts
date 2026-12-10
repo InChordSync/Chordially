@@ -200,8 +200,11 @@ export interface Store {
     profileId: string,
     deviceId: string,
   ): Promise<{ registeredAt: Date; revokedAt: Date | null } | undefined>;
-  /** Payload hashes of evidence this profile (or a merged guest profile) already holds, by evidence id. */
-  heldEvidence(profileId: string, evidenceIds: string[]): Promise<Map<string, string>>;
+  /**
+   * Evidence this profile (or a merged guest profile) already holds, by evidence id, with its current verification.
+   * Never returns another learner's evidence.
+   */
+  heldEvidence(profileId: string, evidenceIds: string[]): Promise<Map<string, StoredEvidence>>;
   countEvidenceSince(profileId: string, since: Date): Promise<number>;
   ingest(
     profileId: string,

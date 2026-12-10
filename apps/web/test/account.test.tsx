@@ -197,7 +197,6 @@ describe('L3 a session that has ended', () => {
     expect(
       await screen.findByText(/Sign in as learner@example.test to continue/),
     ).toBeInTheDocument();
-    delete state.accounts.endSessions;
     await user.type(screen.getByLabelText('Email'), EMAIL);
     await user.type(screen.getByLabelText('Password'), PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -454,6 +453,42 @@ describe('L3 a device unlinked from the account', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Link this device again' }));
     await waitFor(() => expect(state.ingested).toHaveLength(1));
+  });
+});
+
+describe('L3 a reply that was lost before the device changed', () => {
+  it('settles the waiting row from the server’s own verdict, with no second record and no “not accepted” label', async () => {
+    const state = withAccounts();
+    state.accounts.enforceDevices = true;
+    const warmed = await warm(state);
+    const device = (await warmed.get<string>('deviceId')) as string;
+    await signedInBefore(state, warmed);
+    state.accounts.revokedDevices.add(device);
+    state.accounts.liveDevices.delete(device);
+    const id = await seedAnswer(warmed, 0);
+    // The server received it the first time (the reply was lost), and keeps the verdict it gave.
+    state.seen = new Set([id]);
+    state.verdict = () => ({
+      trust: 'P',
+      eligibility: 'eligible',
+      serverCorrect: true,
+      reasons: [],
+    });
+    await mount(state, '#/account', warmed);
+    await waitFor(async () => expect((await warmed.getEvidence(id))?.synced).toBe(1));
+    const row = (await warmed.getEvidence(id))!;
+    expect(row.rejectedReason).toBeUndefined();
+    expect(row.verification).toMatchObject({
+      trust: 'P',
+      eligibility: 'eligible',
+      serverCorrect: true,
+    });
+    expect(await warmed.allEvidence()).toHaveLength(1);
+    // Nothing was refused, so there is no unlinked notice and nothing to link again.
+    expect(state.accounts.refused).toEqual([]);
+    expect(
+      screen.queryByText(/This device was unlinked from your account/),
+    ).not.toBeInTheDocument();
   });
 });
 

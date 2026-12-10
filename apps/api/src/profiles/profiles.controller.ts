@@ -1,3 +1,4 @@
+import { AuditService } from '../audit/audit.service';
 import {
   Body,
   ConflictException,
@@ -76,7 +77,10 @@ export class DeviceCredentialsController {
 @UseGuards(AuthGuard, EntitlementGuard)
 @RequiresEntitlement('free')
 export class DevicesController {
-  constructor(@Inject(STORE) private readonly store: Store) {}
+  constructor(
+    @Inject(STORE) private readonly store: Store,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
 
   @Post()
   @HttpCode(204)
@@ -88,5 +92,24 @@ export class DevicesController {
     // An unlinked device stays unlinked: registering it again never revives it. The owner links a new device instead.
     if ((await this.store.getDevice(parsed.data.deviceId))?.revokedAt)
       throw new ConflictException('Device was unlinked');
+    // The link is auditable. A device named as replaced is recorded only if it is one of this learner's own: the
+    // claim grants nothing, and a device that is not theirs is silently left out so it cannot be probed.
+    const replaces = parsed.data.replacesDeviceId;
+    const replaced = replaces
+      ? await this.store.deviceStanding(req.profileId as string, replaces)
+      : undefined;
+    await this.audit.record({
+      actorType: req.accountId ? 'learner' : 'anonymous',
+      actorId: req.accountId ?? null,
+      action: 'device.linked',
+      targetType: 'device',
+      targetId: parsed.data.deviceId,
+      metadata: {
+        profileId: req.profileId as string,
+        ...(replaced && replaces
+          ? { replaces, replacedUnlinked: replaced.revokedAt !== null }
+          : {}),
+      },
+    });
   }
 }

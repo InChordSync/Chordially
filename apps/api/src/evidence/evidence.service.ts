@@ -10,7 +10,7 @@ import type { AppConfig } from '../config/config';
 import { ContentRepository } from '../content/content.repository';
 import type { ActiveContent } from '../content/content.repository';
 import { ProgressService } from '../progress/progress.service';
-import type { NewRecord, Store } from '../store/store';
+import type { NewRecord, Store, StoredEvidence } from '../store/store';
 import { verifyEvidence } from './verification';
 import type { VerificationSettings } from './verification';
 
@@ -39,6 +39,29 @@ function releaseRefusal(
   if (found.sequence > active.sequence)
     return { reasonCode: 'release_not_live', retryable: recent };
   return null;
+}
+
+/**
+ * Whether a record is the same answer the server already holds. Device identity (`deviceId`, `deviceSeq`) is the one
+ * thing allowed to differ: a device replacement re-sends the same answer under its new identity. Everything that
+ * decides marking or trust must match, compared as instants and values rather than as text.
+ */
+export function sameAnswer(record: EvidenceRecord, held: StoredEvidence): boolean {
+  const at = (iso: string) => new Date(iso).getTime();
+  return (
+    record.itemId === held.itemId &&
+    record.packVersion === held.packVersion &&
+    (record.releaseId ?? null) === held.releaseId &&
+    record.mode === held.mode &&
+    record.response === held.response &&
+    at(record.presentedAt) === held.presentedAt.getTime() &&
+    at(record.answeredAt) === held.claimedAt.getTime() &&
+    record.activeMs === held.activeMs &&
+    (record.deviceNow ? at(record.deviceNow) : null) === (held.deviceNow?.getTime() ?? null) &&
+    record.assisted === held.assisted &&
+    record.guessed === held.guessed &&
+    (record.clientMark ?? null) === held.clientMark
+  );
 }
 
 export const payloadHash = (record: EvidenceRecord) => sha256Hex(canonical(record));
@@ -122,6 +145,23 @@ export class EvidenceService {
       }
       seen.set(record.evidenceId, hash);
 
+      // Already held by this learner (or a guest profile merged into it), under any of their devices: the server's own
+      // record answers. A repeat, including one re-sent under a replacement device after a lost reply, settles with the
+      // verdict the server gave the first time. Nothing is written, so history is never touched, and only evidence in
+      // the caller's own family is ever consulted, so another learner's record is never revealed.
+      const prior = held.get(record.evidenceId);
+      if (prior && sameAnswer(record, prior)) {
+        results[index] = {
+          evidenceId: record.evidenceId,
+          status: 'duplicate',
+          trust: prior.verification.trustLevel,
+          eligibility: prior.verification.status,
+          reasons: prior.verification.reasons,
+          serverCorrect: prior.correct,
+        };
+        continue;
+      }
+
       const claimed = new Date(record.answeredAt).getTime();
       const recent = receivedAt.getTime() - claimed < DAY_MS;
       // A record is marked against the release it names, never against another one. Without a live release there is
@@ -181,12 +221,6 @@ export class EvidenceService {
       // must not have been unlinked. A device id the client merely knows proves nothing.
       const standing = await this.store.deviceStanding(profileId, record.deviceId);
       if (!standing || standing.revokedAt) {
-        // A repeat of a record the server already holds is still a duplicate (a lost reply, then an unlink), so the
-        // device can settle it; anything new from an unlinked or unknown device is refused.
-        if (held.get(record.evidenceId) === hash) {
-          results[index] = { evidenceId: record.evidenceId, status: 'duplicate' };
-          continue;
-        }
         results[index] = {
           evidenceId: record.evidenceId,
           status: 'rejected_malformed',

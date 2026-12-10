@@ -427,4 +427,143 @@ accountSuite('postgres', start, !!url);
     for (const r of replies) expect(r.body.results[0].status).toBe('duplicate');
     expect(await evidenceFor(acct.body.profileId)).toBe(1);
   });
+
+  it('settles a lost reply once however many times and from however many places it is retried at once', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const original = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+    const first = await http()
+      .post('/v1/evidence')
+      .set(bearer(token))
+      .send({ records: [original] });
+    await http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(token));
+    const replacement = randomUUID();
+    await http().post('/v1/devices').set(bearer(token)).send({ deviceId: replacement });
+    const resent = { ...original, deviceId: replacement, deviceSeq: 0 };
+    const verificationsBefore = await db.evidenceVerification.count({
+      where: { evidenceId: original.evidenceId },
+    });
+    const replies = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        http()
+          .post('/v1/evidence')
+          .set(bearer(token))
+          .send({ records: [i % 2 ? resent : original] }),
+      ),
+    );
+    for (const r of replies) {
+      expect(r.body.results[0].status).toBe('duplicate');
+      expect(r.body.results[0].trust).toBe(first.body.results[0].trust);
+    }
+    expect(await evidenceFor(acct.body.profileId)).toBe(1);
+    expect(
+      await db.evidenceVerification.count({ where: { evidenceId: original.evidenceId } }),
+    ).toBe(verificationsBefore);
+    const row = await db.evidence.findUniqueOrThrow({ where: { evidenceId: original.evidenceId } });
+    expect(row.deviceId).toBe(g.deviceId);
+  });
+
+  it('stores one record when the original and its re-stamped copy arrive together before either is held', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const replacement = randomUUID();
+    await http().post('/v1/devices').set(bearer(token)).send({ deviceId: replacement });
+    const original = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+    const resent = { ...original, deviceId: replacement, deviceSeq: 0 };
+    const replies = await Promise.all(
+      [original, resent, original, resent].map((r) =>
+        http()
+          .post('/v1/evidence')
+          .set(bearer(token))
+          .send({ records: [r] }),
+      ),
+    );
+    const statuses = replies.map((r) => r.body.results[0].status as string);
+    expect(statuses.filter((x) => x === 'accepted')).toHaveLength(1);
+    for (const x of statuses) expect(['accepted', 'duplicate', 'rejected_conflict']).toContain(x);
+    expect(await evidenceFor(acct.body.profileId)).toBe(1);
+    expect(
+      await db.evidenceVerification.count({ where: { evidenceId: original.evidenceId } }),
+    ).toBe(1);
+  });
+
+  it('excludes, as out of bounds, an answer dated before the replacement device was registered, and leaves held evidence alone', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const held = rec(g.deviceId, mainItems('QE2')[0]!.id, 0);
+    const heldRes = await http()
+      .post('/v1/evidence')
+      .set(bearer(token))
+      .send({ records: [held] });
+    const heldBefore = await db.evidenceVerification.findMany({
+      where: { evidenceId: held.evidenceId },
+    });
+    // An answer made on the old device and never sent, then carried to a device registered a day later.
+    const queued = rec(g.deviceId, mainItems('QE2')[1]!.id, 1);
+    clock.advanceDays(1);
+    const fresh = (
+      await http()
+        .post('/v1/auth/login')
+        .send({ email: acct.body.account.email, password: PASSWORD })
+    ).body.token as string;
+    const replacement = randomUUID();
+    await http().post('/v1/devices').set(bearer(fresh)).send({ deviceId: replacement });
+    await db.$executeRaw`UPDATE "Device" SET "createdAt" = ${clock.now()} WHERE id = ${replacement}::uuid`;
+    const res = await http()
+      .post('/v1/evidence')
+      .set(bearer(fresh))
+      .send({ records: [{ ...queued, deviceId: replacement, deviceSeq: 0 }] });
+    expect(res.body.results[0]).toMatchObject({
+      status: 'accepted',
+      trust: 'X',
+      eligibility: 'excluded',
+    });
+    expect(res.body.results[0].reasons).toContain('out_of_bounds');
+    // The earlier, settled answer keeps its single verification row and its verdict.
+    const heldAfter = await db.evidenceVerification.findMany({
+      where: { evidenceId: held.evidenceId },
+    });
+    expect(heldAfter).toEqual(heldBefore);
+    expect(heldRes.body.results[0].status).toBe('accepted');
+    expect(await evidenceFor(acct.body.profileId)).toBe(2);
+  });
+
+  it('records a progress change once however many callers computed it from the same earlier state at once', async () => {
+    const g = await guest();
+    const row = {
+      objectiveId: 'QE1',
+      fromState: 'not_started' as const,
+      toState: 'learning' as const,
+      reasonCode: 'x',
+      trigger: 'merge',
+      paramsVersion: 'p',
+      at: new Date(),
+    };
+    await Promise.all(
+      Array.from({ length: 16 }, () => store().appendTransitions(g.profileId, [row])),
+    );
+    expect(await db.progressTransition.count({ where: { profileId: g.profileId } })).toBe(1);
+    // A later change from the new state is still recorded, and a stale repeat of the first is not.
+    await store().appendTransitions(g.profileId, [
+      { ...row, fromState: 'learning', toState: 'practising' },
+      row,
+    ]);
+    expect(
+      (
+        await db.progressTransition.findMany({
+          where: { profileId: g.profileId },
+          orderBy: { id: 'asc' },
+        })
+      ).map((t) => t.toState),
+    ).toEqual(['learning', 'practising']);
+  });
 });
