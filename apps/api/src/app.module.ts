@@ -8,6 +8,8 @@ import { ContentModule } from './content/content.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { HealthModule } from './health/health.module';
 import { PlatformModule } from './platform/platform.module';
+import { AccountsModule } from './accounts/accounts.module';
+import { LessonsModule } from './lessons/lessons.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { ProgressModule } from './progress/progress.module';
 import { StoreModule } from './store/store.module';
@@ -42,6 +44,8 @@ export class AppModule {
         PlatformModule,
         ContentModule,
         ProfilesModule,
+        AccountsModule,
+        LessonsModule,
         EvidenceModule,
         ProgressModule,
         HealthModule,

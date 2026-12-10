@@ -13,6 +13,7 @@ import { LearnHome, Lesson, NotFound, UnitView } from './views/Learn';
 import { Dashboard } from './views/Dashboard';
 import { ExamPrep } from './views/ExamPrep';
 import { Practise } from './views/Practise';
+import { Account } from './views/Account';
 import { Progress } from './views/Progress';
 
 function crumbsFor(route: Route, unitTitle?: string, unitId?: string) {
@@ -30,6 +31,8 @@ function crumbsFor(route: Route, unitTitle?: string, unitId?: string) {
       return [home, { label: 'Exam prep' }];
     case 'progress':
       return [home, { label: 'Progress' }];
+    case 'account':
+      return [home, { label: 'Account' }];
     default:
       void unitId;
       return [home];
@@ -57,6 +60,8 @@ function Screens({ route }: { route: Route }) {
       return <ExamPrep {...(route.resultId ? { resultId: route.resultId } : {})} />;
     case 'progress':
       return <Progress />;
+    case 'account':
+      return <Account />;
     case 'harness':
       return harnessEnabled() ? <Harness /> : <Dashboard />;
     default:

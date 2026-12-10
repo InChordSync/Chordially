@@ -10,6 +10,8 @@ export interface LessonProgress {
   /** The step the learner is on, for resume. */
   step: number;
   completedAt?: number;
+  /** The server has recorded this completion (account or guest profile). Display-only; the server is authoritative. */
+  completionSynced?: boolean;
   /** Checkpoint item id to the evidence id of the learner's latest attempt. */
   checkpoints: Record<string, string>;
   updatedAt: number;

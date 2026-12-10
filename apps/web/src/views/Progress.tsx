@@ -7,7 +7,7 @@ import { useApp } from '../state';
 
 /** Mastery by objective, how much of it is verified, and why each objective stands where it does. */
 export function Progress() {
-  const { pack, server, local, evidence } = useApp();
+  const { pack, server, local, evidence, auth } = useApp();
   if (!pack) return null;
   const views = objectiveViews(pack, server, local, evidence);
   const tally = (objectiveId: string) => {
@@ -29,6 +29,20 @@ export function Progress() {
           </p>
         </div>
       </div>
+      {auth.status === 'guest' && (
+        <aside className="card pad-sm" aria-labelledby="keep-h">
+          <h2 id="keep-h" className="h3">
+            Keep your progress with an account
+          </h2>
+          <p className="t2 small">
+            Optional. You never need an account to learn. An account keeps your answers if you lose
+            this device and lets you continue on another one.
+          </p>
+          <a className="btn btn-sm" href={href.account()}>
+            Create an account or sign in
+          </a>
+        </aside>
+      )}
       <div className="list">
         {pack.unit.objectives.map((o) => {
           const v = views.get(o.id)!;
@@ -48,8 +62,8 @@ export function Progress() {
                   </p>
                 )}
                 <p className="small t3">
-                  Answers: {t.verified} verified · {t.pending} waiting to sync · {t.not_counted}{' '}
-                  saved, not counted
+                  Answers on this device: {t.verified} verified · {t.pending} waiting to sync ·{' '}
+                  {t.not_counted} saved, not counted
                   {t.rejected > 0 ? ` · ${t.rejected} not accepted` : ''}
                 </p>
                 {v.persistentMisconceptions.length > 0 && (

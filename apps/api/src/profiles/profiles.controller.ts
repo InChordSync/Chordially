@@ -10,26 +10,33 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
-import { CreateProfileRequest, RegisterDeviceRequest } from '@chordially/contracts';
+import {
+  CreateProfileRequest,
+  RegisterDeviceRequest,
+  RenewDeviceRequest,
+} from '@chordially/contracts';
 import type { CreateProfileResponse } from '@chordially/contracts';
 import { fromZod } from '../common/problem.filter';
-import { CONFIG, STORE } from '../common/tokens';
-import type { AppConfig } from '../config/config';
+import { STORE } from '../common/tokens';
 import { AuthGuard } from '../auth/auth.guard';
 import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { TokenService } from '../auth/token.service';
+import { randomToken, sha256 } from '../platform/crypto';
 import type { Store } from '../store/store';
+import { DeviceCredentialService } from './device-credential.service';
 
 @Controller('v1/profiles')
 export class ProfilesController {
   constructor(
     @Inject(STORE) private readonly store: Store,
     @Inject(TokenService) private readonly tokens: TokenService,
-    @Inject(CONFIG) _config: AppConfig,
   ) {}
 
-  /** Creates an anonymous profile for a device and returns its bearer token. No personal data is collected. */
+  /**
+   * Creates an anonymous profile for a device and returns its bearer token and a device secret. A device id that is
+   * already registered gets 409 and no credential: an identifier is never proof of ownership. Use /v1/devices/renew.
+   */
   @Post()
   @HttpCode(201)
   @Throttle({ profiles: {} })
@@ -37,9 +44,30 @@ export class ProfilesController {
     const parsed = CreateProfileRequest.safeParse(body);
     if (!parsed.success) throw fromZod(parsed.error);
     const profileId = randomUUID();
-    await this.store.createProfile(profileId, parsed.data.deviceId);
-    const { token, expiresAt } = this.tokens.issue(profileId);
-    return { profileId, token, expiresAt: expiresAt.toISOString() };
+    const deviceSecret = randomToken(32);
+    const created = await this.store.createProfile(
+      profileId,
+      parsed.data.deviceId,
+      sha256(deviceSecret),
+    );
+    if (!created) throw new ConflictException('Device is already registered');
+    const { token, expiresAt } = this.tokens.issue(profileId, { deviceId: parsed.data.deviceId });
+    return { profileId, token, expiresAt: expiresAt.toISOString(), deviceSecret };
+  }
+}
+
+/** Renewal of a device credential. No bearer token: the proof is in the body. */
+@Controller('v1/devices')
+export class DeviceCredentialsController {
+  constructor(@Inject(DeviceCredentialService) private readonly devices: DeviceCredentialService) {}
+
+  @Post('renew')
+  @HttpCode(200)
+  @Throttle({ profiles: {} })
+  async renew(@Body() body: unknown): Promise<CreateProfileResponse> {
+    const parsed = RenewDeviceRequest.safeParse(body);
+    if (!parsed.success) throw fromZod(parsed.error);
+    return this.devices.renew(parsed.data);
   }
 }
 

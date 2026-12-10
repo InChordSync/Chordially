@@ -9,20 +9,31 @@ datasource db {
 
 /// An anonymous learner profile. No personal data is held in R0.
 model Profile {
-  id          String               @id @db.Uuid
-  createdAt   DateTime             @default(now())
-  devices     Device[]
-  batches     IngestBatch[]
-  evidence    Evidence[]
-  transitions ProgressTransition[]
-  exposures ExperimentExposure[]
+  id                String               @id @db.Uuid
+  createdAt         DateTime             @default(now())
+  devices           Device[]
+  batches           IngestBatch[]
+  evidence          Evidence[]
+  transitions       ProgressTransition[]
+  exposures         ExperimentExposure[]
+  /// Set when a registered account owns this profile as its canonical profile (SAD 14.2).
+  account           Account?
+  /// Set when this (guest) profile was merged into an account's canonical profile.
+  aliasOf           ProfileAlias?        @relation("Alias")
+  aliases           ProfileAlias[]       @relation("Canonical")
+  lessonCompletions LessonCompletion[]
 }
 
 model Device {
-  id        String   @id @db.Uuid
-  profileId String   @db.Uuid
-  createdAt DateTime @default(now())
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  id         String    @id @db.Uuid
+  profileId  String    @db.Uuid
+  createdAt  DateTime  @default(now())
+  /// SHA-256 of the device secret that proves control of this device when its token has expired. Null for devices
+  /// created before accounts existed; they renew once with their expired token and are given a secret.
+  secretHash String?
+  /// Set when the device is unlinked or revoked. A revoked device can no longer renew or sync.
+  revokedAt  DateTime?
+  profile    Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@index([profileId])
 }
@@ -189,7 +200,7 @@ model FeatureFlag {
 
 /// A content unit version moving through the lifecycle. The source is immutable; a change is a new version.
 model ContentVersion {
-  id             String    @id @db.Uuid
+  id             String              @id @db.Uuid
   subjectId      String
   unitId         String
   label          String
@@ -318,4 +329,71 @@ model ExperimentExposure {
   profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@unique([profileId, experimentKey])
+}
+
+/// A registered learner (SAD 14.2). It owns exactly one canonical profile; credentials live here, never on the profile.
+model Account {
+  id           String           @id @db.Uuid
+  /// Lower-cased and trimmed. The only identifier in R1 (D-07 is open: phone OTP and federated sign-in are not built).
+  email        String           @unique
+  /// scrypt, self-describing. Never returned by any endpoint.
+  passwordHash String
+  profileId    String           @unique @db.Uuid
+  failedLogins Int              @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime
+  profile      Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  sessions     LearnerSession[]
+  aliases      ProfileAlias[]
+}
+
+/// A signed-in session with a rotating refresh token. Only hashes are stored.
+model LearnerSession {
+  id            String    @id @db.Uuid
+  accountId     String    @db.Uuid
+  /// SHA-256 of the current refresh token.
+  refreshHash   String    @unique
+  /// SHA-256 of refresh tokens already rotated away from (newest last, capped). Presenting one is reuse.
+  retiredHashes String[]  @default([])
+  rotatedAt     DateTime?
+  createdAt     DateTime
+  lastUsedAt    DateTime
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  /// What the learner sees in the session list: a short description of the client. Not used for any decision.
+  label         String?
+  account       Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([retiredHashes], type: Gin)
+}
+
+/// A guest profile merged into an account's canonical profile. The primary key makes a merge happen at most once.
+/// Evidence rows are never rewritten: reads resolve the alias (SAD 14.2).
+model ProfileAlias {
+  aliasProfileId     String   @id @db.Uuid
+  canonicalProfileId String   @db.Uuid
+  accountId          String   @db.Uuid
+  mergedAt           DateTime
+  alias              Profile  @relation("Alias", fields: [aliasProfileId], references: [id], onDelete: Cascade)
+  canonical          Profile  @relation("Canonical", fields: [canonicalProfileId], references: [id], onDelete: Cascade)
+  account            Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([canonicalProfileId])
+  @@index([accountId])
+}
+
+/// Lesson activity (FR-057): the learner finished a lesson in a content release. Not evidence and never read by the
+/// mastery engine. One row per profile, lesson and release; the earliest completion is kept.
+model LessonCompletion {
+  profileId   String   @db.Uuid
+  lessonId    String
+  /// The content release the lesson was completed in; empty when the device did not report one.
+  releaseId   String   @default("")
+  completedAt DateTime
+  stepsDone   Int      @default(0)
+  receivedAt  DateTime
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, lessonId, releaseId])
 }

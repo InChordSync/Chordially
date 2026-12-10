@@ -50,6 +50,23 @@ export class LocalStore {
     await this.db.delete('kv', key);
   }
 
+  /**
+   * Forgets this learner on this device: answers already saved to the server, the learner's activity and every credential.
+   * Answers the server has not yet accepted are never discarded here: signing out waits until they are saved. Only the
+   * learner's own, explicit deletion of their account passes `includeUnsynced`, because there is nowhere left to send them.
+   * The downloaded pack and keys are content, not personal, and stay so the device still works offline afterwards.
+   */
+  async clearPersonal(opts: { includeUnsynced: boolean }) {
+    const tx = this.db.transaction(['kv', 'evidence'], 'readwrite');
+    const rows = await tx.objectStore('evidence').getAll();
+    if (!opts.includeUnsynced && rows.some((r) => r.synced === 0))
+      throw new Error('Answers that have not synced would be lost');
+    for (const row of rows) await tx.objectStore('evidence').delete(row.evidenceId);
+    for (const key of ['profile', 'deviceId', 'deviceSeq', 'learner', 'accountHint'])
+      await tx.objectStore('kv').delete(key);
+    await tx.done;
+  }
+
   async nextSeq(): Promise<number> {
     const tx = this.db.transaction('kv', 'readwrite');
     const current = ((await tx.store.get('deviceSeq')) as number | undefined) ?? 0;

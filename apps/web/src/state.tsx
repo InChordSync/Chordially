@@ -21,6 +21,9 @@ import type { LocalProgress } from './lib/progress';
 import { emptyLearner, LEARNER_KEY, normaliseLearner } from './lib/learner';
 import type { LearnerState } from './lib/learner';
 import { ensureDeviceId, ensureProfile, getProfile } from './lib/session';
+import { ApiError } from './lib/api';
+import { attachDevice, guestProof, HINT_KEY, toSession } from './lib/account';
+import type { AccountHint, AccountSession, MergeNote } from './lib/account';
 import { syncOutbox } from './lib/sync';
 
 export interface AnswerInput {
@@ -42,7 +45,26 @@ export interface AnswerOutcome extends MarkResult {
   evidenceId?: string;
 }
 
+/** Who is using the app on this device. A guest needs no account for anything (AC-G-1). */
+export type AuthState =
+  | { status: 'guest' }
+  | { status: 'account'; email: string; accountId: string }
+  /** The account's session ended (signed out elsewhere, revoked, or expired): local work is kept but not synced. */
+  | { status: 'expired'; email: string };
+
 export interface AppState {
+  auth: AuthState;
+  /** For the account screens only. Every call is scoped by the server to the signed-in learner. */
+  api: ApiClient;
+  signIn(email: string, password: string): Promise<MergeNote>;
+  register(email: string, password: string): Promise<MergeNote>;
+  /**
+   * Ends the session and forgets this learner on this device; the account and server data are untouched. Refused while
+   * any answer has not yet been saved to the server, so signing out can never lose work.
+   */
+  signOut(): Promise<void>;
+  /** Deletes the account on the server, then forgets everything on this device. */
+  deleteAccount(password: string): Promise<void>;
   status: 'loading' | 'ready' | 'error';
   error?: string;
   pack?: LoadedPack;
@@ -90,42 +112,164 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const tokenRef = useRef<string | undefined>(undefined);
   const deviceRef = useRef<string | undefined>(undefined);
   const syncing = useRef(false);
+  const syncAgain = useRef(false);
+  const updateLearnerRef = useRef<(change: (current: LearnerState) => LearnerState) => void>(
+    () => undefined,
+  );
+  const syncNowRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const accountRef = useRef<AccountSession | undefined>(undefined);
+  const hintRef = useRef<AccountHint | undefined>(undefined);
+  const [auth, setAuth] = useState<AuthState>({ status: 'guest' });
   const api = useMemo(() => new ApiClient(() => tokenRef.current, deps?.fetchFn), [deps?.fetchFn]);
+
+  const activate = useCallback((session: AccountSession) => {
+    accountRef.current = session;
+    tokenRef.current = session.token;
+    setAuth({ status: 'account', email: session.email, accountId: session.accountId });
+  }, []);
+
+  /** Renews the access token from the HttpOnly cookie. 'expired' means the server ended this session. */
+  const refreshing = useRef<Promise<'ok' | 'offline' | 'expired'> | undefined>(undefined);
+  const refreshAccount = useCallback((): Promise<'ok' | 'offline' | 'expired'> => {
+    // One renewal at a time: a second one would present the cookie the first is rotating and be refused.
+    if (refreshing.current) return refreshing.current;
+    const attempt = async (retry: boolean): Promise<'ok' | 'offline' | 'expired'> => {
+      try {
+        activate(toSession(await api.refreshSession()));
+        return 'ok';
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          // Another tab of this browser may have rotated the cookie an instant ago: the next try carries the new one.
+          if (retry) {
+            await new Promise((r) => setTimeout(r, 300));
+            return attempt(false);
+          }
+          accountRef.current = undefined;
+          tokenRef.current = undefined;
+          setAuth({ status: 'expired', email: hintRef.current?.email ?? '' });
+          return 'expired';
+        }
+        return 'offline';
+      }
+    };
+    const run = attempt(true).finally(() => {
+      refreshing.current = undefined;
+    });
+    refreshing.current = run;
+    return run;
+  }, [api, activate]);
 
   const refresh = useCallback(async () => {
     if (storeRef.current) setEvidence(await storeRef.current.allEvidence());
   }, []);
 
-  const syncNow = useCallback(async () => {
+  /** Lesson activity (FR-057): completions go to the server, and the server's record comes back. Not evidence. */
+  const reconcileLessons = useCallback(async () => {
+    const release = packRef.current?.manifest.release?.id;
+    const pending = Object.entries(learnerRef.current.lessons).filter(
+      ([, p]) => p.completedAt && !p.completionSynced,
+    );
+    try {
+      const res = pending.length
+        ? await api.putCompletions(
+            pending.map(([lessonId, p]) => ({
+              lessonId,
+              ...(release ? { releaseId: release } : {}),
+              completedAt: new Date(p.completedAt as number).toISOString(),
+              stepsDone: p.stepsDone.length,
+            })),
+          )
+        : await api.completions();
+      const onServer = new Map(
+        res.completions
+          .filter((c) => (c.releaseId ?? undefined) === release)
+          .map((c) => [c.lessonId, c]),
+      );
+      const changed = [...onServer.keys()].some((id) => {
+        const mine = learnerRef.current.lessons[id];
+        return !mine?.completedAt || !mine.completionSynced;
+      });
+      if (!changed) return;
+      updateLearnerRef.current((s) => {
+        const lessons = { ...s.lessons };
+        for (const [id, c] of onServer) {
+          const prev = lessons[id];
+          lessons[id] = {
+            stepsDone: prev?.stepsDone ?? [],
+            step: prev?.step ?? 0,
+            checkpoints: prev?.checkpoints ?? {},
+            ...prev,
+            completedAt: prev?.completedAt ?? Date.parse(c.completedAt),
+            completionSynced: true,
+            updatedAt: prev?.updatedAt ?? Date.now(),
+          };
+        }
+        return { ...s, lessons };
+      });
+    } catch {
+      // Offline or refused: the completion stays on the device and goes up with the next sync.
+    }
+  }, [api]);
+
+  const runSync = useCallback(async () => {
     const store = storeRef.current;
     const deviceId = deviceRef.current;
-    if (!store || !deviceId || syncing.current) return;
-    syncing.current = true;
-    try {
-      let profile = await ensureProfile(store, api, deviceId).catch(() => undefined);
+    if (!store || !deviceId) return;
+    if (hintRef.current) {
+      // Signed in: renew the short-lived token from the cookie when there is none or it is about to end.
+      const session = accountRef.current;
+      if (!session || Date.parse(session.expiresAt) - Date.now() < 60_000)
+        if ((await refreshAccount()) !== 'ok') return;
+    } else {
+      const profile = await ensureProfile(store, api, deviceId).catch(() => undefined);
+      if (profile?.deviceId) deviceRef.current = profile.deviceId;
       tokenRef.current = profile?.token;
       if (!profile) return;
-      // Keys that were missing or stale at start are fetched again as soon as the device is back online.
-      if (!keysRef.current && packRef.current) {
-        const k = await loadKeys(store, api, packRef.current);
-        keysRef.current = k.keys;
-        setKeys(k.keys);
-        setKeysStale(k.stale);
-      }
-      let outcome = await syncOutbox(store, api);
-      if (outcome === 'unauthorised') {
-        await store.del('profile');
-        profile = await ensureProfile(store, api, deviceId).catch(() => undefined);
+    }
+    // Keys that were missing or stale at start are fetched again as soon as the device is back online.
+    if (!keysRef.current && packRef.current) {
+      const k = await loadKeys(store, api, packRef.current);
+      keysRef.current = k.keys;
+      setKeys(k.keys);
+      setKeysStale(k.stale);
+    }
+    let outcome = await syncOutbox(store, api);
+    if (outcome === 'unauthorised') {
+      if (hintRef.current) {
+        if ((await refreshAccount()) === 'ok') outcome = await syncOutbox(store, api);
+      } else {
+        // The credential was refused: renew it with proof of this device, or start a new identity if there is none.
+        const profile = await ensureProfile(store, api, deviceRef.current as string, {
+          force: true,
+        }).catch(() => undefined);
+        if (profile?.deviceId) deviceRef.current = profile.deviceId;
         tokenRef.current = profile?.token;
         if (profile) outcome = await syncOutbox(store, api);
       }
-      if (outcome === 'offline' || outcome === 'unauthorised' || outcome === 'rate_limited') return;
-      setServer(await api.progress().catch(() => undefined));
+    }
+    if (outcome === 'offline' || outcome === 'unauthorised' || outcome === 'rate_limited') return;
+    await reconcileLessons();
+    setServer(await api.progress().catch(() => undefined));
+  }, [api, refreshAccount, reconcileLessons]);
+
+  const syncNow = useCallback(async () => {
+    if (!storeRef.current || !deviceRef.current) return;
+    // A request that arrives mid-sync (an answer, a completed lesson) is not dropped: the sync runs once more.
+    if (syncing.current) {
+      syncAgain.current = true;
+      return;
+    }
+    syncing.current = true;
+    try {
+      do {
+        syncAgain.current = false;
+        await runSync();
+      } while (syncAgain.current);
     } finally {
       syncing.current = false;
       await refresh();
     }
-  }, [api, refresh]);
+  }, [runSync, refresh]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,10 +280,19 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         const loaded = await loadPack(store, deps?.fetchFn);
         const deviceId = await ensureDeviceId(store);
         deviceRef.current = deviceId;
-        tokenRef.current = (await getProfile(store))?.token;
-        if (!tokenRef.current) {
-          const p = await ensureProfile(store, api, deviceId).catch(() => undefined);
-          tokenRef.current = p?.token;
+        const hint = await store.get<AccountHint>(HINT_KEY);
+        hintRef.current = hint;
+        if (hint) {
+          // This device was signed in: the cookie renews the session. Offline, the learner keeps working signed in.
+          setAuth({ status: 'account', email: hint.email, accountId: hint.accountId });
+          await refreshAccount();
+        } else {
+          tokenRef.current = (await getProfile(store))?.token;
+          if (!tokenRef.current) {
+            const p = await ensureProfile(store, api, deviceId).catch(() => undefined);
+            if (p?.deviceId) deviceRef.current = p.deviceId;
+            tokenRef.current = p?.token;
+          }
         }
         const k = await loadKeys(store, api, loaded);
         if (cancelled) return;
@@ -185,7 +338,12 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     learnerRef.current = change(learnerRef.current);
     setLearner(learnerRef.current);
     void storeRef.current?.set(LEARNER_KEY, learnerRef.current);
+    // A lesson finished while offline, or before the server knew, goes up as soon as it can.
+    if (Object.values(learnerRef.current.lessons).some((p) => p.completedAt && !p.completionSynced))
+      void syncNowRef.current();
   }, []);
+  updateLearnerRef.current = updateLearner;
+  syncNowRef.current = syncNow;
 
   const record = useCallback(
     async (input: AnswerInput): Promise<AnswerOutcome> => {
@@ -235,9 +393,114 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     [keys, pack, refresh, syncNow],
   );
 
+  /** Forgets this learner on this device and starts a fresh guest. Nothing on the server is touched. */
+  const wipeLocal = useCallback(
+    async (includeUnsynced: boolean) => {
+      const store = storeRef.current;
+      if (!store) return;
+      await store.clearPersonal({ includeUnsynced });
+      accountRef.current = undefined;
+      hintRef.current = undefined;
+      tokenRef.current = undefined;
+      learnerRef.current = emptyLearner();
+      setLearner(learnerRef.current);
+      setServer(undefined);
+      setAuth({ status: 'guest' });
+      deviceRef.current = await ensureDeviceId(store);
+      await refresh();
+      void syncNow();
+    },
+    [refresh, syncNow],
+  );
+
+  const signedIn = useCallback(
+    async (session: AccountSession, note: () => Promise<MergeNote>) => {
+      activate(session);
+      const hint: AccountHint = { accountId: session.accountId, email: session.email };
+      await storeRef.current?.set(HINT_KEY, hint);
+      hintRef.current = hint;
+      const result = await note();
+      await syncNow();
+      return result;
+    },
+    [activate, syncNow],
+  );
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const store = storeRef.current;
+      const deviceId = deviceRef.current;
+      if (!store || !deviceId) throw new Error('App is not ready');
+      const address = email.trim().toLowerCase();
+      // Another learner's unsynced work is on this device: it must be signed out (and so cleared) first, never merged.
+      if (hintRef.current && hintRef.current.email !== address)
+        throw new ApiError(409, 'Another account was signed in on this device', 'other_account');
+      const guest = hintRef.current
+        ? undefined
+        : await guestProof(store, api, deviceId).catch(() => undefined);
+      const session = toSession(await api.login(address, password));
+      return signedIn(session, () =>
+        attachDevice(store, api, deviceId, {
+          guestAlreadyLinked: false,
+          ...(guest ? { guestToken: guest.token } : {}),
+        }),
+      );
+    },
+    [api, signedIn],
+  );
+
+  const register = useCallback(
+    async (email: string, password: string) => {
+      const store = storeRef.current;
+      const deviceId = deviceRef.current;
+      if (!store || !deviceId) throw new Error('App is not ready');
+      const address = email.trim().toLowerCase();
+      const guest = hintRef.current
+        ? undefined
+        : await guestProof(store, api, deviceId).catch(() => undefined);
+      let linked = !!guest;
+      let response;
+      try {
+        response = await api.register(address, password, guest?.token);
+      } catch (error) {
+        // The guest credential was not accepted: create the account anyway rather than lose the sign-up.
+        if (!(guest && error instanceof ApiError && error.status === 401)) throw error;
+        linked = false;
+        response = await api.register(address, password);
+      }
+      return signedIn(toSession(response), async () => {
+        const note = await attachDevice(store, api, deviceId, { guestAlreadyLinked: linked });
+        return !linked && guest ? 'not_attached' : note;
+      });
+    },
+    [api, signedIn],
+  );
+
+  const signOut = useCallback(async () => {
+    // Never discard answers the server has not accepted: signing out waits until they are saved.
+    if ((await storeRef.current?.unsynced(1))?.length)
+      throw new Error('Answers that have not synced would be lost');
+    await api.logout().catch(() => undefined);
+    await wipeLocal(false);
+  }, [api, wipeLocal]);
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await api.deleteAccount(password);
+      await wipeLocal(true);
+    },
+    [api, wipeLocal],
+  );
+
   const local = useMemo(() => (pack ? localProgress(pack, evidence) : new Map()), [pack, evidence]);
   const pending = evidence.filter((e) => e.synced === 0).length;
   const value: AppState = {
+    auth,
+    api,
+    signIn,
+    register,
+    signOut,
+    deleteAccount,
     status,
     error,
     pack,
