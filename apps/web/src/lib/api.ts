@@ -96,8 +96,11 @@ export class ApiClient {
       false,
     );
   }
-  registerDevice(deviceId: string) {
-    return this.call<void>('/v1/devices', { method: 'POST', body: JSON.stringify({ deviceId }) });
+  registerDevice(deviceId: string, replacesDeviceId?: string) {
+    return this.call<void>('/v1/devices', {
+      method: 'POST',
+      body: JSON.stringify({ deviceId, ...(replacesDeviceId ? { replacesDeviceId } : {}) }),
+    });
   }
 
   // ---- accounts -----------------------------------------------------------------------------------------------------

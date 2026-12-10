@@ -57,6 +57,15 @@ function contract(name: string, make: () => Store, enabled: boolean, close?: () 
       expect(await store().profileExists(randomUUID())).toBe(false);
       expect(await store().deviceRegisteredAt(profile, device)).toBeInstanceOf(Date);
       expect(await store().deviceRegisteredAt(profile, randomUUID())).toBeUndefined();
+      // Standing says who owns the device and whether it was unlinked; a stranger's profile sees nothing.
+      expect((await store().deviceStanding(profile, device))?.revokedAt).toBeNull();
+      expect(await store().deviceStanding(profile, randomUUID())).toBeUndefined();
+      const stranger = randomUUID();
+      await store().createProfile(stranger, randomUUID());
+      expect(await store().deviceStanding(stranger, device)).toBeUndefined();
+      expect(await store().revokeDevice(profile, device, new Date())).toBe(true);
+      expect((await store().deviceStanding(profile, device))?.revokedAt).toBeInstanceOf(Date);
+      expect(await store().heldEvidence(profile, [randomUUID()])).toEqual(new Map());
       await store().ping();
     });
 

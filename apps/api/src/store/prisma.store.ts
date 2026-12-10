@@ -116,6 +116,25 @@ export class PrismaStore implements Store, OnModuleDestroy {
       })
     )?.createdAt;
   }
+  async deviceStanding(profileId: string, deviceId: string) {
+    const ids = await this.family(this.db, profileId);
+    const d = await this.db.device.findFirst({
+      where: { id: deviceId, profileId: { in: ids } },
+      select: { createdAt: true, revokedAt: true },
+    });
+    return d ? { registeredAt: d.createdAt, revokedAt: d.revokedAt } : undefined;
+  }
+  async heldEvidence(profileId: string, evidenceIds: string[]) {
+    const ids = await this.family(this.db, profileId);
+    const rows = await this.db.evidence.findMany({
+      where: { evidenceId: { in: evidenceIds }, profileId: { in: ids } },
+      include: {
+        batch: { select: { seq: true } },
+        verifications: { orderBy: { id: 'desc' }, take: 1 },
+      },
+    });
+    return new Map(rows.map((r) => [r.evidenceId, this.toStored(r)] as const));
+  }
   /** The profile and every guest profile merged into it. */
   private async family(db: Prisma.TransactionClient | PrismaClient, profileId: string) {
     const aliases = await db.profileAlias.findMany({
@@ -443,36 +462,42 @@ export class PrismaStore implements Store, OnModuleDestroy {
         verifications: { orderBy: { id: 'desc' }, take: 1 },
       },
     });
-    return rows.map((r) => {
-      const v = r.verifications[0];
-      if (!v) throw new Error(`Evidence ${r.evidenceId} has no verification row`);
-      return {
-        evidenceId: r.evidenceId,
-        payloadHash: r.payloadHash,
-        deviceId: r.deviceId,
-        deviceSeq: r.deviceSeq,
-        itemId: r.itemId,
-        packVersion: r.packVersion,
-        releaseId: r.releaseId,
-        mode: r.mode as ExperienceMode,
-        response: r.response,
-        presentedAt: r.presentedAt,
-        claimedAt: r.claimedAt,
-        activeMs: r.activeMs,
-        deviceNow: r.deviceNow,
-        assisted: r.assisted,
-        guessed: r.guessed,
-        clientMark: r.clientMark,
-        correct: r.correct,
-        misconceptionId: r.misconceptionId,
-        profileId: r.profileId,
-        batchId: r.batchId,
-        batchSeq: r.batch.seq,
-        ingestSeq: r.ingestSeq,
-        receivedAt: r.receivedAt,
-        verification: toVerification(v),
-      };
-    });
+    return rows.map((r) => this.toStored(r));
+  }
+
+  private toStored(
+    r: Prisma.EvidenceGetPayload<{
+      include: { batch: { select: { seq: true } }; verifications: true };
+    }>,
+  ): StoredEvidence {
+    const v = r.verifications[0];
+    if (!v) throw new Error(`Evidence ${r.evidenceId} has no verification row`);
+    return {
+      evidenceId: r.evidenceId,
+      payloadHash: r.payloadHash,
+      deviceId: r.deviceId,
+      deviceSeq: r.deviceSeq,
+      itemId: r.itemId,
+      packVersion: r.packVersion,
+      releaseId: r.releaseId,
+      mode: r.mode as ExperienceMode,
+      response: r.response,
+      presentedAt: r.presentedAt,
+      claimedAt: r.claimedAt,
+      activeMs: r.activeMs,
+      deviceNow: r.deviceNow,
+      assisted: r.assisted,
+      guessed: r.guessed,
+      clientMark: r.clientMark,
+      correct: r.correct,
+      misconceptionId: r.misconceptionId,
+      profileId: r.profileId,
+      batchId: r.batchId,
+      batchSeq: r.batch.seq,
+      ingestSeq: r.ingestSeq,
+      receivedAt: r.receivedAt,
+      verification: toVerification(v),
+    };
   }
 
   async lastStates(profileId: string) {
@@ -484,10 +509,32 @@ export class PrismaStore implements Store, OnModuleDestroy {
     for (const r of rows) out.set(r.objectiveId, r.toState as MasteryState);
     return out;
   }
+  /**
+   * Appends only the changes that still start from the objective's latest recorded state. Two callers that computed the
+   * same change from the same earlier state (a retried merge, concurrent ingests) are serialised per profile, so the
+   * second finds the state already moved and appends nothing: a transition is recorded once.
+   */
   async appendTransitions(profileId: string, rows: TransitionRow[]) {
     if (rows.length === 0) return;
-    await this.db.progressTransition.createMany({
-      data: rows.map((r) => ({ ...r, profileId })) as Prisma.ProgressTransitionCreateManyInput[],
+    await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${profileId}, 0))`;
+      const latest = new Map<string, string>();
+      for (const r of await tx.progressTransition.findMany({
+        where: { profileId },
+        orderBy: { id: 'asc' },
+        select: { objectiveId: true, toState: true },
+      }))
+        latest.set(r.objectiveId, r.toState);
+      const fresh = rows.filter(
+        (r) => (latest.get(r.objectiveId) ?? 'not_started') === r.fromState,
+      );
+      if (fresh.length > 0)
+        await tx.progressTransition.createMany({
+          data: fresh.map((r) => ({
+            ...r,
+            profileId,
+          })) as Prisma.ProgressTransitionCreateManyInput[],
+        });
     });
   }
   async listTransitions(profileId: string) {

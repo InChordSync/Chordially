@@ -82,6 +82,24 @@ export class MemoryStore implements Store {
     const d = this.devices.get(deviceId);
     return d && this.family(profileId).has(d.profileId) ? d.createdAt : undefined;
   }
+  async deviceStanding(profileId: string, deviceId: string) {
+    const d = this.devices.get(deviceId);
+    return d && this.family(profileId).has(d.profileId)
+      ? { registeredAt: d.createdAt, revokedAt: d.revokedAt }
+      : undefined;
+  }
+  async heldEvidence(profileId: string, evidenceIds: string[]) {
+    const family = this.family(profileId);
+    const wanted = new Set(evidenceIds);
+    const out = new Map<string, StoredEvidence>();
+    for (const { verifications, ...e } of this.evidence)
+      if (wanted.has(e.evidenceId) && family.has(e.profileId))
+        out.set(e.evidenceId, {
+          ...e,
+          verification: verifications[verifications.length - 1] as VerificationRow,
+        });
+    return out;
+  }
   async getDevice(deviceId: string) {
     const d = this.devices.get(deviceId);
     return d && { ...d };
@@ -345,7 +363,14 @@ export class MemoryStore implements Store {
     return out;
   }
   async appendTransitions(profileId: string, rows: TransitionRow[]) {
-    for (const r of rows) this.transitions.push({ ...r, profileId });
+    // Only changes that still start from the objective's latest recorded state, as in the PostgreSQL store.
+    for (const r of rows) {
+      const latest = this.transitions
+        .filter((t) => t.profileId === profileId && t.objectiveId === r.objectiveId)
+        .at(-1);
+      if ((latest?.toState ?? 'not_started') === r.fromState)
+        this.transitions.push({ ...r, profileId });
+    }
   }
   async listTransitions(profileId: string) {
     const family = this.family(profileId);

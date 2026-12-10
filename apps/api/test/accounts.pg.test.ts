@@ -42,7 +42,12 @@ accountSuite('postgres', start, !!url);
   async function guest() {
     const deviceId = randomUUID();
     const res = await http().post('/v1/profiles').send({ deviceId });
-    return { deviceId, token: res.body.token as string, profileId: res.body.profileId as string };
+    return {
+      deviceId,
+      token: res.body.token as string,
+      secret: res.body.deviceSecret as string,
+      profileId: res.body.profileId as string,
+    };
   }
   async function account() {
     const res = await http().post('/v1/auth/register').send({ email: email(), password: PASSWORD });
@@ -310,5 +315,255 @@ accountSuite('postgres', start, !!url);
       SELECT count(*) AS n FROM "EvidenceVerification" v LEFT JOIN "Evidence" e ON e."evidenceId" = v."evidenceId" WHERE e."evidenceId" IS NULL`;
     expect(Number(orphans[0]!.n)).toBe(0);
     expect(await evidenceFor(bystander.profileId)).toBe(1);
+  });
+
+  it('renews one device from many requests at once without changing it: same id, same owner, same secret, one device row', async () => {
+    const g = await guest();
+    const before = await db.device.findUniqueOrThrow({ where: { id: g.deviceId } });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        http().post('/v1/devices/renew').send({ deviceId: g.deviceId, deviceSecret: g.secret }),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual(Array(10).fill(200));
+    for (const r of results) expect(r.body.profileId).toBe(g.profileId);
+    const after = await db.device.findUniqueOrThrow({ where: { id: g.deviceId } });
+    expect(after).toEqual(before);
+    expect(await db.device.count({ where: { profileId: g.profileId } })).toBe(1);
+  });
+
+  it('gives a device id to exactly one learner when two race to link it, and the loser gains nothing', async () => {
+    const a = await account();
+    const b = await account();
+    const id = randomUUID();
+    const results = await Promise.all([
+      http().post('/v1/devices').set(bearer(a.token)).send({ deviceId: id }),
+      http().post('/v1/devices').set(bearer(b.token)).send({ deviceId: id }),
+      http().post('/v1/devices').set(bearer(a.token)).send({ deviceId: id }),
+      http().post('/v1/devices').set(bearer(b.token)).send({ deviceId: id }),
+    ]);
+    const owner = (await db.device.findUniqueOrThrow({ where: { id } })).profileId;
+    expect([a.profileId, b.profileId]).toContain(owner);
+    const winner = owner === a.profileId ? a : b;
+    const loser = winner === a ? b : a;
+    results.forEach((r, i) => {
+      const mine = [a, b, a, b][i]!;
+      expect(r.status, `request ${i}`).toBe(mine === winner ? 204 : 409);
+    });
+    // The loser can neither send as that device nor see it.
+    const forged = rec(id, mainItems('QE1')[0]!.id, 0);
+    const sent = await http()
+      .post('/v1/evidence')
+      .set(bearer(loser.token))
+      .send({ records: [forged] });
+    expect(sent.body.results[0].reasonCode).toBe('unknown_device');
+    expect(await evidenceFor(loser.profileId)).toBe(0);
+  });
+
+  it('keeps an unlinked device unlinked when linking and unlinking race, and refuses its answers either way', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    await Promise.all([
+      http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(token)),
+      http().post('/v1/devices').set(bearer(token)).send({ deviceId: g.deviceId }),
+      http().post('/v1/devices').set(bearer(token)).send({ deviceId: g.deviceId }),
+    ]);
+    const row = await db.device.findUniqueOrThrow({ where: { id: g.deviceId } });
+    expect(row.revokedAt).not.toBeNull();
+    const sent = await http()
+      .post('/v1/evidence')
+      .set(bearer(token))
+      .send({ records: [rec(g.deviceId, mainItems('QE1')[0]!.id, 0)] });
+    expect(sent.body.results[0].reasonCode).toBe('device_revoked');
+    expect(await evidenceFor(acct.body.profileId)).toBe(0);
+  });
+
+  it('leaves no profile and no device behind when issuing a device identity fails partway', async () => {
+    const id = randomUUID();
+    const profiles = () => db.profile.count();
+    const before = await profiles();
+    await db.$executeRawUnsafe(`
+      CREATE OR REPLACE FUNCTION l3_test_fail_device() RETURNS trigger AS $$
+      BEGIN IF NEW."id" = '${id}'::uuid THEN RAISE EXCEPTION 'injected failure'; END IF; RETURN NEW; END;
+      $$ LANGUAGE plpgsql`);
+    await db.$executeRawUnsafe(
+      `CREATE TRIGGER l3_test_fail_device BEFORE INSERT ON "Device" FOR EACH ROW EXECUTE FUNCTION l3_test_fail_device()`,
+    );
+    try {
+      const res = await http().post('/v1/profiles').send({ deviceId: id });
+      expect(res.status).toBeGreaterThanOrEqual(500);
+      expect(await profiles()).toBe(before);
+      expect(await db.device.count({ where: { id } })).toBe(0);
+    } finally {
+      await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS l3_test_fail_device ON "Device"`);
+    }
+    // With the fault gone, the same device id is simply new: nothing half-owned blocks it.
+    expect((await http().post('/v1/profiles').send({ deviceId: id })).status).toBe(201);
+  });
+
+  it('answers a repeat of held evidence from an unlinked device with the same duplicate, from many requests at once, and stores nothing twice', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const held = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+    await http()
+      .post('/v1/evidence')
+      .set(bearer(token))
+      .send({ records: [held] });
+    await http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(token));
+    const replies = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        http()
+          .post('/v1/evidence')
+          .set(bearer(token))
+          .send({ records: [held] }),
+      ),
+    );
+    for (const r of replies) expect(r.body.results[0].status).toBe('duplicate');
+    expect(await evidenceFor(acct.body.profileId)).toBe(1);
+  });
+
+  it('settles a lost reply once however many times and from however many places it is retried at once', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const original = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+    const first = await http()
+      .post('/v1/evidence')
+      .set(bearer(token))
+      .send({ records: [original] });
+    await http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(token));
+    const replacement = randomUUID();
+    await http().post('/v1/devices').set(bearer(token)).send({ deviceId: replacement });
+    const resent = { ...original, deviceId: replacement, deviceSeq: 0 };
+    const verificationsBefore = await db.evidenceVerification.count({
+      where: { evidenceId: original.evidenceId },
+    });
+    const replies = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        http()
+          .post('/v1/evidence')
+          .set(bearer(token))
+          .send({ records: [i % 2 ? resent : original] }),
+      ),
+    );
+    for (const r of replies) {
+      expect(r.body.results[0].status).toBe('duplicate');
+      expect(r.body.results[0].trust).toBe(first.body.results[0].trust);
+    }
+    expect(await evidenceFor(acct.body.profileId)).toBe(1);
+    expect(
+      await db.evidenceVerification.count({ where: { evidenceId: original.evidenceId } }),
+    ).toBe(verificationsBefore);
+    const row = await db.evidence.findUniqueOrThrow({ where: { evidenceId: original.evidenceId } });
+    expect(row.deviceId).toBe(g.deviceId);
+  });
+
+  it('stores one record when the original and its re-stamped copy arrive together before either is held', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const replacement = randomUUID();
+    await http().post('/v1/devices').set(bearer(token)).send({ deviceId: replacement });
+    const original = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+    const resent = { ...original, deviceId: replacement, deviceSeq: 0 };
+    const replies = await Promise.all(
+      [original, resent, original, resent].map((r) =>
+        http()
+          .post('/v1/evidence')
+          .set(bearer(token))
+          .send({ records: [r] }),
+      ),
+    );
+    const statuses = replies.map((r) => r.body.results[0].status as string);
+    expect(statuses.filter((x) => x === 'accepted')).toHaveLength(1);
+    for (const x of statuses) expect(['accepted', 'duplicate', 'rejected_conflict']).toContain(x);
+    expect(await evidenceFor(acct.body.profileId)).toBe(1);
+    expect(
+      await db.evidenceVerification.count({ where: { evidenceId: original.evidenceId } }),
+    ).toBe(1);
+  });
+
+  it('excludes, as out of bounds, an answer dated before the replacement device was registered, and leaves held evidence alone', async () => {
+    const g = await guest();
+    const acct = await http()
+      .post('/v1/auth/register')
+      .send({ email: email(), password: PASSWORD, guestToken: g.token });
+    const token = acct.body.token as string;
+    const held = rec(g.deviceId, mainItems('QE2')[0]!.id, 0);
+    const heldRes = await http()
+      .post('/v1/evidence')
+      .set(bearer(token))
+      .send({ records: [held] });
+    const heldBefore = await db.evidenceVerification.findMany({
+      where: { evidenceId: held.evidenceId },
+    });
+    // An answer made on the old device and never sent, then carried to a device registered a day later.
+    const queued = rec(g.deviceId, mainItems('QE2')[1]!.id, 1);
+    clock.advanceDays(1);
+    const fresh = (
+      await http()
+        .post('/v1/auth/login')
+        .send({ email: acct.body.account.email, password: PASSWORD })
+    ).body.token as string;
+    const replacement = randomUUID();
+    await http().post('/v1/devices').set(bearer(fresh)).send({ deviceId: replacement });
+    await db.$executeRaw`UPDATE "Device" SET "createdAt" = ${clock.now()} WHERE id = ${replacement}::uuid`;
+    const res = await http()
+      .post('/v1/evidence')
+      .set(bearer(fresh))
+      .send({ records: [{ ...queued, deviceId: replacement, deviceSeq: 0 }] });
+    expect(res.body.results[0]).toMatchObject({
+      status: 'accepted',
+      trust: 'X',
+      eligibility: 'excluded',
+    });
+    expect(res.body.results[0].reasons).toContain('out_of_bounds');
+    // The earlier, settled answer keeps its single verification row and its verdict.
+    const heldAfter = await db.evidenceVerification.findMany({
+      where: { evidenceId: held.evidenceId },
+    });
+    expect(heldAfter).toEqual(heldBefore);
+    expect(heldRes.body.results[0].status).toBe('accepted');
+    expect(await evidenceFor(acct.body.profileId)).toBe(2);
+  });
+
+  it('records a progress change once however many callers computed it from the same earlier state at once', async () => {
+    const g = await guest();
+    const row = {
+      objectiveId: 'QE1',
+      fromState: 'not_started' as const,
+      toState: 'learning' as const,
+      reasonCode: 'x',
+      trigger: 'merge',
+      paramsVersion: 'p',
+      at: new Date(),
+    };
+    await Promise.all(
+      Array.from({ length: 16 }, () => store().appendTransitions(g.profileId, [row])),
+    );
+    expect(await db.progressTransition.count({ where: { profileId: g.profileId } })).toBe(1);
+    // A later change from the new state is still recorded, and a stale repeat of the first is not.
+    await store().appendTransitions(g.profileId, [
+      { ...row, fromState: 'learning', toState: 'practising' },
+      row,
+    ]);
+    expect(
+      (
+        await db.progressTransition.findMany({
+          where: { profileId: g.profileId },
+          orderBy: { id: 'asc' },
+        })
+      ).map((t) => t.toState),
+    ).toEqual(['learning', 'practising']);
   });
 });
