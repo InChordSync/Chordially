@@ -263,7 +263,13 @@ export type ProgressResponse = z.infer<typeof ProgressResponse>;
 // ---------------------------------------------------------------- profiles and errors
 
 export const CreateProfileRequest = z.object({ deviceId: z.string().uuid() });
-export const RegisterDeviceRequest = z.object({ deviceId: z.string().uuid() }).strict();
+export const RegisterDeviceRequest = z
+  .object({
+    deviceId: z.string().uuid(),
+    /** Only for the audit trail: the device of this learner that the new one stands in for. Never grants anything. */
+    replacesDeviceId: z.string().uuid().optional(),
+  })
+  .strict();
 export const CreateProfileResponse = z.object({
   profileId: z.string().uuid(),
   token: z.string(),

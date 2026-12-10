@@ -15,12 +15,27 @@ export interface Profile {
 
 const isNetwork = (e: unknown) => !(e instanceof ApiError);
 
-export async function ensureDeviceId(store: LocalStore): Promise<string> {
-  const existing = await store.get<string>('deviceId');
-  if (existing) return existing;
-  const id = crypto.randomUUID();
-  await store.set('deviceId', id);
-  return id;
+/** This device's id. Created once, atomically, so concurrent starts (two tabs, a restarted app) always agree on it. */
+export const ensureDeviceId = (store: LocalStore): Promise<string> =>
+  store.getOrInit('deviceId', () => crypto.randomUUID());
+
+const queues = new WeakMap<object, Promise<unknown>>();
+/**
+ * Runs identity work (renewing a credential, creating a guest identity) one caller at a time, across tabs where the
+ * browser has Web Locks and within this page always. Two callers racing would each register the same device id and the
+ * loser would be forced onto a new identity for no reason.
+ */
+function exclusive<T>(store: LocalStore, work: () => Promise<T>): Promise<T> {
+  const run = () =>
+    typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request('chordially-device-identity', work)
+      : work();
+  const next = (queues.get(store) ?? Promise.resolve()).then(run, run);
+  queues.set(
+    store,
+    next.catch(() => undefined),
+  );
+  return next;
 }
 
 /** The stored guest credential, whether or not it has expired. */
@@ -73,11 +88,20 @@ export async function renewProfile(
  * A device id is never proof of ownership, so a device whose identity cannot be proven is not re-attached to its old
  * profile: it takes a new device id and a new profile, and its local answers are queued to upload again.
  */
-export async function ensureProfile(
+export function ensureProfile(
   store: LocalStore,
   api: ApiClient,
   deviceId: string,
   opts: { force?: boolean } = {},
+): Promise<Profile | undefined> {
+  return exclusive(store, () => ensureProfileNow(store, api, deviceId, opts));
+}
+
+async function ensureProfileNow(
+  store: LocalStore,
+  api: ApiClient,
+  deviceId: string,
+  opts: { force?: boolean },
 ): Promise<Profile | undefined> {
   if (!opts.force) {
     const existing = await getProfile(store);

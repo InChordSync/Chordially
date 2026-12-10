@@ -46,6 +46,22 @@ export class LocalStore {
   async get<T>(key: string): Promise<T | undefined> {
     return (await this.db.get('kv', key)) as T | undefined;
   }
+  /**
+   * The value for a key, creating it if there is none, in one transaction: two callers (two tabs, or one app starting
+   * twice) cannot each create a different value. Used for the device identity, which must never fork.
+   */
+  async getOrInit<T>(key: string, make: () => T): Promise<T> {
+    const tx = this.db.transaction('kv', 'readwrite');
+    const existing = (await tx.store.get(key)) as T | undefined;
+    if (existing !== undefined) {
+      await tx.done;
+      return existing;
+    }
+    const value = make();
+    await tx.store.put(value, key);
+    await tx.done;
+    return value;
+  }
   async set(key: string, value: unknown) {
     await this.db.put('kv', value, key);
   }

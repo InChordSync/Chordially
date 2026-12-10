@@ -457,6 +457,42 @@ describe('L3 a device unlinked from the account', () => {
   });
 });
 
+describe('L3 a reply that was lost before the device changed', () => {
+  it('settles the waiting row from the server’s own verdict, with no second record and no “not accepted” label', async () => {
+    const state = withAccounts();
+    state.accounts.enforceDevices = true;
+    const warmed = await warm(state);
+    const device = (await warmed.get<string>('deviceId')) as string;
+    await signedInBefore(state, warmed);
+    state.accounts.revokedDevices.add(device);
+    state.accounts.liveDevices.delete(device);
+    const id = await seedAnswer(warmed, 0);
+    // The server received it the first time (the reply was lost), and keeps the verdict it gave.
+    state.seen = new Set([id]);
+    state.verdict = () => ({
+      trust: 'P',
+      eligibility: 'eligible',
+      serverCorrect: true,
+      reasons: [],
+    });
+    await mount(state, '#/account', warmed);
+    await waitFor(async () => expect((await warmed.getEvidence(id))?.synced).toBe(1));
+    const row = (await warmed.getEvidence(id))!;
+    expect(row.rejectedReason).toBeUndefined();
+    expect(row.verification).toMatchObject({
+      trust: 'P',
+      eligibility: 'eligible',
+      serverCorrect: true,
+    });
+    expect(await warmed.allEvidence()).toHaveLength(1);
+    // Nothing was refused, so there is no unlinked notice and nothing to link again.
+    expect(state.accounts.refused).toEqual([]);
+    expect(
+      screen.queryByText(/This device was unlinked from your account/),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe('L3 a stable device identity', () => {
   it('keeps the device id, and the queued answers’ device, through registering, signing out and in, and token renewal', async () => {
     const user = userEvent.setup();

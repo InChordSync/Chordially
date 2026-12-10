@@ -255,8 +255,11 @@ export function makeFetch(state: FakeState) {
     }
     if (url === '/v1/evidence') {
       const body = JSON.parse(init?.body as string);
-      const refusal = (r: { deviceId: string }) =>
-        !acct?.enforceDevices || acct.liveDevices.has(r.deviceId)
+      // Evidence the server already holds is settled whatever device it names, as the real server does.
+      const refusal = (r: { deviceId: string; evidenceId?: string }) =>
+        !acct?.enforceDevices ||
+        acct.liveDevices.has(r.deviceId) ||
+        (r.evidenceId !== undefined && state.seen?.has(r.evidenceId))
           ? undefined
           : acct.revokedDevices.has(r.deviceId)
             ? 'device_revoked'

@@ -225,6 +225,41 @@ describe('client sync chaos tests (R0-J)', () => {
       ]),
     ).toEqual([{ evidenceId: 'a', rejectedReason: 'invalid_response' }]);
   });
+  it('settles a row from the server’s authoritative duplicate verdict, once, without parking or resending it', async () => {
+    const box = new FakeOutbox([rec(1)]);
+    const server = script([
+      (r) =>
+        response(
+          r.map((x) =>
+            ok(x.evidenceId, 'duplicate', {
+              trust: 'P',
+              eligibility: 'eligible',
+              reasons: [],
+              serverCorrect: true,
+            }),
+          ),
+        ),
+    ]);
+    const settled: Settlement[] = [];
+    const storage: OutboxStorage<Rec> = {
+      unsynced: (n) => box.unsynced(n),
+      async markSynced(results) {
+        settled.push(...results);
+        await box.markSynced(results);
+      },
+    };
+    expect(await syncOutbox(storage, server, { batchSize: 10 })).toBe('synced');
+    expect(settled).toEqual([
+      {
+        evidenceId: 'e1',
+        verification: { serverCorrect: true, trust: 'P', eligibility: 'eligible', reasons: [] },
+      },
+    ]);
+    expect(box.pending).toEqual([]);
+    expect(box.all.get('e1')?.reason).toBeUndefined();
+    expect(box.all.size).toBe(1);
+    expect(server.calls).toHaveLength(1);
+  });
   it('429 backs off without parking anything', async () => {
     const box = new FakeOutbox([rec(1)]);
     expect(await syncOutbox(box, script([httpError(429)]), { batchSize: 10 })).toBe('rate_limited');

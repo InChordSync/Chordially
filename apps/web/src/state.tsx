@@ -510,7 +510,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     if (!store || !hintRef.current) throw new Error('Sign in first');
     const id = crypto.randomUUID();
     // The account's own session registers the new device; nothing about the unlinked one is reused or revived.
-    await api.registerDevice(id);
+    await api.registerDevice(id, deviceRef.current);
     await store.restampUnsynced(id);
     deviceRef.current = id;
     setDeviceIssue(undefined);
