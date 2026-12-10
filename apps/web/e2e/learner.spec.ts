@@ -98,6 +98,7 @@ test.describe('learner journeys on the real API', () => {
 test.describe('responsive layouts', () => {
   for (const [name, width, height] of [
     ['desktop', 1360, 900],
+    ['compact', 1024, 768],
     ['tablet', 820, 1100],
     ['mobile', 390, 844],
   ] as const) {

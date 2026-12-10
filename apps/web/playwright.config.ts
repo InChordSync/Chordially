@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const API_PORT = 3101;
 const APP_PORT = 5175;
+/** The production build with its service worker, for the offline reload tests. */
+const BUILD_PORT = 4176;
 
 /**
  * Learner end-to-end tests run against the real API (in-memory store, the golden Quadratic Equations unit released
@@ -41,6 +43,13 @@ export default defineConfig({
       command: `pnpm exec vite --port ${APP_PORT} --strictPort`,
       url: `http://localhost:${APP_PORT}`,
       reuseExistingServer: !process.env['CI'],
+      env: { WEB_API_URL: `http://localhost:${API_PORT}` },
+    },
+    {
+      command: `pnpm exec vite build --outDir dist/e2e --emptyOutDir && pnpm exec vite preview --outDir dist/e2e --port ${BUILD_PORT} --strictPort`,
+      url: `http://localhost:${BUILD_PORT}`,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 180_000,
       env: { WEB_API_URL: `http://localhost:${API_PORT}` },
     },
   ],
