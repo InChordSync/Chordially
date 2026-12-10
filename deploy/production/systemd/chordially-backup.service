@@ -1,0 +1,16 @@
+# Installed as /etc/systemd/system/chordially-backup.service (needs sudo).
+[Unit]
+Description=Chordially daily database backup
+Requires=docker.service
+After=docker.service
+# The backups live on the external SSD: never write them to the root filesystem if it is not mounted.
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+User=assad
+Group=docker
+WorkingDirectory=/srv/data/stacks/chordially
+ExecStart=/srv/data/stacks/chordially/backup.sh
+Nice=10
+IOSchedulingClass=idle
