@@ -24,6 +24,7 @@ const rec = (over: Partial<NewRecord['evidence']> = {}): NewRecord => ({
     deviceSeq: 0,
     itemId: 'Q1.1',
     packVersion: '1',
+    releaseId: null,
     mode: 'practise',
     response: 'a',
     presentedAt: new Date(),
@@ -71,6 +72,19 @@ function contract(name: string, make: () => Store, enabled: boolean, close?: () 
       );
       expect(rows[0]?.batchSeq).toBe(rows[1]?.batchSeq);
       expect(rows[2]?.batchSeq).toBeGreaterThan(rows[1]?.batchSeq ?? 0);
+    });
+
+    it('simultaneous uploads of one record store it once and report the rest as duplicates, never an error', async () => {
+      const profile = randomUUID();
+      await store().createProfile(profile, randomUUID());
+      const r = rec();
+      const outcomes = await Promise.all(
+        Array.from({ length: 40 }, () => store().ingest(profile, randomUUID(), [r], new Date())),
+      );
+      expect(outcomes.flatMap((o) => o.inserted)).toEqual([r.evidence.evidenceId]);
+      expect(outcomes.flatMap((o) => o.duplicates)).toHaveLength(39);
+      expect(outcomes.flatMap((o) => o.conflicts)).toEqual([]);
+      expect(await store().listEvidence(profile)).toHaveLength(1);
     });
 
     it('tells a retry from a conflict by payload hash, and keeps the original', async () => {

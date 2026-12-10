@@ -58,3 +58,29 @@ jobs:
         with:
           name: release-checksums
           path: release-*.sha256
+
+  # The learner app in a real browser against the real API (in-memory store), including the production build's
+  # service worker. A separate job, so a browser problem never hides the result of the main checks.
+  learner-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build packages, content pack and API
+        run: pnpm --filter "./packages/*" run build && pnpm run content:build && pnpm --filter @chordially/api run build
+      - name: Install the browser
+        run: pnpm --filter @chordially/web exec playwright install --with-deps chromium
+      - name: Learner end-to-end tests
+        run: pnpm --filter @chordially/web run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: learner-e2e-traces
+          path: apps/web/test-results
+          retention-days: 7

@@ -34,7 +34,23 @@ export function serveContent(
 }
 
 /** A fake network. `online: false` makes every request fail, as it would offline. */
-export function makeFetch(state: { online: boolean; ingested: string[] }) {
+export interface FakeState {
+  online: boolean;
+  ingested: string[];
+  /** Every record body the app sent, as the server saw it. */
+  bodies?: Record<string, unknown>[];
+  /** What the server decides about a record: its own marking, trust and eligibility. */
+  verdict?: (record: Record<string, unknown>) => Record<string, unknown>;
+  /** A record id the server has already seen: it answers 'duplicate'. */
+  seen?: Set<string>;
+  /** The content hash the keys endpoint reports, when the server's keys are for other content than the pack. */
+  keysHash?: string;
+  /** Makes only the keys request fail, as it would on a flaky connection. */
+  failKeys?: boolean;
+  /** Objectives the server reports progress for. */
+  progress?: Record<string, unknown>[];
+}
+export function makeFetch(state: FakeState) {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (!state.online) throw new TypeError('offline');
@@ -46,22 +62,40 @@ export function makeFetch(state: { online: boolean; ingested: string[] }) {
         { profileId: 'p', token: 't', expiresAt: new Date(Date.now() + 1e9).toISOString() },
         201,
       );
-    if (url === '/v1/pack/keys')
-      return ok({ packVersion: manifest.packVersion, contentHash: manifest.contentHash, keys });
+    if (url === '/v1/pack/keys') {
+      if (state.failKeys) return ok({}, 503);
+      return ok({
+        packVersion: manifest.packVersion,
+        contentHash: state.keysHash ?? manifest.contentHash,
+        keys,
+      });
+    }
     if (url === '/v1/evidence') {
       const body = JSON.parse(init?.body as string);
       state.ingested.push(...body.records.map((r: { evidenceId: string }) => r.evidenceId));
+      state.bodies?.push(...body.records);
+      state.seen ??= new Set();
       return ok({
         batchId: 'b',
         receivedAt: new Date().toISOString(),
-        results: body.records.map((r: { evidenceId: string }) => ({
-          evidenceId: r.evidenceId,
-          status: 'accepted',
-        })),
+        results: body.records.map((r: { evidenceId: string }) => {
+          const duplicate = state.seen?.has(r.evidenceId);
+          state.seen?.add(r.evidenceId);
+          return {
+            evidenceId: r.evidenceId,
+            status: duplicate ? 'duplicate' : 'accepted',
+            ...(state.verdict?.(r as Record<string, unknown>) ?? {}),
+          };
+        }),
       });
     }
-    if (url === '/v1/progress')
-      return ok({ asOf: new Date().toISOString(), paramsVersion: 'x', objectives: [], counts: {} });
+    if (url === '/v1/progress') {
+      const objectives = state.progress ?? [];
+      const counts: Record<string, number> = {};
+      for (const o of objectives as { state: string }[])
+        counts[o.state] = (counts[o.state] ?? 0) + 1;
+      return ok({ asOf: new Date().toISOString(), paramsVersion: 'x', objectives, counts });
+    }
     return ok({}, 404);
   }) as unknown as typeof fetch;
 }

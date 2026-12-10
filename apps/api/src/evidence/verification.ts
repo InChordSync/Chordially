@@ -35,6 +35,8 @@ export interface VerifyInput {
   deviceRegisteredAt: Date;
   /** Set when this profile is sending records faster than the anomaly threshold. */
   volumeAnomaly: boolean;
+  /** Set when the answered item version differs from the live release's. The response is not about today's item. */
+  supersededItem?: boolean;
 }
 
 export interface Verification {
@@ -84,6 +86,7 @@ export function verifyEvidence(
   if (record.assisted) reasons.push('assisted');
   if (record.guessed) reasons.push('guessed');
   if (record.mode === 'learn') reasons.push('not_mastery_evidence');
+  if (input.supersededItem) reasons.push('superseded_item');
   if (input.volumeAnomaly) reasons.push('held_anomaly');
 
   const held = reasons.includes('held_anomaly');

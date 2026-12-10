@@ -13,6 +13,8 @@ export interface NewEvidence {
   deviceSeq: number;
   itemId: string;
   packVersion: string;
+  /** The release the record was answered under, when the device said (SAD: exact release association). */
+  releaseId: string | null;
   mode: ExperienceMode;
   response: string;
   presentedAt: Date;

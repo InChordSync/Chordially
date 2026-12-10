@@ -80,6 +80,34 @@ describe('planSettlement', () => {
       { evidenceId: 'c', rejectedReason: 'invalid_response' },
     ]);
   });
+  it("carries the server's own verdict (marking, trust, eligibility) with an accepted record", () => {
+    const plan = planSettlement(sent, [
+      ok('a', 'accepted', { serverCorrect: true, trust: 'P', eligibility: 'eligible' }),
+      ok('b', 'accepted', {
+        serverCorrect: false,
+        trust: 'X',
+        eligibility: 'excluded',
+        reasons: ['assisted'],
+      }),
+      ok('c', 'rejected_conflict', { reasonCode: 'conflict', serverCorrect: true }),
+    ]);
+    expect(plan).toEqual([
+      {
+        evidenceId: 'a',
+        verification: { serverCorrect: true, trust: 'P', eligibility: 'eligible' },
+      },
+      {
+        evidenceId: 'b',
+        verification: {
+          serverCorrect: false,
+          trust: 'X',
+          eligibility: 'excluded',
+          reasons: ['assisted'],
+        },
+      },
+      { evidenceId: 'c', rejectedReason: 'conflict' },
+    ]);
+  });
   it('keeps a retryable unknown item queued and parks a permanent one', () => {
     expect(
       planSettlement(sent, [
@@ -87,6 +115,14 @@ describe('planSettlement', () => {
         ok('b', 'unknown_item', { retryable: false }),
       ]),
     ).toEqual([{ evidenceId: 'b', rejectedReason: 'unknown_item' }]);
+  });
+  it('keeps a release mismatch the server says is retryable queued, and parks one that is final with its reason', () => {
+    expect(
+      planSettlement(sent, [
+        ok('a', 'release_mismatch', { retryable: true, reasonCode: 'release_not_live' }),
+        ok('b', 'release_mismatch', { retryable: false, reasonCode: 'unknown_release' }),
+      ]),
+    ).toEqual([{ evidenceId: 'b', rejectedReason: 'unknown_release' }]);
   });
   it('ignores results for records that were not sent, without an id, or repeated', () => {
     expect(

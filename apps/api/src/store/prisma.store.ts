@@ -1,6 +1,5 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-import type { Prisma } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import type {
   EligibilityStatus,
   ExperienceMode,
@@ -106,6 +105,25 @@ export class PrismaStore implements Store, OnModuleDestroy {
     records: NewRecord[],
     receivedAt: Date,
   ): Promise<IngestOutcome> {
+    // Two uploads of the same record can both find nothing and both insert; the loser's transaction fails on the
+    // primary key. Run it again: it now finds the winner's row and reports a duplicate (or a conflict), as it would
+    // have had it arrived a moment later.
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.ingestOnce(profileId, batchId, records, receivedAt);
+      } catch (e) {
+        const raced = e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+        if (!raced || attempt >= 3) throw e;
+      }
+    }
+  }
+
+  private ingestOnce(
+    profileId: string,
+    batchId: string,
+    records: NewRecord[],
+    receivedAt: Date,
+  ): Promise<IngestOutcome> {
     return this.db.$transaction(async (tx) => {
       const existing = await tx.evidence.findMany({
         where: { evidenceId: { in: records.map((r) => r.evidence.evidenceId) } },
@@ -165,6 +183,7 @@ export class PrismaStore implements Store, OnModuleDestroy {
         deviceSeq: r.deviceSeq,
         itemId: r.itemId,
         packVersion: r.packVersion,
+        releaseId: r.releaseId,
         mode: r.mode as ExperienceMode,
         response: r.response,
         presentedAt: r.presentedAt,
