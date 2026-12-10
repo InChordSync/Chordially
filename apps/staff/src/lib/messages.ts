@@ -134,3 +134,54 @@ export function consoleMessage(e: unknown): string {
   }
   return "Can't reach the server. Check your connection and try again.";
 }
+
+/** Why publication is not available, one plain sentence per reason code from the server's publication gate. */
+export function publishReasons(codes: string[]): string[] {
+  return codes.map((c) =>
+    c.startsWith('invalid_transition')
+      ? 'Only an approved version that has not been published can be published.'
+      : c === 'two_person_rule'
+        ? 'You wrote this version, or no one other than its author approved it, so someone else has to publish it.'
+        : (APPROVAL_REASON[c] ?? 'The server refused publication.'),
+  );
+}
+
+/** Plain words for refusals of publish, promote, withdraw and rollback. The server decides every one of them. */
+const RELEASE_REASON: Record<string, string> = {
+  pointer_moved:
+    'Someone changed this environment after you opened the page. It has been refreshed: check what is live now and try again.',
+  release_withdrawn: 'That release has been withdrawn, so it can no longer be served.',
+  release_not_on_staging:
+    'That release is no longer on staging. Only the release staging serves can be promoted.',
+  not_newer_than_production_use_rollback:
+    'Production already serves this release or a newer one. To go back, roll production back instead.',
+  not_older_than_production_use_promote:
+    'A rollback only goes back to an older release. Newer content reaches production by promotion from staging.',
+  already_live: 'That content is already live in this environment.',
+  production_unavailable:
+    'Production is not available on this deployment, so nothing can be promoted to it or rolled back there.',
+  two_person_rule: 'You wrote this content, so someone else has to put it in front of learners.',
+  release_sequence_taken_retry:
+    'Another release was created at the same moment. Nothing was changed: try again.',
+  state_changed: 'This version changed state while you were working. The page has been refreshed.',
+  pack_build_failed:
+    'The learner pack could not be built from this version, so it was not published.',
+};
+
+export function releaseMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    const reasons = e.title.split(',');
+    const known = reasons.find((r) => RELEASE_REASON[r]);
+    if (known) return RELEASE_REASON[known] as string;
+    if (e.status === 409 && reasons.some((r) => r.startsWith('invalid_transition')))
+      return 'This version has already moved on. The page has been refreshed.';
+    if (e.status === 409 && reasons.length)
+      return `Not published. ${publishReasons(reasons).join(' ')}`;
+    if (e.status === 403) return "You don't have permission to do that in this subject.";
+    if (e.status === 404) return 'That release or version no longer exists in this subject.';
+    if (e.status === 400) return e.fieldErrors[0]?.message ?? 'The request was not accepted.';
+    if (e.status === 429) return 'Too many requests. Wait a moment and try again.';
+    return 'The server could not complete the request. Nothing is assumed to have changed.';
+  }
+  return "Can't reach the server. Nothing is assumed to have changed: check your connection and try again.";
+}
