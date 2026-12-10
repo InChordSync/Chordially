@@ -52,9 +52,10 @@ export function planSettlement(
   const out: Settlement[] = [];
   for (const r of results) {
     if (r.evidenceId === null || !sentIds.has(r.evidenceId) || seen.has(r.evidenceId)) continue;
-    if (r.status === 'unknown_item' && r.retryable) continue;
+    if ((r.status === 'unknown_item' || r.status === 'release_mismatch') && r.retryable) continue;
     seen.add(r.evidenceId);
-    const rejected = isRejected(r) || r.status === 'unknown_item';
+    const rejected =
+      isRejected(r) || r.status === 'unknown_item' || r.status === 'release_mismatch';
     const verification: Verification = {
       ...(r.serverCorrect !== undefined ? { serverCorrect: r.serverCorrect } : {}),
       ...(r.trust ? { trust: r.trust } : {}),

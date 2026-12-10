@@ -3,7 +3,7 @@ import type { ItemKey, PackItem, PackManifest, PackUnit } from '@chordially/cont
 import { CONFIG } from '../common/tokens';
 import type { AppConfig } from '../config/config';
 import { ContentUnavailable, ReleaseServingService } from '../distribution/release-serving.service';
-import type { ServedRelease } from '../distribution/release-serving.service';
+import type { ServedRelease, Unavailable } from '../distribution/release-serving.service';
 
 /** The content the server marks and projects against: one verified release, read-only. */
 export class ActiveContent {
@@ -56,6 +56,23 @@ export class ContentRepository {
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(ReleaseServingService) private readonly serving: ReleaseServingService,
   ) {}
+
+  /** A specific release of the active unit, or why it cannot be used. Never a different release. */
+  async byRelease(releaseId: string): Promise<ActiveContent | { unavailable: Unavailable }> {
+    try {
+      return new ActiveContent(
+        await this.serving.serveRelease(
+          this.config.CONTENT_ENVIRONMENT,
+          this.config.ACTIVE_SUBJECT_ID,
+          this.config.ACTIVE_UNIT_ID,
+          releaseId,
+        ),
+      );
+    } catch (e) {
+      if (e instanceof ContentUnavailable) return { unavailable: e.code };
+      throw e;
+    }
+  }
 
   async active(): Promise<ActiveContent | null> {
     try {

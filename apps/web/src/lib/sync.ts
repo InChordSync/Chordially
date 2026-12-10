@@ -12,6 +12,7 @@ const toWire = ({
   misconceptionId: _m,
   synced: _s,
   rejectedReason: _r,
+  verification: _v,
   ...record
 }: LocalEvidence) => record;
 

@@ -8,6 +8,7 @@ import type { Clock } from '../common/clock';
 import { CLOCK, CONFIG, STORE } from '../common/tokens';
 import type { AppConfig } from '../config/config';
 import { ContentRepository } from '../content/content.repository';
+import type { ActiveContent } from '../content/content.repository';
 import { ProgressService } from '../progress/progress.service';
 import type { NewRecord, Store } from '../store/store';
 import { verifyEvidence } from './verification';
@@ -15,6 +16,30 @@ import type { VerificationSettings } from './verification';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
+
+type EarlierRelease = Awaited<ReturnType<ContentRepository['byRelease']>>;
+
+/**
+ * Why a release named by a record cannot mark it, or null when it can. Only releases of this unit that are not
+ * withdrawn and are not newer than the live one qualify, so a client cannot reach staged or unpublished content.
+ */
+function releaseRefusal(
+  found: EarlierRelease,
+  active: ActiveContent,
+  recent: boolean,
+): { reasonCode: string; retryable: boolean } | null {
+  if ('unavailable' in found) {
+    const code = found.unavailable;
+    if (code === 'release_withdrawn') return { reasonCode: 'release_withdrawn', retryable: false };
+    if (code === 'release_missing' || code === 'release_mismatch')
+      return { reasonCode: 'unknown_release', retryable: false };
+    return { reasonCode: 'release_unavailable', retryable: recent };
+  }
+  // Newer than the live release: the server may simply be behind (or have rolled back); wait rather than guess.
+  if (found.sequence > active.sequence)
+    return { reasonCode: 'release_not_live', retryable: recent };
+  return null;
+}
 
 export const payloadHash = (record: EvidenceRecord) => sha256Hex(canonical(record));
 
@@ -40,6 +65,13 @@ export class EvidenceService {
    * Ingestion (SAD §14.11.6). Every record gets its own outcome; one bad record never sinks the batch.
    * The server re-marks, verifies against server-observed facts, and appends. It never accepts a
    * server-owned field from the client (the record schema is strict).
+   *
+   * Release association (documented limits): a record that names a release (`releaseId`) is marked against exactly that
+   * release's answer key, never the live one, provided it is a non-withdrawn release of this unit no newer than the
+   * live one. Otherwise the result is `release_mismatch` with a reason code and `retryable`. An item whose version or
+   * key differs in the live release is stored and marked as answered, but excluded from mastery (`superseded_item`).
+   * Records without `releaseId` (clients that predate it) are marked against the live release. A release is not tied
+   * to the environment it was promoted to, so a staging-only release older than the live one can still be named.
    */
   async ingest(profileId: string, request: IngestRequest): Promise<IngestResponse> {
     const receivedAt = this.clock.now();
@@ -49,6 +81,8 @@ export class EvidenceService {
     const results: (IngestResult | null)[] = request.records.map(() => null);
     const toStore: { index: number; record: NewRecord }[] = [];
     const seen = new Map<string, string>();
+    // Releases other than the live one that records in this batch name, looked up once each.
+    const otherReleases = new Map<string, Awaited<ReturnType<ContentRepository['byRelease']>>>();
     const volumeAnomaly =
       (await this.store.countEvidenceSince(profileId, new Date(receivedAt.getTime() - HOUR_MS))) +
         request.records.length >
@@ -81,18 +115,61 @@ export class EvidenceService {
       }
       seen.set(record.evidenceId, hash);
 
-      const key = active?.key(record.itemId);
-      const release = active?.release(record.itemId);
-      if (!key || !release) {
-        const claimed = new Date(record.answeredAt).getTime();
+      const claimed = new Date(record.answeredAt).getTime();
+      const recent = receivedAt.getTime() - claimed < DAY_MS;
+      // A record is marked against the release it names, never against another one. Without a live release there is
+      // nothing to compare with, and the record waits.
+      let content: ActiveContent | null = active;
+      if (active && record.releaseId && record.releaseId !== active.releaseId) {
+        let found = otherReleases.get(record.releaseId);
+        if (!found) {
+          found = await this.content.byRelease(record.releaseId);
+          otherReleases.set(record.releaseId, found);
+        }
+        const refusal = releaseRefusal(found, active, recent);
+        if (refusal) {
+          results[index] = {
+            evidenceId: record.evidenceId,
+            status: 'release_mismatch',
+            ...refusal,
+          };
+          continue;
+        }
+        content = found as ActiveContent;
+      }
+      if (content && record.releaseId && content.manifest.packVersion !== record.packVersion) {
         results[index] = {
           evidenceId: record.evidenceId,
-          status: 'unknown_item',
-          reasonCode: 'unknown_item',
-          retryable: receivedAt.getTime() - claimed < DAY_MS,
+          status: 'release_mismatch',
+          reasonCode: 'pack_version_mismatch',
+          retryable: false,
         };
         continue;
       }
+      const key = content?.key(record.itemId);
+      const release = content?.release(record.itemId);
+      if (!content || !key || !release) {
+        // An item that is not in a release the learner named is a different item version, not a late arrival.
+        results[index] =
+          content && content !== active
+            ? {
+                evidenceId: record.evidenceId,
+                status: 'release_mismatch',
+                reasonCode: 'item_not_in_release',
+                retryable: false,
+              }
+            : {
+                evidenceId: record.evidenceId,
+                status: 'unknown_item',
+                reasonCode: 'unknown_item',
+                retryable: recent,
+              };
+        continue;
+      }
+      // The answered item version differs from the live one when the item or its answer key is not identical there.
+      const version = (c: ActiveContent | null) =>
+        canonical([c?.item(record.itemId), c?.key(record.itemId)]);
+      const supersededItem = content !== active && version(content) !== version(active);
       const deviceRegisteredAt = await this.store.deviceRegisteredAt(profileId, record.deviceId);
       if (!deviceRegisteredAt) {
         results[index] = {
@@ -119,6 +196,7 @@ export class EvidenceService {
           itemWithdrawn: release.withdrawn,
           deviceRegisteredAt,
           volumeAnomaly,
+          supersededItem,
         },
         this.settings,
       );
@@ -132,6 +210,7 @@ export class EvidenceService {
             deviceSeq: record.deviceSeq,
             itemId: record.itemId,
             packVersion: record.packVersion,
+            releaseId: record.releaseId ?? null,
             mode: record.mode,
             response: record.response,
             presentedAt: new Date(record.presentedAt),

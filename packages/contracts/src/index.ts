@@ -156,6 +156,12 @@ export const EvidenceRecord = z
     deviceSeq: z.number().int().nonnegative(),
     itemId: Id,
     packVersion: z.string().max(64),
+    /**
+     * The release the learner's pack came from (the manifest's `release.id`). The server marks against exactly this
+     * release, and only when it is one it may serve; it never picks a different release's answer key. Absent only from
+     * clients that predate it, whose records are marked against the live release as before.
+     */
+    releaseId: z.string().uuid().optional(),
     mode: ExperienceMode,
     /** The learner's response: a choice id, or the text typed for a numeric item. */
     response: z.string().max(100),
@@ -193,6 +199,8 @@ export const IngestStatus = z.enum([
   'rejected_conflict',
   'rejected_malformed',
   'unknown_item',
+  /** The release the record names cannot be used to mark it. See `reasonCode` and `retryable`. */
+  'release_mismatch',
 ]);
 export type IngestStatus = z.infer<typeof IngestStatus>;
 
@@ -201,7 +209,7 @@ export const IngestResult = z.object({
   evidenceId: z.string().nullable(),
   status: IngestStatus,
   reasonCode: z.string().optional(),
-  /** For unknown_item: the device should keep the record queued and retry. */
+  /** For unknown_item and release_mismatch: the device should keep the record queued and retry. */
   retryable: z.boolean().optional(),
   trust: TrustLevel.optional(),
   eligibility: EligibilityStatus.optional(),

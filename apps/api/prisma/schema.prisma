@@ -54,6 +54,8 @@ model Evidence {
   deviceSeq       Int
   itemId          String
   packVersion     String
+  /// The release the learner's pack came from, when the device reported it. Not a key: releases are never deleted.
+  releaseId       String?                @db.Uuid
   mode            String
   response        String
   presentedAt     DateTime

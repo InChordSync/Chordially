@@ -211,6 +211,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
           deviceSeq: await store.nextSeq(),
           itemId: input.itemId,
           packVersion: pack.manifest.packVersion,
+          // The release this pack came from: the server marks against exactly this one, never a different release.
+          ...(pack.manifest.release ? { releaseId: pack.manifest.release.id } : {}),
           mode: input.mode,
           response: input.response,
           assisted: input.assisted,
