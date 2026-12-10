@@ -197,7 +197,6 @@ describe('L3 a session that has ended', () => {
     expect(
       await screen.findByText(/Sign in as learner@example.test to continue/),
     ).toBeInTheDocument();
-    delete state.accounts.endSessions;
     await user.type(screen.getByLabelText('Email'), EMAIL);
     await user.type(screen.getByLabelText('Password'), PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
