@@ -1,6 +1,6 @@
 import type { NewAudit } from '../platform/platform.store';
 import type { VersionState } from './rules';
-import { ReleaseConflict } from './content.store';
+import { ReleaseConflict, unmetExpectation } from './content.store';
 import type {
   BlindSolveRecord,
   ContentStore,
@@ -78,6 +78,7 @@ export class MemoryContentStore implements ContentStore {
     this.guard(id, guard);
     if (v.state !== from) return false;
     this.checkSequence(change.release);
+    this.checkExpectations(change);
     this.versions.set(id, { ...v, ...patch, state: to });
     this.commit({ ...change, pointers: change.pointers ?? [] });
     await this.audits(change.audits);
@@ -193,8 +194,17 @@ export class MemoryContentStore implements ContentStore {
     for (const p of change.pointers)
       this.pointers.set(`${p.subjectId}/${p.unitId}/${p.environment}`, { ...p });
   }
+  private checkExpectations(change: Pick<ReleaseChange, 'expect' | 'liveReleaseIds'>) {
+    const unmet = unmetExpectation(
+      change,
+      (e) => this.pointers.get(`${e.subjectId}/${e.unitId}/${e.environment}`)?.releaseId ?? null,
+      (id) => !this.releases.get(id) || this.releases.get(id)?.withdrawnAt != null,
+    );
+    if (unmet) throw unmet;
+  }
   async applyReleaseChange(change: ReleaseChange) {
     this.checkSequence(change.release);
+    this.checkExpectations(change);
     this.commit(change);
     await this.audits(change.audits);
   }

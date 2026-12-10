@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -64,8 +65,15 @@ const FindingChange = z
 const Note = z
   .object({ source: z.enum(['human', 'ai']), text: z.string().trim().min(1).max(4000) })
   .strict();
+/** What the caller saw live: given, the change is refused with `pointer_moved` if it no longer holds. */
+const Expected = z.string().uuid().nullable().optional();
 const Promote = z
-  .object({ unitId: z.string().min(1).max(128), releaseId: z.string().uuid(), reason: Reason })
+  .object({
+    unitId: z.string().min(1).max(128),
+    releaseId: z.string().uuid(),
+    reason: Reason,
+    expectedProductionReleaseId: Expected,
+  })
   .strict();
 const Rollback = z
   .object({
@@ -73,6 +81,7 @@ const Rollback = z
     environment: z.enum(['staging', 'production']),
     releaseId: z.string().uuid(),
     reason: Reason,
+    expectedReleaseId: Expected,
   })
   .strict();
 
@@ -396,6 +405,35 @@ export class StudioController {
     return this.lifecycle.releases(subjectId);
   }
 
+  /** Pointer moves of one unit from the audit log: environment, from, to, cause, actor id and reason. */
+  @Get('releases/history')
+  @Requires('content.read')
+  history(
+    @Param('subjectId') subjectId: string,
+    @Query('unitId') unitId: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const u = parse(z.string().min(1).max(128), unitId);
+    res.setHeader('Cache-Control', 'no-store');
+    return this.lifecycle.history(subjectId, u);
+  }
+
+  /**
+   * Whether the caller could publish the version now and, if not, why; its releases and what each environment serves.
+   * Advisory only: publish re-checks it all under the version's lock.
+   */
+  @Get('versions/:id/publication')
+  @Requires('content.read')
+  publication(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.lifecycle.publication(subjectId, actor(req), id);
+  }
+
   @Post('promote')
   @HttpCode(204)
   @Requires('content.publish')
@@ -405,7 +443,14 @@ export class StudioController {
     @Req() req: StaffRequest,
   ) {
     const b = parse(Promote, body);
-    await this.lifecycle.promote(subjectId, actor(req), b.unitId, b.releaseId, b.reason);
+    await this.lifecycle.promote(
+      subjectId,
+      actor(req),
+      b.unitId,
+      b.releaseId,
+      b.reason,
+      b.expectedProductionReleaseId,
+    );
   }
 
   @Post('rollback')
@@ -420,6 +465,7 @@ export class StudioController {
       b.environment,
       b.releaseId,
       b.reason,
+      b.expectedReleaseId,
     );
   }
 }

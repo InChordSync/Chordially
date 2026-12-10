@@ -18,6 +18,11 @@ const schema = z
       ),
     /** Which environment's release pointer this deployment serves to learners. Never taken from a request. */
     CONTENT_ENVIRONMENT: z.enum(['staging', 'production']).default('production'),
+    /**
+     * Whether a production deployment serves the production pointer, so Studio may promote to it or roll it back.
+     * `disabled` refuses both on the server and Studio shows production as unavailable.
+     */
+    CONTENT_PRODUCTION_RELEASES: z.enum(['enabled', 'disabled']).default('enabled'),
     /** The unit the R0 learner app serves and marks against. */
     ACTIVE_SUBJECT_ID: z.string().min(1).default('mathematics'),
     ACTIVE_UNIT_ID: z.string().min(1).default('mathematics.quadratic-equations'),
