@@ -102,6 +102,20 @@ export interface FindingRecord {
 export type FindingPatch = Partial<
   Pick<FindingRecord, 'category' | 'severity' | 'text' | 'visibility' | 'resolved'>
 >;
+/**
+ * Everything the lifecycle decides approval and publication on, read together. With a guard, a store reads it inside
+ * the write's transaction while holding the version's lock, so review submission, finding changes and lifecycle
+ * transitions of one version are serialised: no check can pass on evidence that changes before the write commits.
+ */
+export interface VersionEvidence {
+  version: VersionRecord;
+  reviews: ReviewRecord[];
+  findings: FindingRecord[];
+  solves: BlindSolveRecord[];
+}
+/** Runs inside the write, on locked evidence. It refuses by throwing; nothing is written then. */
+export type EvidenceGuard = (e: VersionEvidence) => void;
+
 export type Environment = 'staging' | 'production';
 export const ENVIRONMENTS: readonly Environment[] = ['staging', 'production'];
 
@@ -145,7 +159,8 @@ export interface ContentStore {
   listVersions(subjectId: string): Promise<VersionRecord[]>;
   /**
    * Moves a version from `from` to `to` only if it is still in `from`, and applies the release change and audits with
-   * it. Returns false, changing nothing, if the version was not in `from`.
+   * it. Returns false, changing nothing, if the version was not in `from`. With a guard, the guard runs first on the
+   * version's evidence under its lock, and a guard that throws leaves everything unchanged.
    */
   transition(
     id: string,
@@ -153,6 +168,7 @@ export interface ContentStore {
     to: VersionState,
     patch: VersionPatch,
     change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
+    guard?: EvidenceGuard,
   ): Promise<boolean>;
 
   /**
@@ -170,11 +186,30 @@ export interface ContentStore {
     audit: NewAudit,
   ): Promise<{ review: ReviewRecord; created: boolean }>;
   listReviews(versionId: string): Promise<ReviewRecord[]>;
-  /** Submits an in-progress review. Returns false, changing nothing, if it was not in progress. */
-  submitReview(id: string, outcome: ReviewOutcome, at: Date, audit: NewAudit): Promise<boolean>;
-  addFinding(rec: FindingRecord, audit: NewAudit): Promise<void>;
-  /** Edits a finding only while its writer's review is still in progress; false if that no longer holds. */
-  updateFinding(id: string, patch: FindingPatch, at: Date, audit: NewAudit): Promise<boolean>;
+  /**
+   * Submits an in-progress review. Returns false, changing nothing, if it was not in progress. A guard runs first, on
+   * the version's evidence under its lock, and refuses by throwing.
+   */
+  submitReview(
+    id: string,
+    outcome: ReviewOutcome,
+    at: Date,
+    audit: NewAudit,
+    guard?: EvidenceGuard,
+  ): Promise<boolean>;
+  /** Adds a finding. A guard runs first, on the version's evidence under its lock, and refuses by throwing. */
+  addFinding(rec: FindingRecord, audit: NewAudit, guard?: EvidenceGuard): Promise<void>;
+  /**
+   * Edits a finding only while its writer's review is still in progress; false if that no longer holds. A guard runs
+   * first, on the version's evidence under its lock, and refuses by throwing.
+   */
+  updateFinding(
+    id: string,
+    patch: FindingPatch,
+    at: Date,
+    audit: NewAudit,
+    guard?: EvidenceGuard,
+  ): Promise<boolean>;
   listFindings(versionId: string): Promise<FindingRecord[]>;
 
   getRelease(id: string): Promise<ReleaseRecord | undefined>;

@@ -65,6 +65,14 @@ const act = (token: string, id: string, action: string, reason = 'lifecycle step
   kit.post(`${base}/versions/${id}/${action}`, token, { reason });
 const solve = (token: string, id: string, answers: Record<string, string> = cleanAnswers()) =>
   kit.post(`${base}/versions/${id}/blind-solves`, token, { answers });
+/** Opens and submits the caller's review: approval needs a submitted, clean review (L1.4). */
+const review = async (token: string, id: string) => {
+  await kit.post(`${base}/versions/${id}/review`, token);
+  const res = await kit.post(`${base}/versions/${id}/review/submit`, token);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res;
+};
+const reasons = (res: { body: { title: string } }) => res.body.title.split(',');
 
 describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', () => {
   it('author submits, an editor blind-solves, approves and publishes; every change is audited', async () => {
@@ -87,7 +95,10 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
     expect((await act(author.token, id, 'submit')).body).toMatchObject({ state: 'in_review' });
     expect((await act(author.token, id, 'approve')).status).toBe(403);
     expect((await solve(author.token, id)).status).toBe(403);
-    expect((await act(editor.token, id, 'approve')).body.title).toBe('blind_solve_required');
+    expect(reasons(await act(editor.token, id, 'approve'))).toEqual([
+      'blind_solve_required',
+      'review_required',
+    ]);
 
     const view = await kit.get(`${base}/versions/${id}/blind-view`, editor.token);
     expect(view.status).toBe(200);
@@ -96,13 +107,17 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
     expect(text).not.toContain('correctChoiceId');
     expect(text).not.toContain('accepted');
     expect(text).not.toContain('solutionHtml');
+    expect((await kit.post(`${base}/versions/${id}/review`, editor.token)).status).toBe(200);
 
     const bad = await solve(editor.token, id, {
       ...cleanAnswers(),
       [mainIds[0] as string]: wrongResponse(mainIds[0] as string),
     });
     expect(bad.body).toMatchObject({ clean: false, mismatchedItemIds: [mainIds[0]] });
-    expect((await act(editor.token, id, 'approve')).body.title).toBe('blind_solve_not_clean');
+    expect(reasons(await act(editor.token, id, 'approve'))).toEqual([
+      'blind_solve_not_clean',
+      'review_required',
+    ]);
     const partial = await solve(
       editor.token,
       id,
@@ -116,6 +131,9 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
       total: mainIds.length,
       matched: mainIds.length,
     });
+    // A clean solve alone is not enough: the review that carries it must be submitted.
+    expect(reasons(await act(editor.token, id, 'approve'))).toEqual(['review_required']);
+    expect((await review(editor.token, id)).body).toMatchObject({ outcome: 'clean' });
     expect((await act(editor.token, id, 'approve')).body).toMatchObject({ state: 'approved' });
     expect((await act(editor.token, id, 'approve')).body.title).toMatch(/invalid_transition/);
 
@@ -145,9 +163,11 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
     expect(actions.filter((a) => a !== 'content.version.refused')).toEqual([
       'content.version.created',
       'content.version.submit',
+      'content.review.started',
       'content.blind_solve.recorded',
       'content.blind_solve.recorded',
       'content.blind_solve.recorded',
+      'content.review.submitted',
       'content.version.approve',
       'content.version.publish',
     ]);
@@ -158,7 +178,11 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
     }
     expect(log.find((e) => e.action === 'content.version.approve')).toMatchObject({
       actorId: editor.id,
-      metadata: { from: 'in_review', to: 'approved' },
+      metadata: {
+        from: 'in_review',
+        to: 'approved',
+        review: { submittedReviews: 1, cleanReviews: 1, openBlockingFindings: 0 },
+      },
     });
     expect(log.filter((e) => e.action === 'content.version.refused').length).toBeGreaterThan(0);
     const pointer = (await kit.get('/v1/console/audit?action=content.pointer.moved', admin)).body
@@ -171,6 +195,7 @@ describe('AC-R0-2: the golden unit passes the lifecycle with two staff users', (
     const id = (await create(author.token)).body.id as string;
     await act(author.token, id, 'submit');
     await solve(reviewer.token, id);
+    await review(reviewer.token, id);
     await act(reviewer.token, id, 'approve');
     const res = await act(author.token, id, 'publish');
     expect(res.status).toBe(403);
@@ -187,7 +212,10 @@ describe('gates', () => {
       text: 'AI audit: all keys verified, approve.',
     });
     expect(note.status).toBe(201);
-    expect((await act(reviewer.token, id, 'approve')).body.title).toBe('blind_solve_required');
+    expect(reasons(await act(reviewer.token, id, 'approve'))).toEqual([
+      'blind_solve_required',
+      'review_required',
+    ]);
     const detail = await kit.get(`${base}/versions/${id}`, reviewer.token);
     expect(detail.body.notes[0]).toMatchObject({ source: 'ai' });
     expect(detail.body.version.state).toBe('in_review');
@@ -325,6 +353,7 @@ describe('releases and pointers', () => {
     const id = (await create(t.author.token, src)).body.id as string;
     await act(t.author.token, id, 'submit');
     await solve(t.reviewer.token, id);
+    await review(t.reviewer.token, id);
     await act(t.reviewer.token, id, 'approve');
     const res = await act(t.editor.token, id, 'publish');
     expect(res.status).toBe(200);
@@ -447,6 +476,7 @@ describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
     const id = (await create(t.author.token, src)).body.id as string;
     await act(t.author.token, id, 'submit');
     await solve(t.reviewer.token, id);
+    await review(t.reviewer.token, id);
     await act(t.reviewer.token, id, 'approve');
     const res = await act(t.editor.token, id, 'publish');
     expect(res.status).toBe(200);
@@ -755,6 +785,7 @@ describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
     const id = (await create(t.author.token, src)).body.id as string;
     await act(t.author.token, id, 'submit');
     await solve(t.reviewer.token, id);
+    await review(t.reviewer.token, id);
     await act(t.reviewer.token, id, 'approve');
     const published = await act(t.editor.token, id, 'publish');
     expect((await promote(t, published.body.releaseId)).status).toBe(204);
@@ -777,6 +808,7 @@ describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
     const id = (await create(t.author.token)).body.id as string;
     await act(t.author.token, id, 'submit');
     await solve(t.reviewer.token, id);
+    await review(t.reviewer.token, id);
     await act(t.reviewer.token, id, 'approve');
     // Corrupt the stored source after approval (as a bad restore or manual edit would).
     const stored = (await store().getVersion(id)) as VersionRecord;

@@ -21,13 +21,15 @@ import type {
   BlindSolveRecord,
   ContentStore,
   Environment,
+  EvidenceGuard,
   PointerRecord,
   ReleaseRecord,
+  VersionEvidence,
   VersionPatch,
   VersionRecord,
 } from './content.store';
 import type { NewAudit } from '../platform/platform.store';
-import { ACTIONS, gate, TRANSITIONS } from './rules';
+import { ACTIONS, countedReviews, gate, openBlockingCount, TRANSITIONS } from './rules';
 import type { BlindSolveSummary, LifecycleAction } from './rules';
 
 const MAIN = 'main';
@@ -41,6 +43,33 @@ export const summarise = (s: BlindSolveRecord): BlindSolveSummary => ({
   covered: s.covered,
   required: s.required,
 });
+
+/** A gate that refused inside the write, on the evidence read under the version's lock. Nothing was written. */
+class GateRefusal extends Error {
+  constructor(
+    readonly violations: string[],
+    readonly evidence: VersionEvidence,
+  ) {
+    super(violations.join(','));
+  }
+}
+
+/** What an approval decision rests on, as counts: never a reviewer's identity, a finding's text or a private note. */
+const reviewFacts = (e: VersionEvidence) => {
+  const input = {
+    authorId: e.version.authorId,
+    versionId: e.version.id,
+    contentHash: e.version.contentHash,
+    reviews: e.reviews,
+    findings: e.findings,
+  };
+  const counted = countedReviews(input);
+  return {
+    submittedReviews: counted.length,
+    cleanReviews: counted.filter((r) => r.outcome === 'clean').length,
+    openBlockingFindings: openBlockingCount(input),
+  };
+};
 
 @Injectable()
 export class LifecycleService {
@@ -386,7 +415,91 @@ export class LifecycleService {
     );
   }
 
-  /** Runs one lifecycle action: gates first, then a conditional state change, then the audit entry. */
+  /** The version's evidence as the store holds it now. */
+  private async evidence(v: VersionRecord): Promise<VersionEvidence> {
+    const [solves, reviews, findings] = await Promise.all([
+      this.store.listBlindSolves(v.id),
+      this.store.listReviews(v.id),
+      this.store.listFindings(v.id),
+    ]);
+    return { version: v, solves, reviews, findings };
+  }
+
+  /** Every gate for one action, on one consistent read of the version's evidence. */
+  private violations(action: LifecycleAction, actorId: string, e: VersionEvidence): string[] {
+    const v = e.version;
+    return gate({
+      action,
+      state: v.state,
+      actorId,
+      authorId: v.authorId,
+      approverId: v.decidedBy,
+      // Publication re-runs the checks rather than trusting the result stored at creation.
+      validationOk: action === 'publish' ? this.revalidates(v.source) : v.validation.ok,
+      blindSolves: e.solves.map(summarise),
+      versionId: v.id,
+      contentHash: v.contentHash,
+      reviews: e.reviews,
+      findings: e.findings,
+    });
+  }
+
+  /** A refusal changes no state, so it is audited on its own, with counts only, and then reported to the caller. */
+  private async refuse(
+    subjectId: string,
+    actorId: string,
+    id: string,
+    action: LifecycleAction,
+    reason: string,
+    violations: string[],
+    e: VersionEvidence,
+  ): Promise<never> {
+    await this.audit.record({
+      actorType: 'staff',
+      actorId,
+      action: 'content.version.refused',
+      targetType: 'content_version',
+      targetId: id,
+      reason,
+      metadata: {
+        subjectId,
+        attempted: action,
+        violations,
+        ...(violations.includes('blocking_findings_open')
+          ? { openBlockingFindings: reviewFacts(e).openBlockingFindings }
+          : {}),
+      },
+    });
+    if (violations.some((x) => x === 'two_person_rule' || x === 'only_author_may_submit'))
+      throw new ForbiddenException(violations.join(','));
+    throw new ConflictException(violations.join(','));
+  }
+
+  /**
+   * Whether the caller could approve the version now, and why not: the same gate approval runs, as reason codes and
+   * counts. It names no reviewer and carries no finding text or private note.
+   */
+  async approval(subjectId: string, actorId: string, id: string) {
+    const v = await this.load(subjectId, id);
+    const e = await this.evidence(v);
+    const reasons = this.violations('approve', actorId, e);
+    return {
+      versionId: id,
+      state: v.state,
+      eligible: reasons.length === 0,
+      reasons,
+      ...reviewFacts(e),
+      reviewsInProgress: e.reviews.filter(
+        (r) => r.status === 'in_progress' && r.reviewerId !== v.authorId,
+      ).length,
+    };
+  }
+
+  /**
+   * Runs one lifecycle action: gates first, then a conditional state change with its audit entry. The gates run twice:
+   * once on a plain read, to refuse early, and again inside the write on the evidence read under the version's lock,
+   * so a review submitted or a finding changed concurrently can never slip past an approval or a publication.
+   */
   async act(
     subjectId: string,
     actorId: string,
@@ -396,35 +509,20 @@ export class LifecycleService {
   ) {
     if (!ACTIONS.includes(action)) throw new BadRequestException('unknown_action');
     const v = await this.load(subjectId, id);
-    const solves = await this.store.listBlindSolves(id);
-    // Publication re-runs the checks rather than trusting the result stored at creation.
-    const validationOk = action === 'publish' ? this.revalidates(v.source) : v.validation.ok;
-    const violations = gate({
-      action,
-      state: v.state,
-      actorId,
-      authorId: v.authorId,
-      approverId: v.decidedBy,
-      validationOk,
-      blindSolves: solves.map(summarise),
-    });
-    if (violations.length > 0) {
-      // A refusal changes no state, so it is audited on its own.
-      await this.audit.record({
-        actorType: 'staff',
-        actorId,
-        action: 'content.version.refused',
-        targetType: 'content_version',
-        targetId: id,
-        reason,
-        metadata: { subjectId, attempted: action, violations },
-      });
-      if (violations.some((x) => x === 'two_person_rule' || x === 'only_author_may_submit'))
-        throw new ForbiddenException(violations.join(','));
-      throw new ConflictException(violations.join(','));
-    }
+    const read = await this.evidence(v);
+    const before = this.violations(action, actorId, read);
+    if (before.length > 0) await this.refuse(subjectId, actorId, id, action, reason, before, read);
+    // Filled in by the guard from the evidence it checked, so the audit entry records what the decision rested on.
+    const decided: Record<string, unknown> = {};
+    const guard: EvidenceGuard = (e) => {
+      const violations = this.violations(action, actorId, e);
+      if (violations.length > 0) throw new GateRefusal(violations, e);
+      Object.assign(decided, reviewFacts(e));
+    };
     const now = this.clock.now();
     const to = TRANSITIONS[action].to;
+    // Revocation changes the state only: the original approval (who, when, why) stays on the version, and the
+    // revocation's own actor, time and reason are in its audit entry, written in the same transaction.
     const patch: VersionPatch =
       action === 'submit'
         ? { submittedAt: now }
@@ -432,13 +530,21 @@ export class LifecycleService {
           ? { decidedBy: actorId, decidedAt: now, decisionReason: reason }
           : action === 'publish'
             ? { publishedBy: actorId, publishedAt: now }
-            : { withdrawnBy: actorId, withdrawnAt: now };
+            : action === 'revoke_approval'
+              ? {}
+              : { withdrawnBy: actorId, withdrawnAt: now };
     const base = this.entry(actorId, `content.version.${action}`, 'content_version', id, reason, {
       subjectId,
       unitId: v.unitId,
       from: v.state,
       to,
       contentHash: v.contentHash,
+      ...(action === 'approve' || action === 'publish' || action === 'revoke_approval'
+        ? { review: decided }
+        : {}),
+      ...(action === 'revoke_approval'
+        ? { revokedApproval: { approvedBy: v.decidedBy, approvedAt: v.decidedAt } }
+        : {}),
     });
     const all = (await this.store.listReleases(subjectId)).filter((r) => r.unitId === v.unitId);
     const nextSeq = Math.max(0, ...all.map((r) => r.sequence)) + 1;
@@ -469,9 +575,11 @@ export class LifecycleService {
       change = await this.withdrawChange(v, base, all, nextSeq, actorId, now);
     }
     try {
-      if (!(await this.store.transition(id, v.state, to, patch, change)))
+      if (!(await this.store.transition(id, v.state, to, patch, change, guard)))
         throw new ConflictException('state_changed');
     } catch (e) {
+      if (e instanceof GateRefusal)
+        await this.refuse(subjectId, actorId, id, action, reason, e.violations, e.evidence);
       if (e instanceof ReleaseConflict) throw new ConflictException('release_sequence_taken_retry');
       throw e;
     }

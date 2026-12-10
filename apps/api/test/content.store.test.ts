@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryContentStore } from '../src/lifecycle/memory.content.store';
 import { PrismaContentStore } from '../src/lifecycle/prisma.content.store';
-import type { ContentStore, ReleaseRecord, VersionRecord } from '../src/lifecycle/content.store';
+import type {
+  ContentStore,
+  ReleaseRecord,
+  VersionEvidence,
+  VersionRecord,
+} from '../src/lifecycle/content.store';
 import type { NewAudit } from '../src/platform/platform.store';
 
 const url = process.env['TEST_DATABASE_URL'];
@@ -298,6 +303,112 @@ function contract(
       });
       expect((await store.getRelease(rel.id))?.withdrawnAt).toBeInstanceOf(Date);
       expect((await store.getPointer(v.subjectId, 'u', 'production'))?.releaseId).toBeNull();
+    });
+
+    describe('evidence guards (L1.4)', () => {
+      const review = (versionId: string, reviewerId: string) => ({
+        id: randomUUID(),
+        versionId,
+        reviewerId,
+        contentHash: 'h',
+        status: 'in_progress' as const,
+        outcome: null,
+        startedAt: new Date(),
+        submittedAt: null,
+      });
+      const finding = (versionId: string, reviewerId: string) => ({
+        id: randomUUID(),
+        versionId,
+        reviewerId,
+        locationKind: 'item' as const,
+        locationId: 'Q1',
+        category: 'accuracy' as const,
+        severity: 'blocking' as const,
+        text: 'guarded',
+        visibility: 'author' as const,
+        resolved: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const refuse = () => {
+        throw new Error('refused by guard');
+      };
+
+      it('gives a guard the version’s own evidence only, read with the write', async () => {
+        const v = version({ state: 'in_review' });
+        const other = version({ state: 'in_review', subjectId: v.subjectId });
+        await store.createVersion(v, audit());
+        await store.createVersion(other, audit());
+        const r = await store.startReview(review(v.id, 'r1'), audit());
+        await store.startReview(review(other.id, 'r1'), audit());
+        await store.addFinding(finding(v.id, 'r1'), audit());
+        await store.addFinding(finding(other.id, 'r1'), audit());
+        await store.submitReview(r.review.id, 'changes_requested', new Date(), audit());
+        let seen: VersionEvidence | undefined;
+        expect(
+          await store.transition(
+            v.id,
+            'in_review',
+            'approved',
+            {},
+            { audits: [audit()] },
+            (e) => (seen = e),
+          ),
+        ).toBe(true);
+        expect(seen?.version).toMatchObject({ id: v.id, state: 'in_review' });
+        expect(seen?.reviews.map((x) => [x.versionId, x.status])).toEqual([[v.id, 'submitted']]);
+        expect(seen?.findings.map((f) => f.versionId)).toEqual([v.id]);
+      });
+
+      it('a refusing guard leaves no state change, release, pointer, review or finding behind', async () => {
+        const v = version({ state: 'approved' });
+        await store.createVersion(v, audit());
+        await expect(
+          store.transition(
+            v.id,
+            'approved',
+            'published',
+            { publishedBy: 'p', publishedAt: new Date() },
+            {
+              release: release(v, 1),
+              pointers: [
+                {
+                  subjectId: v.subjectId,
+                  unitId: 'u',
+                  environment: 'staging',
+                  releaseId: null,
+                  updatedAt: new Date(),
+                  updatedBy: 'p',
+                },
+              ],
+              audits: [audit()],
+            },
+            refuse,
+          ),
+        ).rejects.toThrow('refused by guard');
+        expect((await store.getVersion(v.id))?.state).toBe('approved');
+        expect(await store.listReleases(v.subjectId)).toEqual([]);
+        expect(await store.getPointer(v.subjectId, 'u', 'staging')).toBeUndefined();
+
+        const w = version({ state: 'in_review' });
+        await store.createVersion(w, audit());
+        const r = await store.startReview(review(w.id, 'r1'), audit());
+        const f = finding(w.id, 'r1');
+        await expect(store.addFinding(f, audit(), refuse)).rejects.toThrow('refused by guard');
+        expect(await store.listFindings(w.id)).toEqual([]);
+        await store.addFinding(f, audit());
+        await expect(
+          store.updateFinding(f.id, { resolved: true }, new Date(), audit(), refuse),
+        ).rejects.toThrow('refused by guard');
+        expect((await store.listFindings(w.id))[0]?.resolved).toBe(false);
+        await expect(
+          store.submitReview(r.review.id, 'clean', new Date(), audit(), refuse),
+        ).rejects.toThrow('refused by guard');
+        expect((await store.listReviews(w.id))[0]).toMatchObject({
+          status: 'in_progress',
+          outcome: null,
+        });
+      });
     });
   });
 }

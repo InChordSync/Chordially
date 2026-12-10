@@ -147,6 +147,10 @@ export function createFakeApi(
     queueFails?: number;
     /** Delay version reads, to test loading states. */
     latencyMs?: number;
+    /** Refuse the next approval with this problem, whatever the approval view said: a stale screen. */
+    approveRefusal?: { status: number; title: string };
+    /** Refuse the next revocation with this problem: a stale screen or a missing permission. */
+    revokeRefusal?: { status: number; title: string };
   } = {},
 ) {
   const versions = new Map((opts.versions ?? [VERSION]).map((v) => [v.id, { ...v }]));
@@ -195,6 +199,35 @@ export function createFakeApi(
       solve: r?.lastSolve ?? null,
       attempts: r?.solves ?? 0,
       findings: r?.findings ?? [],
+    };
+  };
+  /** The server's definition, mirrored: shared, blocking or major, and unresolved. */
+  const blocks = (f: Finding) =>
+    f.visibility === 'author' && !f.resolved && ['blocking', 'major'].includes(f.severity);
+  /** The approval gate as the real server reports it, for the single reviewer this fake models. */
+  const approvalOf = (id: string) => {
+    const v = versions.get(id) as VersionSummary;
+    const r = reviews.get(id);
+    const submitted = r?.status === 'submitted';
+    const open = submitted ? (r?.findings ?? []).filter(blocks).length : 0;
+    const reasons =
+      v.state !== 'in_review'
+        ? [`invalid_transition:${v.state}->approve`]
+        : !submitted
+          ? ['review_required']
+          : [
+              ...(r?.outcome === 'clean' ? [] : ['review_changes_requested']),
+              ...(open ? ['blocking_findings_open'] : []),
+            ];
+    return {
+      versionId: id,
+      state: v.state,
+      eligible: reasons.length === 0,
+      reasons,
+      submittedReviews: submitted ? 1 : 0,
+      cleanReviews: submitted && r?.outcome === 'clean' ? 1 : 0,
+      openBlockingFindings: open,
+      reviewsInProgress: r?.status === 'in_progress' ? 1 : 0,
     };
   };
   const sessions = new Map<string, Session>();
@@ -254,7 +287,7 @@ export function createFakeApi(
     if (url.startsWith('/v1/studio/')) {
       if (opts.studioFails) return problem(500, 'Internal server error');
       const rv = url.match(
-        /^\/v1\/studio\/subjects\/([^/]+)\/(?:(review-queue)|versions\/([^/]+)\/(blind-view|review|blind-solves|feedback)(?:\/(findings|submit)(?:\/([^/]+))?)?)$/,
+        /^\/v1\/studio\/subjects\/([^/]+)\/(?:(review-queue)|versions\/([^/]+)\/(blind-view|review|blind-solves|feedback|approval|approve|revoke-approval)(?:\/(findings|submit)(?:\/([^/]+))?)?)$/,
       );
       if (rv) {
         const [, subject, queue, id, what, sub, fid] = rv;
@@ -288,6 +321,39 @@ export function createFakeApi(
         }
         if (!canReview(user)) return problem(403, 'forbidden');
         if (v.authorId === 'u1') return problem(403, 'two_person_rule');
+        if (what === 'approval') return json(200, approvalOf(v.id));
+        if (what === 'approve' && method === 'POST') {
+          const b = body as Record<string, unknown>;
+          if (Object.keys(b).some((k) => k !== 'reason') || String(b['reason'] ?? '').length < 5)
+            return problem(400, 'Request validation failed');
+          if (opts.approveRefusal) {
+            const refusal = opts.approveRefusal;
+            delete opts.approveRefusal;
+            return problem(refusal.status, refusal.title);
+          }
+          const a = approvalOf(v.id);
+          if (!a.eligible) return problem(409, a.reasons.join(','));
+          v.state = 'approved';
+          return json(200, { id: v.id, state: 'approved' });
+        }
+        if (what === 'revoke-approval' && method === 'POST') {
+          const b = body as Record<string, unknown>;
+          if (
+            Object.keys(b).some((k) => k !== 'reason') ||
+            String(b['reason'] ?? '').trim().length < 5
+          )
+            return problem(400, 'Request validation failed');
+          if (opts.revokeRefusal) {
+            const refusal = opts.revokeRefusal;
+            delete opts.revokeRefusal;
+            if (refusal.title.startsWith('invalid_transition')) v.state = 'rejected';
+            return problem(refusal.status, refusal.title);
+          }
+          if (v.state !== 'approved')
+            return problem(409, `invalid_transition:${v.state}->revoke_approval`);
+          v.state = 'rejected';
+          return json(200, { id: v.id, state: 'rejected' });
+        }
         const src = sources.get(v.id) as UnitSource;
         if (what === 'blind-view')
           return json(200, {
@@ -377,14 +443,17 @@ export function createFakeApi(
             const f = r.findings.find((x) => x.id === fid);
             if (!f) return problem(404, 'Finding not found');
             Object.assign(f, body);
+            f.blocksApproval = blocks(f);
             return json(200, f);
           }
           const f = {
             ...(body as unknown as Finding),
             id: `f${r.findings.length + 1}`,
             resolved: false,
+            blocksApproval: false,
             createdAt: '2026-12-08T10:30:00.000Z',
           };
+          f.blocksApproval = blocks(f);
           posted.push(f);
           r.findings.push(f);
           return json(201, f);

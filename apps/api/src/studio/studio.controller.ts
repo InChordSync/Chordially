@@ -298,6 +298,22 @@ export class StudioController {
     return this.act('submit', s, id, body, req);
   }
 
+  /**
+   * Whether the caller could approve the version now and, if not, why: reason codes and counts from the same gate the
+   * approve route runs. No reviewer identity, finding text or private note. Advisory only: approve re-checks it all.
+   */
+  @Get('versions/:id/approval')
+  @Requires('content.review')
+  approval(
+    @Param('subjectId') subjectId: string,
+    @Param('id') id: string,
+    @Req() req: StaffRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.lifecycle.approval(subjectId, actor(req), id);
+  }
+
   @Post('versions/:id/approve')
   @HttpCode(200)
   @Requires('content.review')
@@ -320,6 +336,22 @@ export class StudioController {
     @Req() req: StaffRequest,
   ) {
     return this.act('reject', s, id, body, req);
+  }
+
+  /**
+   * Revokes an approval that was never published: approved -> rejected. Same permission as approve and reject, never
+   * by the author, with a reason. It creates no release and moves no pointer; the author recovers with a new draft.
+   */
+  @Post('versions/:id/revoke-approval')
+  @HttpCode(200)
+  @Requires('content.review')
+  revokeApproval(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('revoke_approval', s, id, body, req);
   }
 
   @Post('versions/:id/publish')

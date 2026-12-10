@@ -96,6 +96,14 @@ describe('who may read a stored source', () => {
     expect((await read(t.reviewer.token, id)).status).toBe(403);
     await act(t.author.token, id, 'submit');
     await kit.post(`${base}/versions/${id}/blind-solves`, t.editor.token, { answers: answers() });
+    // Approval needs a submitted, clean review as well as the solve (L1.4).
+
+    await kit.post(`${base}/versions/${id}/review`, t.editor.token);
+
+    expect((await kit.post(`${base}/versions/${id}/review/submit`, t.editor.token)).status).toBe(
+      200,
+    );
+
     await act(t.editor.token, id, 'approve');
     expect((await read(t.editor.token, id)).status).toBe(200); // approved: no longer in review
     await act(t.editor.token, id, 'publish');
@@ -206,6 +214,14 @@ describe('review statuses are owned by the lifecycle', () => {
     const id = (await create(t.author.token)).body.id as string;
     await act(t.author.token, id, 'submit');
     await kit.post(`${base}/versions/${id}/blind-solves`, t.editor.token, { answers: answers() });
+    // Approval needs a submitted, clean review as well as the solve (L1.4).
+
+    await kit.post(`${base}/versions/${id}/review`, t.editor.token);
+
+    expect((await kit.post(`${base}/versions/${id}/review/submit`, t.editor.token)).status).toBe(
+      200,
+    );
+
     await act(t.editor.token, id, 'approve');
     const published = await act(t.editor.token, id, 'publish');
     expect(published.status).toBe(200);

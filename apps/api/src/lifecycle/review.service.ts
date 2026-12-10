@@ -10,9 +10,11 @@ import type { UnitSource } from '@chordially/content-tools';
 import type { Clock } from '../common/clock';
 import { CLOCK, CONTENT_STORE } from '../common/tokens';
 import type { NewAudit } from '../platform/platform.store';
+import { blocksApproval } from './rules';
 import type {
   BlindSolveRecord,
   ContentStore,
+  EvidenceGuard,
   FindingCategory,
   FindingPatch,
   FindingRecord,
@@ -21,6 +23,7 @@ import type {
   LocationKind,
   ReviewOutcome,
   ReviewRecord,
+  VersionEvidence,
   VersionRecord,
 } from './content.store';
 
@@ -180,7 +183,10 @@ export class ReviewService {
       submittedAt: review?.submittedAt ?? null,
       solve: solves.length ? this.solveView(solves[solves.length - 1] as BlindSolveRecord) : null,
       attempts: solves.length,
-      findings: findings.map(({ reviewerId: _r, ...f }) => f),
+      findings: findings.map(({ reviewerId: _r, ...f }) => ({
+        ...f,
+        blocksApproval: blocksApproval(f),
+      })),
     };
   }
 
@@ -194,6 +200,40 @@ export class ReviewService {
     if (v.state !== 'in_review')
       throw new ConflictException(`invalid_transition:${v.state}->review`);
     return { v, review };
+  }
+
+  /**
+   * The same conditions as `open`, checked again inside the write on the evidence read under the version's lock, so a
+   * finding cannot be added to, or changed in, a review that was submitted or a version that left review meanwhile.
+   */
+  private stillOpen(actorId: string): EvidenceGuard {
+    return (e) => {
+      if (e.version.state !== 'in_review')
+        throw new ConflictException(`invalid_transition:${e.version.state}->review`);
+      const review = e.reviews.find((r) => r.reviewerId === actorId);
+      if (!review) throw new ConflictException('review_not_started');
+      if (review.status !== 'in_progress') throw new ConflictException('review_already_submitted');
+    };
+  }
+
+  /** What a reviewer's submission would record, computed from their own solve and findings only. */
+  private assess(e: Pick<VersionEvidence, 'solves' | 'findings'>, actorId: string) {
+    const solves = e.solves.filter((s) => s.solverId === actorId);
+    const latest = solves.length
+      ? this.solveView(solves[solves.length - 1] as BlindSolveRecord)
+      : null;
+    const findings = e.findings.filter((f) => f.reviewerId === actorId);
+    // The same definition the approval gate uses, so a clean review never meets a finding that blocks approval.
+    const openBlocking = findings.filter(blocksApproval).length;
+    const outcome: ReviewOutcome =
+      latest?.clean && openBlocking === 0 ? 'clean' : 'changes_requested';
+    return {
+      solved: latest !== null,
+      solveClean: latest?.clean ?? false,
+      findings: findings.length,
+      openBlocking,
+      outcome,
+    };
   }
 
   async addFinding(subjectId: string, actorId: string, id: string, f: NewFinding) {
@@ -220,10 +260,12 @@ export class ReviewService {
         category: f.category,
         severity: f.severity,
         visibility: f.visibility,
+        blocksApproval: blocksApproval(rec),
       }),
+      this.stillOpen(actorId),
     );
     const { reviewerId: _r, ...out } = rec;
-    return out;
+    return { ...out, blocksApproval: blocksApproval(rec) };
   }
 
   async updateFinding(
@@ -237,6 +279,9 @@ export class ReviewService {
     const found = (await this.store.listFindings(id)).find((f) => f.id === findingId);
     // Another reviewer's finding is reported as missing, so notes cannot be probed by id.
     if (!found || found.reviewerId !== actorId) throw new NotFoundException('Finding not found');
+    // Filled in under the lock from the finding as it stood, so the entry records what actually changed.
+    const change: Record<string, unknown> = {};
+    const open = this.stillOpen(actorId);
     const ok = await this.store.updateFinding(
       findingId,
       patch,
@@ -246,14 +291,28 @@ export class ReviewService {
         findingId,
         changed: Object.keys(patch).sort(),
         ...(patch.resolved === undefined ? {} : { resolved: patch.resolved }),
+        change,
       }),
+      (e) => {
+        open(e);
+        const before = e.findings.find((x) => x.id === findingId);
+        if (!before) throw new NotFoundException('Finding not found');
+        const after = { ...before, ...patch };
+        Object.assign(change, {
+          ...(patch.resolved === undefined || patch.resolved === before.resolved
+            ? {}
+            : { resolution: patch.resolved ? 'resolved' : 'reopened' }),
+          blocksApprovalBefore: blocksApproval(before),
+          blocksApprovalAfter: blocksApproval(after),
+        });
+      },
     );
     if (!ok) throw new ConflictException('review_already_submitted');
     const now = (await this.store.listFindings(id)).find(
       (f) => f.id === findingId,
     ) as FindingRecord;
     const { reviewerId: _r, ...out } = now;
-    return out;
+    return { ...out, blocksApproval: blocksApproval(now) };
   }
 
   /**
@@ -262,31 +321,41 @@ export class ReviewService {
    */
   async submit(subjectId: string, actorId: string, id: string) {
     const { v, review } = await this.open(subjectId, actorId, id);
-    const solves = (await this.store.listBlindSolves(id)).filter((s) => s.solverId === actorId);
-    if (solves.length === 0) throw new ConflictException('blind_solve_required');
-    const latest = this.solveView(solves[solves.length - 1] as BlindSolveRecord);
-    const findings = (await this.store.listFindings(id)).filter((f) => f.reviewerId === actorId);
-    const blocking = findings.filter(
-      (f) =>
-        f.visibility === 'author' &&
-        !f.resolved &&
-        (f.severity === 'blocking' || f.severity === 'major'),
+    const read = this.assess(
+      {
+        solves: await this.store.listBlindSolves(id),
+        findings: await this.store.listFindings(id),
+      },
+      actorId,
     );
-    const outcome: ReviewOutcome =
-      latest.clean && blocking.length === 0 ? 'clean' : 'changes_requested';
+    if (!read.solved) throw new ConflictException('blind_solve_required');
+    const open = this.stillOpen(actorId);
     const ok = await this.store.submitReview(
       review.id,
-      outcome,
+      read.outcome,
       this.clock.now(),
       this.entry(actorId, 'content.review.submitted', id, {
         subjectId,
         unitId: v.unitId,
         contentHash: v.contentHash,
-        outcome,
-        solveClean: latest.clean,
-        findings: findings.length,
-        openBlocking: blocking.length,
+        outcome: read.outcome,
+        solveClean: read.solveClean,
+        findings: read.findings,
+        openBlocking: read.openBlocking,
       }),
+      (e) => {
+        open(e);
+        // The outcome is recorded only if it still matches the reviewer's solve and findings as they stand under the
+        // lock; a change that raced the submission makes the reviewer look again instead.
+        const now = this.assess(e, actorId);
+        if (
+          now.outcome !== read.outcome ||
+          now.findings !== read.findings ||
+          now.openBlocking !== read.openBlocking ||
+          now.solveClean !== read.solveClean
+        )
+          throw new ConflictException('review_changed');
+      },
     );
     if (!ok) throw new ConflictException('review_already_submitted');
     return this.mine(subjectId, actorId, id);
@@ -318,6 +387,7 @@ export class ReviewService {
             severity: f.severity,
             text: f.text,
             resolved: f.resolved,
+            blocksApproval: blocksApproval(f),
           })),
       })),
     };

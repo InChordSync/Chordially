@@ -31,6 +31,29 @@ export function describeError(e: unknown): string {
   return "Can't reach the server. Check your connection and try again.";
 }
 
+/** Why approval is not available, one plain sentence per reason code from the server's approval gate. */
+const APPROVAL_REASON: Record<string, string> = {
+  review_required: 'No reviewer has submitted a review of this version yet.',
+  review_changes_requested:
+    'Every submitted review returned this version. At least one review must be complete.',
+  blocking_findings_open:
+    'A submitted review has shared blocking or major findings that are not resolved. The author addresses them in a new version.',
+  blind_solve_required: 'No one other than the author has solved this version blind yet.',
+  blind_solve_not_clean:
+    'No independent blind solve agrees with every answer key and covers every question.',
+  validation_failed: 'This version has validation problems.',
+  two_person_rule: 'You wrote this version, so someone else has to approve it.',
+};
+
+/** Plain-language reasons for an approval refusal or an unavailable approval. Unknown codes are kept generic. */
+export function approvalReasons(codes: string[]): string[] {
+  return codes.map((c) =>
+    c.startsWith('invalid_transition')
+      ? 'This version is no longer in review.'
+      : (APPROVAL_REASON[c] ?? 'The server refused approval.'),
+  );
+}
+
 /** What the Studio authoring calls can say when they fail, in plain words. */
 export function studioMessage(e: unknown): string {
   if (e instanceof ApiError) {
@@ -48,6 +71,15 @@ export function studioMessage(e: unknown): string {
     if (e.status === 409 && e.title === 'review_already_submitted')
       return 'This review has already been submitted and can no longer be changed.';
     if (e.status === 409 && e.title === 'review_not_started') return 'Start the review first.';
+    if (e.status === 409 && e.title === 'review_changed')
+      return 'Your solve or findings changed while you submitted. Check them and submit again.';
+    if (
+      e.status === 409 &&
+      reasons.some((r) =>
+        ['review_required', 'review_changes_requested', 'blocking_findings_open'].includes(r),
+      )
+    )
+      return `Not approved. ${approvalReasons(reasons).join(' ')}`;
     if (e.status === 409 && e.title === 'version_changed')
       return 'This version changed since you opened it. Reload to review the current content.';
     if (e.status === 409 && e.title === 'unknown_location')

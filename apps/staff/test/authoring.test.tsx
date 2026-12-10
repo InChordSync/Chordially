@@ -312,7 +312,9 @@ describe('version detail', () => {
     await signInThen(author(), '/studio/authoring/mathematics/nope', {
       studio: { versions: [PUBLISHED], latencyMs: 250 },
     });
-    expect(await screen.findByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    // findByRole fails unless the loading status is present. Checking it again afterwards raced the next render, which
+    // may already have replaced the transient element (a detached node fails toBeInTheDocument).
+    await screen.findByRole('status', { name: 'Loading' });
     expect(await screen.findByRole('heading', { name: 'Version not found' })).toBeInTheDocument();
   });
   it('lets the person edit an existing version as a new draft', async () => {

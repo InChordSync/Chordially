@@ -45,6 +45,7 @@ export function FeedbackPanel({
     );
   const fb = data.data;
   const [cls, text] = REVIEW_BADGE[fb.status];
+  const blocking = fb.reviews.flatMap((r) => r.findings).filter((f) => f.blocksApproval).length;
   return (
     <section className="card" aria-label="Review feedback">
       <div className="card-head">
@@ -56,6 +57,13 @@ export function FeedbackPanel({
           </button>
         </div>
       </div>
+      {blocking > 0 ? (
+        <div className="alert warn" role="status" style={{ margin: 'var(--s-4) var(--s-5) 0' }}>
+          {blocking} {blocking === 1 ? 'finding blocks' : 'findings block'} approval of this
+          version. Address {blocking === 1 ? 'it' : 'them'} in a new draft and submit that for
+          review.
+        </div>
+      ) : null}
       {fb.reviews.length === 0 ? (
         <p className="small t3" style={{ padding: 'var(--s-5)' }}>
           No review has been submitted yet. Findings appear here once a reviewer submits theirs.
@@ -78,6 +86,11 @@ export function FeedbackPanel({
                         <span>{f.category}</span>
                         <span>{f.severity}</span>
                         {f.resolved ? <span>Resolved by the reviewer</span> : null}
+                        {f.blocksApproval ? (
+                          <span className="badge err">Blocks approval</span>
+                        ) : (
+                          <span>Does not block approval</span>
+                        )}
                       </div>
                       <p className="small">{f.text}</p>
                     </div>
