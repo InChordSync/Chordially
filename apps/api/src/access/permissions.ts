@@ -70,3 +70,14 @@ export function canAny(assignments: Assignment[], permission: Permission, now: D
       ROLE_PERMISSIONS[a.role].includes(permission),
   );
 }
+
+/** Platform-wide actions (accounts, flags, unscoped audit) need the permission in the '*' scope, not just in one subject. */
+export function canGlobally(assignments: Assignment[], permission: Permission, now: Date): boolean {
+  return assignments.some(
+    (a) =>
+      a.revokedAt === null &&
+      a.subjectId === '*' &&
+      (a.expiresAt === null || a.expiresAt.getTime() > now.getTime()) &&
+      ROLE_PERMISSIONS[a.role].includes(permission),
+  );
+}

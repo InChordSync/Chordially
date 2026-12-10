@@ -2,7 +2,8 @@ import { DynamicModule, Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Clock } from './common/clock';
-import { CLOCK, CONFIG } from './common/tokens';
+import { CLOCK, CONFIG, METRICS } from './common/tokens';
+import { Metrics } from './observability/observability';
 import type { AppConfig } from './config/config';
 import { ContentModule } from './content/content.module';
 import { EvidenceModule } from './evidence/evidence.module';
@@ -23,8 +24,9 @@ class CoreModule {
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: CLOCK, useValue: clock },
+        { provide: METRICS, useValue: new Metrics() },
       ],
-      exports: [CONFIG, CLOCK],
+      exports: [CONFIG, CLOCK, METRICS],
     };
   }
 }

@@ -30,6 +30,7 @@ export const NAV: Record<Area, NavItem[]> = {
     { to: '/console/staff', icon: 'users', label: 'Staff and roles', anyOf: ['staff.manage'] },
     { to: '/console/audit', icon: 'log', label: 'Audit log', anyOf: ['audit.read'] },
     { to: '/console/flags', icon: 'toggle', label: 'Feature flags', anyOf: ['flags.manage'] },
+    { to: '/console/content', icon: 'rocket', label: 'Content releases', anyOf: ['content.read'] },
   ],
 };
 
@@ -39,8 +40,9 @@ export const AREA_HOME: Record<Area, string> = { studio: '/studio', console: '/c
 export const areaOf = (pathname: string): Area =>
   pathname === '/console' || pathname.startsWith('/console/') ? 'console' : 'studio';
 
+/** Items of an area the person may enter, filtered by permission. An area they cannot enter shows nothing. */
 export const visibleItems = (area: Area, assignments: readonly GrantedRole[]) =>
-  NAV[area].filter((i) => canAny(assignments, i.anyOf));
+  canEnter(area, assignments) ? NAV[area].filter((i) => canAny(assignments, i.anyOf)) : [];
 
 export const canEnter = (area: Area, assignments: readonly GrantedRole[]) =>
   area === 'studio' ? can(assignments, 'content.read') : canAny(assignments, CONSOLE_PERMISSIONS);

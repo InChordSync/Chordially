@@ -104,6 +104,7 @@ export class PrismaPlatformStore implements PlatformStore, OnModuleDestroy {
         ...(q.action ? { action: q.action } : {}),
         ...(q.targetType ? { targetType: q.targetType } : {}),
         ...(q.targetId ? { targetId: q.targetId } : {}),
+        ...(q.subjectId ? { metadata: { path: ['subjectId'], equals: q.subjectId } } : {}),
         ...(q.from || q.to
           ? { at: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } }
           : {}),

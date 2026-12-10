@@ -98,6 +98,7 @@ export class MemoryPlatformStore implements PlatformStore {
           (!q.action || e.action === q.action) &&
           (!q.targetType || e.targetType === q.targetType) &&
           (!q.targetId || e.targetId === q.targetId) &&
+          (!q.subjectId || e.metadata['subjectId'] === q.subjectId) &&
           (!q.from || e.at >= q.from) &&
           (!q.to || e.at <= q.to) &&
           (!q.beforeId || e.id < q.beforeId),

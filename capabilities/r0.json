@@ -109,9 +109,14 @@
       "id": "R0-I.console",
       "workstream": "R0-I",
       "title": "Operations Console API: staff and roles, audit search, flags; every admin action carries an audited reason",
-      "status": "partial",
-      "evidence": ["apps/api/test/staff.test.ts"],
-      "notes": "API only. There is no Console user interface."
+      "status": "implemented",
+      "evidence": [
+        "apps/api/test/staff.test.ts",
+        "apps/api/test/console.test.ts",
+        "apps/staff/test/console.test.tsx",
+        "apps/staff/e2e/console.spec.ts"
+      ],
+      "notes": "Console UI in apps/staff: overview (health, request metrics, live release status, staff and flag counts, recent events), staff and roles, audit search (actor, action, subject, resource, time; personal data masked; read-only), feature flags, and content releases with withdrawals and rollbacks (read-only). Server-side: platform-wide actions need the * scope; nobody grants themselves a role or disables themselves; revoking is limited to subjects the caller administers; the last MFA-enrolled global administrator cannot be removed. Not built: learner lookup and support tools, reports and fix log (later milestones)."
     },
     {
       "id": "R0-E.lifecycle",

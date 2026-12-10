@@ -169,13 +169,96 @@ export interface ReleaseRecord {
   versionId: string;
   sequence: number;
   createdAt: string;
+  createdBy?: string;
   withdrawnAt: string | null;
+  /** Set on a rollback: the earlier release whose content this new release restores. */
+  restoresReleaseId?: string | null;
 }
 export interface PointerRecord {
   unitId: string;
   environment: 'staging' | 'production';
   releaseId: string | null;
   updatedAt: string;
+}
+
+export interface ConsoleStaff {
+  id: string;
+  email: string;
+  mfaEnrolled: boolean;
+  disabled: boolean;
+  assignments: (Assignment & { id: string; reason: string; createdAt: string })[];
+}
+export interface AuditEvent {
+  id: number;
+  at: string;
+  actorType: 'staff' | 'system' | 'anonymous' | 'learner';
+  actorId: string | null;
+  action: string;
+  targetType: string;
+  targetId: string;
+  reason: string | null;
+  metadata: Record<string, unknown>;
+}
+export interface AuditFilter {
+  actorId?: string;
+  action?: string;
+  subjectId?: string;
+  targetType?: string;
+  targetId?: string;
+  from?: string;
+  to?: string;
+  beforeId?: number;
+  limit?: number;
+}
+export interface Flag {
+  key: string;
+  enabled: boolean;
+  description: string;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+interface EnvStatus {
+  releaseId: string | null;
+  sequence: number | null;
+  restoresReleaseId: string | null;
+  withdrawn: boolean;
+  updatedAt: string | null;
+}
+export interface ConsoleOverviewData {
+  generatedAt: string;
+  health: {
+    api: 'ok';
+    database: 'ok' | 'unavailable';
+    store: string;
+    environment: string;
+    contentEnvironment: string;
+    uptimeSeconds: number;
+    node: string;
+  };
+  metrics: {
+    requests: number;
+    clientErrors: number;
+    serverErrors: number;
+    meanLatencyMs: number | null;
+    under250ms: number | null;
+  };
+  content: {
+    subjectId: string;
+    unitId: string;
+    staging: EnvStatus;
+    production: EnvStatus;
+    releases: number;
+    withdrawn: number;
+    rollbacks: number;
+  } | null;
+  staff: {
+    total: number;
+    disabled: number;
+    withoutMfa: number;
+    expiringAssignments: number;
+  } | null;
+  flags: { total: number; enabled: number } | null;
+  events: AuditEvent[] | null;
 }
 
 export interface ApiOptions {
@@ -353,5 +436,55 @@ export class StaffApi {
     return this.call<{ releases: ReleaseRecord[]; pointers: PointerRecord[] }>(
       `/v1/studio/subjects/${encodeURIComponent(subjectId)}/releases`,
     );
+  }
+
+  // Operations Console. Every rule is enforced by the server; these only call it.
+  consoleOverview() {
+    return this.call<ConsoleOverviewData>('/v1/console/overview');
+  }
+  staff() {
+    return this.call<{ staff: ConsoleStaff[] }>('/v1/console/staff');
+  }
+  createStaff(email: string, password: string, reason: string) {
+    return this.post<{ id: string; email: string }>('/v1/console/staff', {
+      email,
+      password,
+      reason,
+    });
+  }
+  assignRole(staffId: string, role: string, subjectId: string, reason: string, expiresAt?: string) {
+    return this.post<{ id: string }>(
+      `/v1/console/staff/${encodeURIComponent(staffId)}/assignments`,
+      {
+        role,
+        subjectId,
+        reason,
+        ...(expiresAt ? { expiresAt } : {}),
+      },
+    );
+  }
+  revokeAssignment(id: string, reason: string) {
+    return this.post<void>(`/v1/console/assignments/${encodeURIComponent(id)}/revoke`, { reason });
+  }
+  disableStaff(staffId: string, reason: string) {
+    return this.post<void>(`/v1/console/staff/${encodeURIComponent(staffId)}/disable`, { reason });
+  }
+  audit(filter: AuditFilter) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(filter))
+      if (v !== undefined && v !== '') q.set(k, String(v));
+    return this.call<{ events: AuditEvent[]; nextBeforeId: number | null }>(
+      `/v1/console/audit?${q.toString()}`,
+    );
+  }
+  flags() {
+    return this.call<{ flags: Flag[] }>('/v1/console/flags');
+  }
+  setFlag(key: string, enabled: boolean, reason: string, description?: string) {
+    return this.post<Flag>(`/v1/console/flags/${encodeURIComponent(key)}`, {
+      enabled,
+      reason,
+      ...(description ? { description } : {}),
+    });
   }
 }

@@ -51,6 +51,8 @@ export interface AuditQuery {
   action?: string;
   targetType?: string;
   targetId?: string;
+  /** Events about one subject: those whose metadata names it. */
+  subjectId?: string;
   from?: Date;
   to?: Date;
   beforeId?: number;

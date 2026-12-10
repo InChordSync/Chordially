@@ -104,6 +104,16 @@ function contract(
       expect(
         await store.searchAudit({ targetId: target, beforeId: found[0]?.id as number, limit: 10 }),
       ).toHaveLength(1);
+      const subject = `subject-${randomUUID().slice(0, 8)}`;
+      await store.appendAudit({
+        ...base,
+        at: new Date(),
+        action: 'scoped',
+        metadata: { subjectId: subject },
+      });
+      expect(
+        (await store.searchAudit({ subjectId: subject, limit: 10 })).map((e) => e.action),
+      ).toEqual(['scoped']);
     });
     it('commits a change and its audit entry together, and keeps neither when the work fails', async () => {
       const target = randomUUID();
