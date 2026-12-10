@@ -103,6 +103,13 @@ interface Contribution {
   claimedAtMs: number;
 }
 
+/**
+ * Locale-independent string order. `localeCompare` follows the runtime's locale (a server under tr-TR, a browser in
+ * any language), so two runtimes could break the same tie differently. Identifiers are compared by UTF-16 code unit,
+ * which is the same everywhere; for the lower-case UUIDs used as device and evidence ids it gives the same order as
+ * before.
+ */
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const eligible = (a: EngineAttempt) => !a.assisted && !a.guessed;
 const byReceipt = (a: EngineAttempt, b: EngineAttempt) =>
   a.batchSeq - b.batchSeq || a.ingestSeq - b.ingestSeq;
@@ -412,9 +419,9 @@ export function evaluateObjective(
   const sortedClaim = [...attempts].sort(
     (a, b) =>
       a.claimedAtMs - b.claimedAtMs ||
-      a.deviceId.localeCompare(b.deviceId) ||
+      byCodeUnit(a.deviceId, b.deviceId) ||
       a.deviceSeq - b.deviceSeq ||
-      a.evidenceId.localeCompare(b.evidenceId),
+      byCodeUnit(a.evidenceId, b.evidenceId),
   );
   const claimedView = sortedClaim.map((a, i) => ({
     ...a,

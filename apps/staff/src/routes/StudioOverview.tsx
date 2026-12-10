@@ -1,31 +1,17 @@
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { VERSION_STATES } from '../lib/api';
 import type { PointerRecord, ReleaseRecord, VersionState, VersionSummary } from '../lib/api';
+import { can } from '../lib/permissions';
 import { describeError } from '../lib/messages';
 import { studioSubjects } from '../lib/permissions';
 import { useAsync } from '../lib/useAsync';
 import { EmptyState, ErrorState, LoadingRows } from '../ui/States';
+import { STATE_LABEL, VersionBadge } from '../ui/VersionBadge';
 
 /** Subject used when a role is scoped to every subject ('*'). Configurable per deployment. */
 export const DEFAULT_SUBJECT = import.meta.env['VITE_DEFAULT_SUBJECT_ID'] ?? 'mathematics';
 
-const STATE_LABEL: Record<VersionState, string> = {
-  draft: 'Draft',
-  in_review: 'In review',
-  approved: 'Approved',
-  published: 'Published',
-  withdrawn: 'Withdrawn',
-  rejected: 'Rejected',
-};
-const STATE_BADGE: Record<VersionState, string> = {
-  draft: 'badge',
-  in_review: 'badge warn',
-  approved: 'badge info',
-  published: 'badge ok',
-  withdrawn: 'badge',
-  rejected: 'badge err',
-};
 const PIPELINE: VersionState[] = ['draft', 'in_review', 'approved', 'published'];
 const PIPELINE_NOTE: Record<string, string> = {
   draft: 'being written',
@@ -102,18 +88,24 @@ export function StudioOverview() {
         </div>
       ) : null}
       {data.status === 'ready' ? (
-        <Ready subject={subject} {...data.data} counts={counts(data.data.versions)} />
+        <Ready
+          subject={subject}
+          canEdit={can(assignments, 'content.edit', subject)}
+          {...data.data}
+          counts={counts(data.data.versions)}
+        />
       ) : null}
     </>
   );
 }
 
 function Ready({
+  canEdit,
   versions,
   releases,
   pointers,
   counts,
-}: Loaded & { subject: string; counts: Record<string, number> }) {
+}: Loaded & { subject: string; counts: Record<string, number>; canEdit: boolean }) {
   const seq = (p: PointerRecord | undefined) =>
     releases.find((r) => r.id === p?.releaseId)?.sequence ?? null;
   const live = (env: 'staging' | 'production') => pointers.find((p) => p.environment === env);
@@ -144,7 +136,15 @@ function Ready({
               {versions.map((v) => (
                 <li className="ver-row" key={v.id}>
                   <div>
-                    <b>{v.label}</b>
+                    {canEdit ? (
+                      <Link
+                        to={`/studio/authoring/${encodeURIComponent(v.subjectId)}/${encodeURIComponent(v.id)}`}
+                      >
+                        <b>{v.label}</b>
+                      </Link>
+                    ) : (
+                      <b>{v.label}</b>
+                    )}
                     <div className="meta">
                       <span>{v.unitId}</span>
                       <span>Created {when(v.createdAt)}</span>
@@ -155,7 +155,7 @@ function Ready({
                       </span>
                     </div>
                   </div>
-                  <span className={STATE_BADGE[v.state]}>{STATE_LABEL[v.state]}</span>
+                  <VersionBadge state={v.state} />
                 </li>
               ))}
             </ul>

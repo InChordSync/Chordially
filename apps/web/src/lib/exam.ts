@@ -1,5 +1,8 @@
 import { mark } from '@chordially/assessment-core';
 import type { ItemKey, PackItem } from '@chordially/contracts';
+import type { LoadedPack } from './pack';
+import { seededOrder } from './learner';
+import type { ExamSession } from './learner';
 
 export interface ExamItemResult {
   itemId: string;
@@ -59,3 +62,59 @@ export function scoreExam(
 
 export const formatClock = (seconds: number) =>
   `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, '0')}`;
+
+// ---------------------------------------------------------------- sittings
+
+/** Minutes allowed per question in a custom paper: the same rate as the pack's own mock paper. */
+export const MINUTES_PER_QUESTION = 2.5;
+export const CUSTOM_SIZES = [5, 10, 15] as const;
+
+/**
+ * A custom paper: main-bank questions from the chosen objectives, balanced across them and in an order fixed by the
+ * seed (the session id), so the same paper comes back after a refresh. It is practice, not an official paper.
+ */
+export function buildCustomPaper(
+  pack: LoadedPack,
+  objectiveIds: string[],
+  count: number,
+  seed: string,
+): string[] {
+  const queues = objectiveIds.map((o) =>
+    seededOrder(
+      [...pack.items.values()].filter((i) => i.bank === 'main' && i.objectiveId === o),
+      `${seed}:${o}`,
+    ),
+  );
+  const picked: string[] = [];
+  for (let round = 0; picked.length < count; round += 1) {
+    let any = false;
+    for (const q of queues) {
+      const item = q[round];
+      if (item && picked.length < count) {
+        picked.push(item.id);
+        any = true;
+      }
+    }
+    if (!any) break;
+  }
+  return seededOrder(picked, `${seed}:order`);
+}
+
+export const remainingMs = (e: ExamSession, now = Date.now()) =>
+  Math.max(0, e.startedAt + e.durationMs - now);
+
+export const hasAnswer = (e: ExamSession, itemId: string) => !!e.answers[itemId]?.trim();
+
+export interface Tally {
+  answered: number;
+  unanswered: number;
+  flagged: number;
+}
+export function tally(e: ExamSession): Tally {
+  const answered = e.itemIds.filter((id) => hasAnswer(e, id)).length;
+  return {
+    answered,
+    unanswered: e.itemIds.length - answered,
+    flagged: e.flags.filter((f) => e.itemIds.includes(f)).length,
+  };
+}

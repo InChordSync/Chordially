@@ -1,30 +1,21 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { LocalStore, openAppDb } from '../src/lib/db';
-import { makeFetch } from './fake-network';
-
-let n = 0;
-async function mount(state: { online: boolean; ingested: string[] }, hash = '#/') {
-  window.location.hash = hash;
-  const store = new LocalStore(await openAppDb(`app-${(n += 1)}`));
-  render(<App deps={{ store, fetchFn: makeFetch(state) }} />);
-  return store;
-}
+import { mount } from './helpers';
 
 describe('app (offline-first flow)', () => {
   it('shows the objectives and the draft-content notice', async () => {
-    await mount({ online: true, ingested: [] });
-    expect(await screen.findByText('Mathematics: Quadratic Equations')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Practise' })).toHaveLength(7);
+    await mount({ online: true, ingested: [] }, '#/learn/u/mathematics.quadratic-equations');
+    expect(await screen.findByRole('heading', { name: 'Quadratic Equations' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Practise QE\d$/ })).toHaveLength(7);
     expect(screen.getByText(/Draft content/)).toBeInTheDocument();
   });
 
   it('marks a Practise answer on the device, then syncs it', async () => {
     const state = { online: true, ingested: [] as string[] };
-    const store = await mount(state, '#/practise/QE2');
+    const { store } = await mount(state, '#/practise/QE2');
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
     const radios = await screen.findAllByRole('radio').catch(() => []);
     if (radios.length > 0) await user.click(radios[0]!);
     else await user.type(await screen.findByRole('textbox'), '2');
@@ -38,12 +29,13 @@ describe('app (offline-first flow)', () => {
   it('works offline: answers are marked and queued, and uploaded once back online', async () => {
     const state = { online: true, ingested: [] as string[] };
     // Prime the device while online (pack and keys cached), then go offline.
-    const first = await mount(state, '#/');
-    await screen.findByText('Mathematics: Quadratic Equations');
+    const { store: first } = await mount(state, '#/');
+    await screen.findByRole('heading', { level: 1 });
     await waitFor(async () => expect(await first.get('keys')).toBeTruthy());
     state.online = false;
     window.location.hash = '#/practise/QE2';
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
     const radios = await screen.findAllByRole('radio').catch(() => []);
     if (radios.length > 0) await user.click(radios[0]!);
     else await user.type(await screen.findByRole('textbox'), '2');
@@ -58,9 +50,10 @@ describe('app (offline-first flow)', () => {
 
   it('hint use is recorded as assisted', async () => {
     const state = { online: true, ingested: [] as string[] };
-    const store = await mount(state, '#/practise/QE1');
+    const { store } = await mount(state, '#/practise/QE1');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'I need a hint' }));
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Show a hint' }));
     const radios = screen.queryAllByRole('radio');
     if (radios.length > 0) await user.click(radios[0]!);
     else await user.type(screen.getByRole('textbox'), '1');
@@ -72,18 +65,24 @@ describe('app (offline-first flow)', () => {
     const state = { online: true, ingested: [] as string[] };
     await mount(state, '#/exam');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Start' }));
+    await user.click(await screen.findByRole('button', { name: 'Start mock paper' }));
     expect(screen.getByRole('timer')).toBeInTheDocument();
     expect(screen.queryByText(/Correct\./)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Finish and mark' }));
-    const heading = await screen.findByRole('heading', { name: 'Results' });
-    expect(within(heading.parentElement as HTMLElement).getByText(/of 8/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Submit exam' })[0]!);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Submit exam' }),
+    );
+    expect(await screen.findByLabelText(/of 8 correct/)).toBeInTheDocument();
   });
 
   it('shows a lesson with worked examples and the check items', async () => {
     await mount({ online: true, ingested: [] }, '#/learn/QE1');
-    expect(await screen.findByRole('heading', { name: /What is a quadratic/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Worked examples' })).toBeInTheDocument();
-    expect(screen.getByText(/do not count towards Mastered/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    const steps = screen.getByRole('navigation', { name: 'Lesson steps' });
+    expect(within(steps).getByRole('link', { name: /Worked example WE1\.1/ })).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(within(steps).getByRole('link', { name: 'Check your understanding' }));
+    expect(await screen.findByText(/do not count towards Mastered/)).toBeInTheDocument();
   });
 });

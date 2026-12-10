@@ -15,6 +15,28 @@ export class MemoryPlatformStore implements PlatformStore {
   private assignments: AssignmentRecord[] = [];
   private audit: AuditRecord[] = [];
   private flags = new Map<string, FlagRecord>();
+  private inTransaction = false;
+
+  /** All or nothing: on failure every collection is put back as it was. Calls are serialised by the event loop. */
+  async transact<T>(work: (tx: PlatformStore) => Promise<T>): Promise<T> {
+    if (this.inTransaction) return work(this);
+    const saved = structuredClone({
+      staff: this.staff,
+      sessions: this.sessions,
+      assignments: this.assignments,
+      audit: this.audit,
+      flags: this.flags,
+    });
+    this.inTransaction = true;
+    try {
+      return await work(this);
+    } catch (e) {
+      Object.assign(this, saved);
+      throw e;
+    } finally {
+      this.inTransaction = false;
+    }
+  }
 
   async createStaff(rec: StaffRecord) {
     if ([...this.staff.values()].some((s) => s.email === rec.email))
@@ -76,6 +98,7 @@ export class MemoryPlatformStore implements PlatformStore {
           (!q.action || e.action === q.action) &&
           (!q.targetType || e.targetType === q.targetType) &&
           (!q.targetId || e.targetId === q.targetId) &&
+          (!q.subjectId || e.metadata['subjectId'] === q.subjectId) &&
           (!q.from || e.at >= q.from) &&
           (!q.to || e.at <= q.to) &&
           (!q.beforeId || e.id < q.beforeId),

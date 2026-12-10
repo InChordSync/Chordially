@@ -12,3 +12,10 @@ coverage/
 .vite/
 apps/web/dev-dist/
 apps/web/public/content/
+test-results/
+playwright-report/
+releases/
+# Studio's release management screens are source, not release output.
+!apps/staff/src/routes/releases/
+release-provenance.json
+release-*.sha256

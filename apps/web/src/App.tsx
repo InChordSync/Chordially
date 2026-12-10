@@ -1,76 +1,118 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
+import { Shell } from './components/Shell';
 import { StatusBar } from './components/StatusBar';
 import { AppProvider, useApp } from './state';
 import type { Deps } from './state';
+import { activeExam, activePractice } from './lib/learner';
 import { harnessEnabled } from './lib/harness';
-import { ExamPrep } from './views/ExamPrep';
+import { href } from './lib/route';
+import type { Route } from './lib/route';
+import { useRoute } from './lib/useRoute';
 import { Harness } from './views/Harness';
-import { Home } from './views/Home';
-import { Learn } from './views/Learn';
+import { LearnHome, Lesson, NotFound, UnitView } from './views/Learn';
+import { Dashboard } from './views/Dashboard';
+import { ExamPrep } from './views/ExamPrep';
 import { Practise } from './views/Practise';
+import { Account } from './views/Account';
+import { Progress } from './views/Progress';
 
-function useHash() {
-  const [hash, setHash] = useState(window.location.hash || '#/');
-  useEffect(() => {
-    const on = () => {
-      setHash(window.location.hash || '#/');
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
-  return hash;
+function crumbsFor(route: Route, unitTitle?: string, unitId?: string) {
+  const home = { label: 'Home', to: href.dashboard() };
+  switch (route.name) {
+    case 'dashboard':
+      return [{ label: 'Home' }];
+    case 'learn':
+      return [home, { label: 'Learn' }];
+    case 'unit':
+      return [home, { label: 'Learn', to: href.learn() }, { label: unitTitle ?? 'Unit' }];
+    case 'practise':
+      return [home, { label: 'Practise' }];
+    case 'exam':
+      return [home, { label: 'Exam prep' }];
+    case 'progress':
+      return [home, { label: 'Progress' }];
+    case 'account':
+      return [home, { label: 'Account' }];
+    default:
+      void unitId;
+      return [home];
+  }
 }
 
-function Shell() {
-  const { status, error } = useApp();
-  const hash = useHash();
-  const [, mode, arg] = hash.split('/');
+function Screens({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'dashboard':
+      return <Dashboard />;
+    case 'learn':
+      return <LearnHome />;
+    case 'unit':
+      return <UnitView unitId={route.unitId} />;
+    case 'lesson':
+      return <Lesson key={route.objectiveId} objectiveId={route.objectiveId} />;
+    case 'practise':
+      return (
+        <Practise
+          {...(route.objectiveId ? { objectiveId: route.objectiveId } : {})}
+          {...(route.resultId ? { resultId: route.resultId } : {})}
+        />
+      );
+    case 'exam':
+      return <ExamPrep {...(route.resultId ? { resultId: route.resultId } : {})} />;
+    case 'progress':
+      return <Progress />;
+    case 'account':
+      return <Account />;
+    case 'harness':
+      return harnessEnabled() ? <Harness /> : <Dashboard />;
+    default:
+      return <NotFound what="That page" back={href.dashboard()} backLabel="Back to Home" />;
+  }
+}
+
+function Root() {
+  const { status, error, pack, learner } = useApp();
+  const route = useRoute();
+  const focus =
+    status === 'ready' &&
+    (route.name === 'lesson' ||
+      (route.name === 'practise' && !route.resultId && !!activePractice(learner)) ||
+      (route.name === 'exam' && !route.resultId && !!activeExam(learner)));
+  const crumbs = useMemo(() => crumbsFor(route, pack?.unit.title, pack?.unit.id), [route, pack]);
   return (
-    <div className="app">
-      <header className="top">
-        <h1>
-          <a href="#/" style={{ textDecoration: 'none', color: 'inherit' }}>
-            Chordially
-          </a>
-        </h1>
-      </header>
-      <nav className="tabs" aria-label="Main">
-        <a href="#/" aria-current={!mode ? 'page' : undefined}>
-          Home
-        </a>
-        <a href="#/exam" aria-current={mode === 'exam' ? 'page' : undefined}>
-          Exam prep
-        </a>
-      </nav>
-      <main>
-        {status === 'loading' && <p role="status">Loading…</p>}
-        {status === 'error' && <p role="alert">Could not start: {error}</p>}
-        {status === 'ready' && (
-          <>
-            <StatusBar />
-            {mode === 'learn' && arg ? (
-              <Learn objectiveId={arg} />
-            ) : mode === 'practise' && arg ? (
-              <Practise objectiveId={arg} />
-            ) : mode === 'exam' ? (
-              <ExamPrep />
-            ) : mode === 'harness' && harnessEnabled() ? (
-              <Harness />
-            ) : (
-              <Home />
-            )}
-          </>
-        )}
-      </main>
-    </div>
+    <Shell route={route} focus={focus} crumbs={crumbs}>
+      {status === 'loading' && (
+        <div className="state" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <h3>Loading your lessons…</h3>
+        </div>
+      )}
+      {status === 'error' && (
+        <div className="state" role="alert">
+          <h3>Could not start</h3>
+          <p className="t2">{error}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => window.location.reload()}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {status === 'ready' && (
+        <>
+          {!focus && <StatusBar />}
+          <Screens route={route} />
+        </>
+      )}
+    </Shell>
   );
 }
 
 export function App({ deps }: { deps?: Deps }) {
   return (
     <AppProvider {...(deps ? { deps } : {})}>
-      <Shell />
+      <Root />
     </AppProvider>
   );
 }

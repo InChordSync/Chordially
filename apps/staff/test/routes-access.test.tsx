@@ -111,7 +111,7 @@ describe('sidebar navigation follows the roles', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Overview', 'Staff and roles', 'Audit log', 'Feature flags']);
+    ).toEqual(['Overview', 'Staff and roles', 'Audit log', 'Feature flags', 'Content releases']);
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Console');
     await ui.click(within(nav).getByRole('link', { name: 'Audit log' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/console/audit'));
@@ -122,9 +122,12 @@ describe('sidebar navigation follows the roles', () => {
   it('marks the current page with aria-current', async () => {
     await enter(person([role('editor')]));
     const nav = await screen.findByRole('navigation', { name: 'Studio navigation' });
-    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    // The shell renders before the landing redirect settles, so the current page is polled for.
+    await waitFor(() =>
+      expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
     );
   });
   it('sends someone with no usable role to a clear no-access state', async () => {

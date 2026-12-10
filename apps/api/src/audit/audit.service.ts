@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Clock } from '../common/clock';
 import { CLOCK, PLATFORM_STORE } from '../common/tokens';
-import type { ActorType, AuditQuery, PlatformStore } from '../platform/platform.store';
+import type { ActorType, AuditQuery, NewAudit, PlatformStore } from '../platform/platform.store';
 
 export interface AuditEntry {
   actorType: ActorType;
@@ -21,8 +21,15 @@ export class AuditService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  private complete(entry: AuditEntry): NewAudit {
+    return { at: this.clock.now(), reason: null, metadata: {}, ...entry };
+  }
   record(entry: AuditEntry) {
-    return this.store.appendAudit({ at: this.clock.now(), reason: null, metadata: {}, ...entry });
+    return this.store.appendAudit(this.complete(entry));
+  }
+  /** Writes the entry inside a store transaction, so it commits with the change it describes or not at all. */
+  recordIn(tx: PlatformStore, entry: AuditEntry) {
+    return tx.appendAudit(this.complete(entry));
   }
   search(q: AuditQuery) {
     return this.store.searchAudit(q);

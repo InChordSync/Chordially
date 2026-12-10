@@ -18,6 +18,11 @@ const schema = z
       ),
     /** Which environment's release pointer this deployment serves to learners. Never taken from a request. */
     CONTENT_ENVIRONMENT: z.enum(['staging', 'production']).default('production'),
+    /**
+     * Whether a production deployment serves the production pointer, so Studio may promote to it or roll it back.
+     * `disabled` refuses both on the server and Studio shows production as unavailable.
+     */
+    CONTENT_PRODUCTION_RELEASES: z.enum(['enabled', 'disabled']).default('enabled'),
     /** The unit the R0 learner app serves and marks against. */
     ACTIVE_SUBJECT_ID: z.string().min(1).default('mathematics'),
     ACTIVE_UNIT_ID: z.string().min(1).default('mathematics.quadratic-equations'),
@@ -44,6 +49,15 @@ const schema = z
     /** Seeds the first platform administrator when no staff exist. Rotate the password after first sign-in. */
     BOOTSTRAP_ADMIN_EMAIL: z.string().email().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().min(12).optional(),
+    /** Learner accounts (L3). The access token is short; the refresh cookie slides. */
+    ACCOUNT_ACCESS_MINUTES: z.coerce.number().positive().default(15),
+    ACCOUNT_SESSION_DAYS: z.coerce.number().positive().default(60),
+    ACCOUNT_MAX_FAILED_LOGINS: z.coerce.number().int().min(1).default(5),
+    ACCOUNT_LOCKOUT_MINUTES: z.coerce.number().positive().default(15),
+    /** A rotated refresh token presented again within this window is a lost response, not theft. */
+    REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().min(0).default(30),
+    /** How long after expiry a guest token still proves its holder for renewal. */
+    DEVICE_RENEWAL_GRACE_DAYS: z.coerce.number().min(0).default(90),
     PROFILE_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
   })
   .superRefine((c, ctx) => {

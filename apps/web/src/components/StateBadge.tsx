@@ -9,7 +9,25 @@ export const STATE_LABEL: Record<MasteryState, string> = {
   needs_review: 'Needs review',
 };
 
-/** State is always shown as text as well as colour. */
+const LOOK: Record<MasteryState, 'new' | 'building' | 'secure' | 'review'> = {
+  not_started: 'new',
+  learning: 'building',
+  practising: 'building',
+  mastered: 'secure',
+  secure: 'secure',
+  needs_review: 'review',
+};
+
+/** State is always shown as text as well as the bars; colour is never the only signal. */
 export function StateBadge({ state }: { state: MasteryState }) {
-  return <span className={`badge ${state}`}>{STATE_LABEL[state]}</span>;
+  return (
+    <span className={`mastery ${LOOK[state]}`}>
+      <i aria-hidden="true">
+        <b />
+        <b />
+        <b />
+      </i>
+      {STATE_LABEL[state]}
+    </span>
+  );
 }

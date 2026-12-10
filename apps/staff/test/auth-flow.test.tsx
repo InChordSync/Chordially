@@ -152,8 +152,8 @@ describe('session handling', () => {
     await screen.findByRole('heading', { name: 'Overview' });
     api.revokeAll();
     await router.navigate('/studio?subject=mathematics');
+    // Releases asks the server for data; the server answers 401 and the app returns to sign-in.
     await ui.click(screen.getByRole('link', { name: 'Releases' }));
-    await ui.click(screen.getByRole('link', { name: 'Overview' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByText('Your session ended. Sign in again to continue.')).toBeInTheDocument();
   });

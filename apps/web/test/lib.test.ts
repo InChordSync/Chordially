@@ -248,3 +248,34 @@ describe('offline outbox', () => {
     expect(seen).toEqual(['Bearer abc']);
   });
 });
+
+import { lessonSteps, parseExample } from '../src/lib/lesson';
+import { PackUnit } from '@chordially/contracts';
+import { file as packFile } from './fake-network';
+
+describe('lesson model', () => {
+  const unit = PackUnit.parse(packFile('unit'));
+  it('orders steps as teaching, worked examples (your turn last), slips, checks, then the summary', () => {
+    const lesson = unit.lessons.find((l) => l.objectiveId === 'QE2')!;
+    const steps = lessonSteps(lesson);
+    const kinds = steps.map((s) => s.kind);
+    expect(kinds.at(-1)).toBe('section');
+    expect(steps.at(-1)?.title).toBe('Summary');
+    expect(kinds.lastIndexOf('example')).toBeLessThan(kinds.indexOf('watch'));
+    expect(kinds.indexOf('watch')).toBeLessThan(kinds.indexOf('check'));
+    const examples = steps.filter((s) => s.kind === 'example');
+    expect(examples.at(-1)?.title).toMatch(/^Your turn/);
+    expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
+  });
+  it('splits a worked solution into statement, numbered steps and the rest', () => {
+    const parsed = parseExample(
+      '<p>Solve it.</p><ol><li>One</li><li>Two <b>x</b></li></ol><p>So done.</p>',
+    );
+    expect(parsed).toEqual({
+      statement: '<p>Solve it.</p>',
+      steps: ['One', 'Two <b>x</b>'],
+      conclusion: '<p>So done.</p>',
+    });
+    expect(parseExample('<p>No list</p>').steps).toEqual(['<p>No list</p>']);
+  });
+});

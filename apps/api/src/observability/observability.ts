@@ -20,6 +20,32 @@ export class Metrics {
     this.latency[i === -1 ? this.buckets.length : i]! += 1;
   }
 
+  /** Totals for the Console overview: no route labels with identifiers, nothing per learner. */
+  summary() {
+    let total = 0;
+    let serverErrors = 0;
+    let clientErrors = 0;
+    for (const [key, n] of this.counts) {
+      const status = Number(key.split(' ')[2]);
+      total += n;
+      if (status >= 500) serverErrors += n;
+      else if (status >= 400) clientErrors += n;
+    }
+    const under = (limit: number) =>
+      this.latency
+        .slice(0, this.buckets.findIndex((b) => b === limit) + 1)
+        .reduce((a, b) => a + b, 0);
+    return {
+      requests: total,
+      clientErrors,
+      serverErrors,
+      meanLatencyMs: this.latencyCount
+        ? Math.round((this.latencySum / this.latencyCount) * 1000)
+        : null,
+      under250ms: this.latencyCount ? under(0.25) / this.latencyCount : null,
+    };
+  }
+
   render(): string {
     const lines = ['# TYPE http_requests_total counter'];
     for (const [key, n] of [...this.counts].sort()) {

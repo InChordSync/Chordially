@@ -105,6 +105,20 @@ export class ReleaseServingService {
     }
   }
 
+  /**
+   * One specific release of a unit, read-only and immutable, for marking evidence that names it. It is checked exactly
+   * like the live release (approved version, matching hash, not withdrawn) but is not audited as a serving refusal:
+   * a record naming a bad release is the record's problem, not an inconsistent pointer.
+   */
+  serveRelease(
+    environment: Environment,
+    subjectId: string,
+    unitId: string,
+    releaseId: string,
+  ): Promise<ServedRelease> {
+    return this.serve(environment, subjectId, unitId, releaseId);
+  }
+
   private async serve(
     environment: Environment,
     subjectId: string,
@@ -141,7 +155,13 @@ export class ReleaseServingService {
     if (!base) {
       if (sha256Hex(canonical(version.source)) !== rel.contentHash)
         throw new ContentUnavailable('hash_mismatch');
-      const pack = buildReleasePack(version.source, rel.createdAt);
+      // Content approved through the lifecycle is served as approved; only the seeded fixtures keep the status they declare.
+      const approved = !version.decidedBy.startsWith('system:');
+      const pack = buildReleasePack(
+        version.source,
+        rel.createdAt,
+        approved ? 'approved' : undefined,
+      );
       const file = (name: string) =>
         (pack.publicFiles.find((f) => f.path === name) as { content: string }).content;
       const files = { 'unit.json': file('unit.json'), 'items.json': file('items.json') };

@@ -1,4 +1,12 @@
-import { buildPack, UnitSourceSchema, validateSource } from '@chordially/content-tools';
+import type { z } from 'zod';
+import type { ReviewStatus as ReviewStatusSchema } from '@chordially/contracts';
+type ReviewStatus = z.infer<typeof ReviewStatusSchema>;
+import {
+  buildPack,
+  readinessProblems,
+  UnitSourceSchema,
+  validateSource,
+} from '@chordially/content-tools';
 import type { ExtensionValidator, UnitSource } from '@chordially/content-tools';
 import { mathExtension } from '@chordially/extension-math';
 import { ExtensionRegistry } from '@chordially/extension-sdk';
@@ -22,9 +30,34 @@ export function analyse(source: UnitSource): ValidationResult {
   return { ok: problems.length === 0, problems };
 }
 
+/** What keeps a source from being approved for learners. Never throws; an unreadable source is not ready. */
+export function readiness(source: unknown): string[] {
+  try {
+    return readinessProblems(source as UnitSource);
+  } catch {
+    return ['source_unreadable'];
+  }
+}
+
 /** The full pack for a validated source, as built for a release. Deterministic for a given source and time. */
-export const buildReleasePack = (source: unknown, builtAt: Date) =>
-  buildPack(source as UnitSource, builtAt, validatorsFor((source as UnitSource).unit.subject.id));
+export const buildReleasePack = (source: unknown, builtAt: Date, status?: ReviewStatus) =>
+  buildPack(
+    status ? withStatus(source as UnitSource, status) : (source as UnitSource),
+    builtAt,
+    validatorsFor((source as UnitSource).unit.subject.id),
+  );
+
+/**
+ * Review statuses are owned by the lifecycle, never by the author. This returns the source with the unit and every
+ * item carrying `status`, leaving everything else untouched.
+ */
+export function withStatus(source: UnitSource, status: ReviewStatus): UnitSource {
+  return {
+    ...source,
+    unit: { ...source.unit, status },
+    items: source.items.map((i) => ({ ...i, status })),
+  };
+}
 
 export interface BuiltView {
   items: PackItem[];

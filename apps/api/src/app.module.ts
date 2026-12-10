@@ -2,12 +2,15 @@ import { DynamicModule, Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Clock } from './common/clock';
-import { CLOCK, CONFIG } from './common/tokens';
+import { CLOCK, CONFIG, METRICS } from './common/tokens';
+import { Metrics } from './observability/observability';
 import type { AppConfig } from './config/config';
 import { ContentModule } from './content/content.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { HealthModule } from './health/health.module';
 import { PlatformModule } from './platform/platform.module';
+import { AccountsModule } from './accounts/accounts.module';
+import { LessonsModule } from './lessons/lessons.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { ProgressModule } from './progress/progress.module';
 import { StoreModule } from './store/store.module';
@@ -21,8 +24,9 @@ class CoreModule {
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: CLOCK, useValue: clock },
+        { provide: METRICS, useValue: new Metrics() },
       ],
-      exports: [CONFIG, CLOCK],
+      exports: [CONFIG, CLOCK, METRICS],
     };
   }
 }
@@ -42,6 +46,8 @@ export class AppModule {
         PlatformModule,
         ContentModule,
         ProfilesModule,
+        AccountsModule,
+        LessonsModule,
         EvidenceModule,
         ProgressModule,
         HealthModule,

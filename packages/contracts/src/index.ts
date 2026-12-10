@@ -156,6 +156,12 @@ export const EvidenceRecord = z
     deviceSeq: z.number().int().nonnegative(),
     itemId: Id,
     packVersion: z.string().max(64),
+    /**
+     * The release the learner's pack came from (the manifest's `release.id`). The server marks against exactly this
+     * release, and only when it is one it may serve; it never picks a different release's answer key. Absent only from
+     * clients that predate it, whose records are marked against the live release as before.
+     */
+    releaseId: z.string().uuid().optional(),
     mode: ExperienceMode,
     /** The learner's response: a choice id, or the text typed for a numeric item. */
     response: z.string().max(100),
@@ -193,6 +199,8 @@ export const IngestStatus = z.enum([
   'rejected_conflict',
   'rejected_malformed',
   'unknown_item',
+  /** The release the record names cannot be used to mark it. See `reasonCode` and `retryable`. */
+  'release_mismatch',
 ]);
 export type IngestStatus = z.infer<typeof IngestStatus>;
 
@@ -201,7 +209,7 @@ export const IngestResult = z.object({
   evidenceId: z.string().nullable(),
   status: IngestStatus,
   reasonCode: z.string().optional(),
-  /** For unknown_item: the device should keep the record queued and retry. */
+  /** For unknown_item and release_mismatch: the device should keep the record queued and retry. */
   retryable: z.boolean().optional(),
   trust: TrustLevel.optional(),
   eligibility: EligibilityStatus.optional(),
@@ -255,11 +263,19 @@ export type ProgressResponse = z.infer<typeof ProgressResponse>;
 // ---------------------------------------------------------------- profiles and errors
 
 export const CreateProfileRequest = z.object({ deviceId: z.string().uuid() });
-export const RegisterDeviceRequest = z.object({ deviceId: z.string().uuid() }).strict();
+export const RegisterDeviceRequest = z
+  .object({
+    deviceId: z.string().uuid(),
+    /** Only for the audit trail: the device of this learner that the new one stands in for. Never grants anything. */
+    replacesDeviceId: z.string().uuid().optional(),
+  })
+  .strict();
 export const CreateProfileResponse = z.object({
   profileId: z.string().uuid(),
   token: z.string(),
   expiresAt: z.string().datetime(),
+  /** Proves control of this device when the token has expired. Returned once, stored hashed by the server. */
+  deviceSecret: z.string().optional(),
 });
 export type CreateProfileResponse = z.infer<typeof CreateProfileResponse>;
 
@@ -271,3 +287,75 @@ export const ProblemDetails = z.object({
   errors: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
 });
 export type ProblemDetails = z.infer<typeof ProblemDetails>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Learner accounts, sessions and guest lifecycle (L3)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const PASSWORD_MIN = 10;
+export const PASSWORD_MAX = 128;
+
+const Email = z.string().trim().toLowerCase().max(254).email();
+const Password = z.string().min(PASSWORD_MIN).max(PASSWORD_MAX);
+
+/** `guestToken` proves control of the guest profile to keep. A device id alone is never proof. */
+export const RegisterRequest = z
+  .object({ email: Email, password: Password, guestToken: z.string().max(2048).optional() })
+  .strict();
+export const LoginRequest = z
+  .object({ email: Email, password: z.string().min(1).max(PASSWORD_MAX) })
+  .strict();
+export const MergeDeviceRequest = z.object({ guestToken: z.string().min(1).max(2048) }).strict();
+/** Renewal proof: the device secret, or the device's own (possibly just-expired) token. */
+export const RenewDeviceRequest = z
+  .object({
+    deviceId: z.string().uuid(),
+    deviceSecret: z.string().min(16).max(256).optional(),
+    token: z.string().min(1).max(2048).optional(),
+  })
+  .strict()
+  .refine((r) => r.deviceSecret !== undefined || r.token !== undefined, {
+    message: 'deviceSecret or token is required',
+  });
+export const PasswordConfirmRequest = z
+  .object({ password: z.string().min(1).max(PASSWORD_MAX) })
+  .strict();
+
+export const AuthResponse = z.object({
+  token: z.string(),
+  expiresAt: z.string().datetime(),
+  profileId: z.string().uuid(),
+  account: z.object({ id: z.string().uuid(), email: z.string() }),
+});
+export type AuthResponse = z.infer<typeof AuthResponse>;
+
+export const MergeResponse = z.object({
+  status: z.enum(['merged', 'already_merged']),
+  profileId: z.string().uuid(),
+});
+export type MergeResponse = z.infer<typeof MergeResponse>;
+
+export const LessonCompletionInput = z
+  .object({
+    lessonId: z.string().min(1).max(100),
+    releaseId: z.string().uuid().optional(),
+    completedAt: z.string().datetime(),
+    stepsDone: z.number().int().min(0).max(1000).optional(),
+  })
+  .strict();
+export const LessonCompletionsRequest = z
+  .object({ completions: z.array(LessonCompletionInput).min(1).max(100) })
+  .strict();
+export const LessonCompletionRecord = z.object({
+  lessonId: z.string(),
+  releaseId: z.string().uuid().nullable(),
+  completedAt: z.string().datetime(),
+  stepsDone: z.number().int(),
+});
+export type LessonCompletionRecord = z.infer<typeof LessonCompletionRecord>;
+export const LessonCompletionsResponse = z.object({
+  completions: z.array(LessonCompletionRecord),
+  /** Entries this request could not record, with a reason. The rest were recorded. */
+  rejected: z.array(z.object({ lessonId: z.string(), reason: z.string() })).optional(),
+});
+export type LessonCompletionsResponse = z.infer<typeof LessonCompletionsResponse>;

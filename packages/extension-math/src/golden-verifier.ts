@@ -19,10 +19,12 @@ export interface VerificationReport {
   /** Independent solutions the content must agree with (see content-binding). */
   mcKeys: Record<string, string>;
   numericAnswers: Record<string, Q>;
+  /** Every equation the unit uses, by role, so later bank additions can be checked against them for repetition. */
+  equations?: Record<'WE' | 'MAIN' | 'FOLLOW' | 'MOCK', Map<string, [Fr, Fr, Fr]>>;
 }
 
-type Num = Fr | number | string;
-const f = (v: Num) => Fr.of(v);
+export type Num = Fr | number | string;
+export const f = (v: Num) => Fr.of(v);
 
 // ---------------------------------------------------------------- polynomials (ascending coefficients)
 export type Poly = Fr[];
@@ -32,13 +34,13 @@ const norm = (p: Poly): Poly => {
   return r;
 };
 export const P = (...c: Num[]): Poly => norm(c.map(f));
-const padd = (p: Poly, q: Poly): Poly => {
+export const padd = (p: Poly, q: Poly): Poly => {
   const n = Math.max(p.length, q.length);
   return norm(Array.from({ length: n }, (_, i) => (p[i] ?? f(0)).add(q[i] ?? f(0))));
 };
 const pneg = (p: Poly): Poly => p.map((x) => x.neg());
-const psub = (p: Poly, q: Poly): Poly => padd(p, pneg(q));
-const pmul = (p: Poly, q: Poly): Poly => {
+export const psub = (p: Poly, q: Poly): Poly => padd(p, pneg(q));
+export const pmul = (p: Poly, q: Poly): Poly => {
   const r = Array.from({ length: p.length + q.length - 1 }, () => f(0));
   p.forEach((x, i) =>
     q.forEach((y, j) => {
@@ -47,15 +49,16 @@ const pmul = (p: Poly, q: Poly): Poly => {
   );
   return norm(r);
 };
-const polyEq = (p: Poly, q: Poly) => p.length === q.length && p.every((x, i) => x.eq(q[i] as Fr));
-const deg = (p: Poly) => {
+export const polyEq = (p: Poly, q: Poly) =>
+  p.length === q.length && p.every((x, i) => x.eq(q[i] as Fr));
+export const deg = (p: Poly) => {
   const n = norm(p);
   return n.length === 1 && (n[0] as Fr).isZero() ? 0 : n.length - 1;
 };
-const X = (k: Num = 1) => P(0, k);
-const lin = (m: Num, n: Num = 1) => P(f(m).neg(), n);
-const sqForm = (p: Num, q: Num) => P(f(p).sq().add(f(q)), f(p).mul(f(2)), 1);
-const abc = (poly: Poly): [Fr, Fr, Fr] => {
+export const X = (k: Num = 1) => P(0, k);
+export const lin = (m: Num, n: Num = 1) => P(f(m).neg(), n);
+export const sqForm = (p: Num, q: Num) => P(f(p).sq().add(f(q)), f(p).mul(f(2)), 1);
+export const abc = (poly: Poly): [Fr, Fr, Fr] => {
   const q = [...poly];
   while (q.length < 3) q.push(f(0));
   return [q[2] as Fr, q[1] as Fr, q[0] as Fr];
@@ -65,9 +68,9 @@ const abc = (poly: Poly): [Fr, Fr, Fr] => {
 export const R = (...vals: Num[]) => QSet.of(...vals.map((v) => new Q(f(v))));
 export const PM = (p: Num, q: Num, d: number) =>
   new QSet([new Q(f(p), f(q), d), new Q(f(p), f(q).neg(), d)]);
-type Variant = 'ok' | 'M16' | 'M17' | 'M18' | 'M19' | 'M20' | 'M29';
+export type Variant = 'ok' | 'M16' | 'M17' | 'M18' | 'M19' | 'M20' | 'M29';
 
-function formula(a0: Num, b0: Num, c0: Num, v: Variant = 'ok'): QSet {
+export function formula(a0: Num, b0: Num, c0: Num, v: Variant = 'ok'): QSet {
   const a = f(a0),
     b = f(b0),
     c = f(c0);
@@ -88,8 +91,8 @@ function formula(a0: Num, b0: Num, c0: Num, v: Variant = 'ok'): QSet {
   const den = v === 'M19' ? a : f(2).mul(a);
   return new QSet([new Q(top).add(r).div(den), new Q(top).sub(r).div(den)]);
 }
-const roots = (a: Num, b: Num, c: Num) => formula(a, b, c);
-const isRoot = (a: Num, b: Num, c: Num, x: Q | Fr | number | string) => {
+export const roots = (a: Num, b: Num, c: Num) => formula(a, b, c);
+export const isRoot = (a: Num, b: Num, c: Num, x: Q | Fr | number | string) => {
   const q = Q.of(x);
   return new Q(f(a))
     .mul(q)
@@ -107,16 +110,16 @@ const fVal = (a: Num, b: Num, c: Num, x: Q | Fr | number | string) => {
     .add(new Q(f(c)))
     .toNumber();
 };
-const disc = (a: Num, b: Num, c: Num) =>
+export const disc = (a: Num, b: Num, c: Num) =>
   f(b)
     .sq()
     .sub(f(4).mul(f(a)).mul(f(c)));
 const rd = (q: Q) => roundTo2dp(q.toNumber());
-const rset = (s: QSet) => new Set(s.values().map(rd));
+export const rset = (s: QSet) => new Set(s.values().map(rd));
 const byValue = (s: QSet) => [...s.values()].sort((x, y) => x.toNumber() - y.toNumber());
-const maxQ = (s: QSet) => byValue(s)[byValue(s).length - 1] as Q;
-const minQ = (s: QSet) => byValue(s)[0] as Q;
-const negAll = (s: QSet) => s.map((x) => x.neg());
+export const maxQ = (s: QSet) => byValue(s)[byValue(s).length - 1] as Q;
+export const minQ = (s: QSet) => byValue(s)[0] as Q;
+export const negAll = (s: QSet) => s.map((x) => x.neg());
 const near = (x: number, y: number, dp: number) => Math.round(x * 10 ** dp) / 10 ** dp === y;
 
 export type CheckFn = (name: string, cond: boolean, detail?: string) => void;
@@ -794,7 +797,7 @@ export function runGoldenVerification(): VerificationReport {
   for (const [k, n] of mock)
     check(`${n} repeats no other equation in the unit`, !we.has(k) && !main.has(k) && !fol.has(k));
 
-  return { checks, failed: checks.filter((c) => !c.pass), mcKeys, numericAnswers };
+  return { checks, failed: checks.filter((c) => !c.pass), mcKeys, numericAnswers, equations: EQ };
 }
 
 /** Python's str() of a list of ints/strings, as used in the oracle's check names. */

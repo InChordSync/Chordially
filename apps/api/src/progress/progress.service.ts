@@ -87,8 +87,8 @@ export class ProgressService {
     };
   }
 
-  /** Appends a transition row for every objective whose state changed (O-5: trigger=late_evidence for late records). */
-  async recordTransitions(profileId: string, trigger: 'ingest' | 'late_evidence') {
+  /** Appends a transition row for every objective whose state changed (O-5: trigger=late_evidence for late records; trigger=merge after a guest merge). */
+  async recordTransitions(profileId: string, trigger: 'ingest' | 'late_evidence' | 'merge') {
     const now = this.clock.now();
     const objectives = await this.project(profileId, now);
     const last = await this.store.lastStates(profileId);

@@ -7,7 +7,9 @@ import { ProblemFilter } from './common/problem.filter';
 import { systemClock } from './common/clock';
 import type { Clock } from './common/clock';
 import { AppModule } from './app.module';
-import { Metrics, observability } from './observability/observability';
+import { observability } from './observability/observability';
+import type { Metrics } from './observability/observability';
+import { METRICS } from './common/tokens';
 import { timingSafeEqual } from 'node:crypto';
 import type { AppConfig } from './config/config';
 
@@ -23,7 +25,7 @@ export async function createApp(
     bodyParser: true,
   });
   app.useBodyParser('json', { limit: '256kb' });
-  const metrics = new Metrics();
+  const metrics = app.get<Metrics>(METRICS);
   app.use(observability(logLine, metrics));
   app.use(helmet());
   // Operational metrics for a scraper. Off unless a token is configured, and never open to the public.
@@ -46,8 +48,10 @@ export async function createApp(
   app.getHttpAdapter().get('/metrics', metricsHandler as never);
   app.enableCors({
     origin: config.CORS_ORIGINS,
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['content-type', 'authorization'],
+    // The refresh cookie travels only to the listed origins; with an empty list no cross-origin caller gets credentials.
+    credentials: true,
     maxAge: 600,
   });
   app.useGlobalFilters(new ProblemFilter());

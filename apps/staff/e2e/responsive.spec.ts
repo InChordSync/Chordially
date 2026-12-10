@@ -1,4 +1,4 @@
-import { expect, signInUi, test } from './fixtures';
+import { expect, goInApp, signInUi, test } from './fixtures';
 
 const SIZES = [
   { name: 'desktop', width: 1360, height: 900 },
@@ -48,3 +48,30 @@ test('the sidebar toggles between labelled and icon-only on desktop', async ({ p
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   expect(Math.round((await sidebar.boundingBox())?.width ?? 0)).toBe(216);
 });
+
+for (const [name, width, height] of [
+  ['desktop', 1360, 900],
+  ['tablet', 820, 1180],
+  ['mobile', 390, 844],
+] as const) {
+  test(`authoring list and workspace never overflow horizontally at ${name} (${width}px)`, async ({
+    page,
+    staff,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signInUi(page, await staff('author'));
+    await goInApp(page, '/studio/authoring');
+    await page.getByRole('button', { name: 'New draft from a version' }).click();
+    await page.getByLabel('Why this draft?').fill('responsive check draft');
+    await page.getByRole('button', { name: 'Create draft' }).click();
+    await page.getByRole('region', { name: 'Editor' }).waitFor();
+    const overflow = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    expect(await overflow(), 'workspace overflows').toBeLessThanOrEqual(0);
+    await goInApp(page, '/studio/authoring');
+    await expect(page.getByRole('heading', { name: 'Authoring' })).toBeVisible();
+    expect(await overflow(), 'list overflows').toBeLessThanOrEqual(0);
+  });
+}

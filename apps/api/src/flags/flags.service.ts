@@ -35,15 +35,17 @@ export class FlagsService {
       updatedAt: this.clock.now(),
       updatedBy: actorId,
     };
-    await this.store.upsertFlag(rec);
-    await this.audit.record({
-      actorType: 'staff',
-      actorId,
-      action: 'flag.set',
-      targetType: 'flag',
-      targetId: key,
-      reason,
-      metadata: { from: before?.enabled ?? null, to: enabled },
+    await this.store.transact(async (tx) => {
+      await tx.upsertFlag(rec);
+      await this.audit.recordIn(tx, {
+        actorType: 'staff',
+        actorId,
+        action: 'flag.set',
+        targetType: 'flag',
+        targetId: key,
+        reason,
+        metadata: { from: before?.enabled ?? null, to: enabled },
+      });
     });
     return rec;
   }

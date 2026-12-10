@@ -31,6 +31,8 @@ jobs:
       TEST_DATABASE_URL: postgresql://chordially:chordially@localhost:5432/chordially?schema=public
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -54,7 +56,60 @@ jobs:
           node scripts/release-checksums.mjs verify apps/web/dist release-web.sha256
           node scripts/release-checksums.mjs generate apps/api/dist release-api.sha256
           node scripts/release-checksums.mjs verify apps/api/dist release-api.sha256
+      - name: Embedded public keys match the reviewed trust roots
+        run: |
+          node scripts/release-integrity.mjs trust-roots apps/web/dist security/trust-roots.json
+          node scripts/release-integrity.mjs trust-roots apps/staff/dist security/trust-roots.json
+      - name: Record and verify build provenance
+        run: |
+          node scripts/release-integrity.mjs provenance release-provenance.json web=apps/web/dist staff=apps/staff/dist api=apps/api/dist
+          node scripts/release-integrity.mjs verify-provenance release-provenance.json web=apps/web/dist staff=apps/staff/dist api=apps/api/dist
+      - name: Stage the builds at immutable release paths and verify them
+        run: |
+          node scripts/release-integrity.mjs stage apps/web/dist releases/web "$GITHUB_SHA"
+          node scripts/release-integrity.mjs stage apps/staff/dist releases/staff "$GITHUB_SHA"
+          node scripts/release-integrity.mjs promote releases/web "$GITHUB_SHA" "CI build of $GITHUB_REF"
+          node scripts/release-integrity.mjs promote releases/staff "$GITHUB_SHA" "CI build of $GITHUB_REF"
       - uses: actions/upload-artifact@v4
         with:
-          name: release-checksums
-          path: release-*.sha256
+          name: release-integrity
+          path: |
+            release-*.sha256
+            release-provenance.json
+
+  # Real browsers, in a separate job so a browser problem never hides the result of the main checks: the shared mastery
+  # vectors in Chromium and WebKit (also under a Turkish locale), the learner app against the real API in Chromium, WebKit
+  # and an emulated Android phone (including the production build's service worker), and the staff app.
+  # Emulation is not a physical device; Chrome for Android on real hardware stays a manual check.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build packages, content pack and API
+        run: pnpm --filter "./packages/*" run build && pnpm run content:build && pnpm --filter @chordially/api run build
+      - name: Install the browsers
+        run: pnpm --filter @chordially/web exec playwright install --with-deps chromium webkit
+      - name: Mastery vectors in Chromium and WebKit
+        run: pnpm --filter @chordially/mastery-engine run test:browser
+      - name: Learner end-to-end tests (Chromium, WebKit, emulated Android)
+        run: pnpm --filter @chordially/web run e2e
+      - name: Staff end-to-end tests
+        run: pnpm --filter @chordially/staff run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-traces
+          path: |
+            apps/web/test-results
+            apps/staff/test-results
+            packages/mastery-engine/test-results
+          retention-days: 7

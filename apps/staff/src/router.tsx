@@ -1,8 +1,17 @@
 import { createBrowserRouter, createMemoryRouter } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
 import { RequireAuth, RequireMfa, RequirePermission } from './auth/guards';
-import { ComingSoon } from './routes/ComingSoon';
-import { ConsoleOverview } from './routes/ConsoleOverview';
+import { AuthoringHome } from './routes/authoring/AuthoringHome';
+import { VersionWorkspace } from './routes/authoring/VersionWorkspace';
+import { ReviewQueue } from './routes/review/ReviewQueue';
+import { ReviewWorkspace } from './routes/review/ReviewWorkspace';
+import { Releases } from './routes/releases/Releases';
+import { subjectName } from './lib/unit';
+import { AuditLog } from './routes/console/AuditLog';
+import { ConsoleOverview } from './routes/console/ConsoleOverview';
+import { ContentReleases } from './routes/console/ContentReleases';
+import { Flags } from './routes/console/Flags';
+import { StaffAdmin } from './routes/console/StaffAdmin';
 import { NotFound } from './routes/Forbidden';
 import { HomeRedirect } from './routes/HomeRedirect';
 import { Mfa } from './routes/Mfa';
@@ -35,14 +44,14 @@ export const routes: RouteObject[] = [
                     handle: { crumb: 'Authoring' },
                     element: <RequirePermission anyOf={['content.edit']} />,
                     children: [
+                      { index: true, element: <AuthoringHome /> },
                       {
-                        index: true,
-                        element: (
-                          <ComingSoon title="Authoring" icon="pen">
-                            Structured editors for items, lessons and worked examples arrive in the
-                            next increment.
-                          </ComingSoon>
-                        ),
+                        path: ':subjectId/:versionId',
+                        handle: {
+                          crumb: (p: Record<string, string | undefined>) =>
+                            `${subjectName(p['subjectId'] ?? '')} · version`,
+                        },
+                        element: <VersionWorkspace />,
                       },
                     ],
                   },
@@ -51,29 +60,21 @@ export const routes: RouteObject[] = [
                     handle: { crumb: 'Review' },
                     element: <RequirePermission anyOf={['content.review']} />,
                     children: [
+                      { index: true, element: <ReviewQueue /> },
                       {
-                        index: true,
-                        element: (
-                          <ComingSoon title="Review" icon="eye">
-                            The review queue and blind-solve screen arrive in a later increment.
-                          </ComingSoon>
-                        ),
+                        path: ':subjectId/:versionId',
+                        handle: {
+                          crumb: (p: Record<string, string | undefined>) =>
+                            `${subjectName(p['subjectId'] ?? '')} · blind review`,
+                        },
+                        element: <ReviewWorkspace />,
                       },
                     ],
                   },
                   {
                     path: 'releases',
                     handle: { crumb: 'Releases' },
-                    children: [
-                      {
-                        index: true,
-                        element: (
-                          <ComingSoon title="Releases" icon="rocket">
-                            Release history, promotion and rollback arrive in a later increment.
-                          </ComingSoon>
-                        ),
-                      },
-                    ],
+                    children: [{ index: true, element: <Releases /> }],
                   },
                 ],
               },
@@ -85,24 +86,16 @@ export const routes: RouteObject[] = [
                   { index: true, handle: { crumb: 'Overview' }, element: <ConsoleOverview /> },
                   ...(
                     [
-                      ['staff', 'Staff and roles', 'users', 'staff.manage'],
-                      ['audit', 'Audit log', 'log', 'audit.read'],
-                      ['flags', 'Feature flags', 'toggle', 'flags.manage'],
+                      ['staff', 'Staff and roles', 'staff.manage', <StaffAdmin />],
+                      ['audit', 'Audit log', 'audit.read', <AuditLog />],
+                      ['flags', 'Feature flags', 'flags.manage', <Flags />],
+                      ['content', 'Content releases', 'content.read', <ContentReleases />],
                     ] as const
-                  ).map(([path, title, icon, permission]) => ({
+                  ).map(([path, title, permission, page]) => ({
                     path,
                     handle: { crumb: title },
                     element: <RequirePermission anyOf={[permission]} />,
-                    children: [
-                      {
-                        index: true,
-                        element: (
-                          <ComingSoon title={title} icon={icon}>
-                            The Console administration screens arrive in the L2 increment.
-                          </ComingSoon>
-                        ),
-                      },
-                    ],
+                    children: [{ index: true, element: page }],
                   })),
                 ],
               },

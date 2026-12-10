@@ -104,6 +104,55 @@ function contract(
       expect(
         await store.searchAudit({ targetId: target, beforeId: found[0]?.id as number, limit: 10 }),
       ).toHaveLength(1);
+      const subject = `subject-${randomUUID().slice(0, 8)}`;
+      await store.appendAudit({
+        ...base,
+        at: new Date(),
+        action: 'scoped',
+        metadata: { subjectId: subject },
+      });
+      expect(
+        (await store.searchAudit({ subjectId: subject, limit: 10 })).map((e) => e.action),
+      ).toEqual(['scoped']);
+    });
+    it('commits a change and its audit entry together, and keeps neither when the work fails', async () => {
+      const target = randomUUID();
+      const kept = staff();
+      await store.transact(async (tx) => {
+        await tx.createStaff(kept);
+        await tx.appendAudit({
+          at: new Date(),
+          actorType: 'system',
+          actorId: null,
+          action: 'tx.kept',
+          targetType: 't',
+          targetId: target,
+          reason: null,
+          metadata: {},
+        });
+      });
+      expect(await store.findStaff(kept.id)).toBeDefined();
+      const lost = staff();
+      await expect(
+        store.transact(async (tx) => {
+          await tx.createStaff(lost);
+          await tx.appendAudit({
+            at: new Date(),
+            actorType: 'system',
+            actorId: null,
+            action: 'tx.lost',
+            targetType: 't',
+            targetId: target,
+            reason: null,
+            metadata: {},
+          });
+          throw new Error('crash between the change and the response');
+        }),
+      ).rejects.toThrow(/crash/);
+      expect(await store.findStaff(lost.id)).toBeUndefined();
+      expect(
+        (await store.searchAudit({ targetId: target, limit: 10 })).map((e) => e.action),
+      ).toEqual(['tx.kept']);
     });
     it('upserts flags', async () => {
       const key = `flag.${randomUUID().slice(0, 8)}`;

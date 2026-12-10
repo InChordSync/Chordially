@@ -2,11 +2,25 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import 'katex/dist/katex.min.css';
-import './styles.css';
+import './styles/tokens.css';
+import './styles/components.css';
+import './styles/learner.css';
+import './styles/app.css';
 import { App } from './App';
+import { followSystemTheme } from './lib/theme';
+import { UPDATE_CHECK_MS, updateReady } from './lib/sw-update';
 
-// Updates apply the next time the app is opened, never in the middle of a question.
-registerSW({ immediate: true });
+// A new version waits until the learner chooses to update, or until the app is next opened: never mid-question.
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh: () => updateReady(updateSW),
+  onRegisteredSW: (_url, registration) => {
+    if (!registration) return;
+    // Long-open tabs still learn about a new version; a failed check (offline) is simply tried again next time.
+    setInterval(() => void registration.update().catch(() => undefined), UPDATE_CHECK_MS);
+  },
+});
+followSystemTheme();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

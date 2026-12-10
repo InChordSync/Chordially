@@ -12,7 +12,7 @@ export default defineConfig({
         name: 'Chordially',
         short_name: 'Chordially',
         description: 'Learn, practise and prepare for exams. Works offline.',
-        theme_color: '#1d4ed8',
+        theme_color: '#635bff',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
@@ -35,7 +35,10 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5173, proxy: { '/v1': 'http://localhost:3000' } },
+  server: {
+    port: 5173,
+    proxy: { '/v1': process.env['WEB_API_URL'] ?? 'http://localhost:3000' },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],

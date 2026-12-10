@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom
 import { useAuth } from '../auth/AuthProvider';
 import { Icon, LogoMark } from '../ui/Icon';
 import { AccountMenu } from './AccountMenu';
+import { TopbarSlotContext } from './TopbarSlot';
 import { AREA_HOME, AREA_LABEL, areaOf, canEnter, visibleItems } from './nav';
 import type { Area } from './nav';
 
@@ -24,13 +25,18 @@ function useSidebarMode() {
 }
 
 interface CrumbHandle {
-  crumb?: string;
+  /** A fixed label, or one computed from the route's params (a subject or version id). */
+  crumb?: string | ((params: Record<string, string | undefined>) => string);
 }
+const crumbLabel = (m: { handle: unknown; params: Record<string, string | undefined> }) => {
+  const c = (m.handle as CrumbHandle | undefined)?.crumb;
+  return typeof c === 'function' ? c(m.params) : c;
+};
 
 function Crumbs() {
   const crumbs = useMatches()
-    .filter((m) => (m.handle as CrumbHandle | undefined)?.crumb)
-    .map((m) => ({ label: (m.handle as CrumbHandle).crumb as string, to: m.pathname }));
+    .filter((m) => crumbLabel(m))
+    .map((m) => ({ label: crumbLabel(m) as string, to: m.pathname }));
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
       {crumbs.map((c, i) =>
@@ -56,6 +62,7 @@ export function AppShell() {
   const location = useLocation();
   const { mode, toggle } = useSidebarMode();
   const [drawer, setDrawer] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const area: Area = areaOf(location.pathname);
   const assignments = state.status === 'authenticated' ? state.me.assignments : [];
   const other: Area = area === 'studio' ? 'console' : 'studio';
@@ -126,9 +133,12 @@ export function AppShell() {
         </button>
         <Crumbs />
         <span className="grow" />
+        <div className="topbar-actions" ref={setSlot} />
       </header>
       <main className="content wide" id="main" tabIndex={-1}>
-        <Outlet />
+        <TopbarSlotContext.Provider value={slot}>
+          <Outlet />
+        </TopbarSlotContext.Provider>
       </main>
     </div>
   );
