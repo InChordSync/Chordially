@@ -116,6 +116,22 @@ export class PrismaStore implements Store, OnModuleDestroy {
       })
     )?.createdAt;
   }
+  async deviceStanding(profileId: string, deviceId: string) {
+    const ids = await this.family(this.db, profileId);
+    const d = await this.db.device.findFirst({
+      where: { id: deviceId, profileId: { in: ids } },
+      select: { createdAt: true, revokedAt: true },
+    });
+    return d ? { registeredAt: d.createdAt, revokedAt: d.revokedAt } : undefined;
+  }
+  async heldEvidence(profileId: string, evidenceIds: string[]) {
+    const ids = await this.family(this.db, profileId);
+    const rows = await this.db.evidence.findMany({
+      where: { evidenceId: { in: evidenceIds }, profileId: { in: ids } },
+      select: { evidenceId: true, payloadHash: true },
+    });
+    return new Map(rows.map((r) => [r.evidenceId, r.payloadHash] as const));
+  }
   /** The profile and every guest profile merged into it. */
   private async family(db: Prisma.TransactionClient | PrismaClient, profileId: string) {
     const aliases = await db.profileAlias.findMany({

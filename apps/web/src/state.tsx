@@ -63,6 +63,10 @@ export interface AppState {
    * any answer has not yet been saved to the server, so signing out can never lose work.
    */
   signOut(): Promise<void>;
+  /** Set while the server refuses this device because it was unlinked from the signed-in account. Answers are kept. */
+  deviceIssue: 'unlinked' | undefined;
+  /** Gives this device a new identity under the signed-in account, then sends the answers that were waiting. */
+  relinkDevice(): Promise<void>;
   /** Deletes the account on the server, then forgets everything on this device. */
   deleteAccount(password: string): Promise<void>;
   status: 'loading' | 'ready' | 'error';
@@ -120,6 +124,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const accountRef = useRef<AccountSession | undefined>(undefined);
   const hintRef = useRef<AccountHint | undefined>(undefined);
   const [auth, setAuth] = useState<AuthState>({ status: 'guest' });
+  const [deviceIssue, setDeviceIssue] = useState<'unlinked' | undefined>(undefined);
   const api = useMemo(() => new ApiClient(() => tokenRef.current, deps?.fetchFn), [deps?.fetchFn]);
 
   const activate = useCallback((session: AccountSession) => {
@@ -233,7 +238,24 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       setKeys(k.keys);
       setKeysStale(k.stale);
     }
+    // Answers left under an earlier identity of this device are adopted by the current one, in order. The server decides
+    // whether this device is the learner's own and how far to trust them.
+    if (await store.strayCount(deviceRef.current as string))
+      await store.restampUnsynced(deviceRef.current as string);
     let outcome = await syncOutbox(store, api);
+    if (outcome === 'device_refused' && hintRef.current) {
+      // Either this device was never registered to the account (registering is safe to repeat), or it was unlinked, which
+      // is never undone silently: the learner chooses to link it again.
+      const registered = await api.registerDevice(deviceRef.current as string).then(
+        () => true,
+        (e: unknown) => {
+          if (e instanceof ApiError) return false;
+          throw e;
+        },
+      );
+      if (registered) outcome = await syncOutbox(store, api);
+    }
+    setDeviceIssue(outcome === 'device_refused' && hintRef.current ? 'unlinked' : undefined);
     if (outcome === 'unauthorised') {
       if (hintRef.current) {
         if ((await refreshAccount()) === 'ok') outcome = await syncOutbox(store, api);
@@ -247,7 +269,13 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         if (profile) outcome = await syncOutbox(store, api);
       }
     }
-    if (outcome === 'offline' || outcome === 'unauthorised' || outcome === 'rate_limited') return;
+    if (
+      outcome === 'offline' ||
+      outcome === 'unauthorised' ||
+      outcome === 'rate_limited' ||
+      outcome === 'device_refused'
+    )
+      return;
     await reconcileLessons();
     setServer(await api.progress().catch(() => undefined));
   }, [api, refreshAccount, reconcileLessons]);
@@ -406,6 +434,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       setLearner(learnerRef.current);
       setServer(undefined);
       setAuth({ status: 'guest' });
+      setDeviceIssue(undefined);
       deviceRef.current = await ensureDeviceId(store);
       await refresh();
       void syncNow();
@@ -476,6 +505,19 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     [api, signedIn],
   );
 
+  const relinkDevice = useCallback(async () => {
+    const store = storeRef.current;
+    if (!store || !hintRef.current) throw new Error('Sign in first');
+    const id = crypto.randomUUID();
+    // The account's own session registers the new device; nothing about the unlinked one is reused or revived.
+    await api.registerDevice(id);
+    await store.restampUnsynced(id);
+    deviceRef.current = id;
+    setDeviceIssue(undefined);
+    await refresh();
+    await syncNow();
+  }, [api, refresh, syncNow]);
+
   const signOut = useCallback(async () => {
     // Never discard answers the server has not accepted: signing out waits until they are saved.
     if ((await storeRef.current?.unsynced(1))?.length)
@@ -500,6 +542,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     signIn,
     register,
     signOut,
+    deviceIssue,
+    relinkDevice,
     deleteAccount,
     status,
     error,

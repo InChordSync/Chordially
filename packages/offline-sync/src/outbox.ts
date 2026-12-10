@@ -29,7 +29,19 @@ export interface IngestTransport<R> {
   ingest(records: R[]): Promise<IngestResponse>;
 }
 
-export type SyncOutcome = 'synced' | 'nothing' | 'offline' | 'unauthorised' | 'rate_limited';
+export type SyncOutcome =
+  | 'synced'
+  | 'nothing'
+  | 'offline'
+  | 'unauthorised'
+  | 'rate_limited'
+  /** The server does not accept this device (not the learner's, or unlinked). The records are kept, not discarded. */
+  | 'device_refused';
+
+/** A refusal of the device, not of the record: nothing is wrong with the answer, so it must not be parked as rejected. */
+export const isDeviceRefusal = (r: IngestResult) =>
+  r.status === 'rejected_malformed' &&
+  (r.reasonCode === 'unknown_device' || r.reasonCode === 'device_revoked');
 
 export const statusOf = (error: unknown): number | null => {
   const s = (error as { status?: unknown } | null)?.status;
@@ -53,6 +65,8 @@ export function planSettlement(
   for (const r of results) {
     if (r.evidenceId === null || !sentIds.has(r.evidenceId) || seen.has(r.evidenceId)) continue;
     if ((r.status === 'unknown_item' || r.status === 'release_mismatch') && r.retryable) continue;
+    // Stays queued: the device may be re-linked, and the answer must survive until it is.
+    if (isDeviceRefusal(r)) continue;
     seen.add(r.evidenceId);
     const rejected =
       isRejected(r) || r.status === 'unknown_item' || r.status === 'release_mismatch';
@@ -95,6 +109,7 @@ export async function syncOutbox<R extends { evidenceId: string }>(
       const response = await transport.ingest(batch);
       const settled = planSettlement(new Set(batch.map((b) => b.evidenceId)), response.results);
       await storage.markSynced(settled);
+      if (response.results.some(isDeviceRefusal)) return 'device_refused';
       // The rest of the batch is retryable: stop rather than resend it in a tight loop.
       if (settled.length === 0) return settledTotal > 0 ? 'synced' : 'nothing';
       settledTotal += settled.length;

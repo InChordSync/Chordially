@@ -82,6 +82,21 @@ export class MemoryStore implements Store {
     const d = this.devices.get(deviceId);
     return d && this.family(profileId).has(d.profileId) ? d.createdAt : undefined;
   }
+  async deviceStanding(profileId: string, deviceId: string) {
+    const d = this.devices.get(deviceId);
+    return d && this.family(profileId).has(d.profileId)
+      ? { registeredAt: d.createdAt, revokedAt: d.revokedAt }
+      : undefined;
+  }
+  async heldEvidence(profileId: string, evidenceIds: string[]) {
+    const family = this.family(profileId);
+    const wanted = new Set(evidenceIds);
+    return new Map(
+      this.evidence
+        .filter((e) => wanted.has(e.evidenceId) && family.has(e.profileId))
+        .map((e) => [e.evidenceId, e.payloadHash] as const),
+    );
+  }
   async getDevice(deviceId: string) {
     const d = this.devices.get(deviceId);
     return d && { ...d };

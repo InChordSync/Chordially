@@ -317,24 +317,171 @@ describe('L3 the guest credential after it expires', () => {
     expect(bearers(state, '/v1/evidence')[0]).toMatch(/^renewed-/);
   });
 
-  it('never reuses a device id it cannot prove: it takes a new identity and sends its answers again', async () => {
+  it('never reuses a device id it cannot prove: it takes a new identity and carries the unsent answers to it, in order', async () => {
     const state = withAccounts();
+    state.accounts.enforceDevices = true;
     const warmed = await warm(state);
     const old = '33333333-3333-4333-8333-333333333333';
     await warmed.set('deviceId', old);
     state.accounts.knownDevices.set(old, 'a-secret-this-device-lost');
     await warmed.set('profile', expired());
-    const id = await seedAnswer(warmed, 1);
+    const settled = await seedAnswer(warmed, 1);
+    const first = await seedAnswer(warmed, 0);
+    const second = await seedAnswer(warmed, 0);
+    const before = await warmed.getEvidence(settled);
     state.accounts.log.length = 0;
+    state.ingested.length = 0;
+    state.bodies = [];
     await mount(state, '#/', warmed);
     await waitFor(async () => expect((await warmed.get('deviceId')) !== old).toBe(true));
     const created = state.accounts.log
       .filter((l) => l.url === '/v1/profiles')
       .map((l) => (l.body as { deviceId: string }).deviceId);
     expect(created[0]).toBe(old);
-    expect(created.at(-1)).not.toBe(old);
-    // The 409 for the old id is the end of that identity: no credential came from it.
+    const fresh = (await warmed.get<string>('deviceId')) as string;
+    expect(created.at(-1)).toBe(fresh);
+    // The unsent answers go up under the new device, once each, in the order they were made.
+    await waitFor(() => expect(state.ingested).toEqual([first, second]));
+    expect(state.bodies?.every((r) => (r as { deviceId: string }).deviceId === fresh)).toBe(true);
+    const seqs = (state.bodies ?? []).map((r) => (r as { deviceSeq: number }).deviceSeq);
+    expect(seqs[1]).toBe(seqs[0]! + 1);
+    expect(state.accounts.refused).toEqual([]);
+    // What the server had already settled keeps its identity and verdict, and is not sent again.
+    expect(await warmed.getEvidence(settled)).toEqual(before);
+    expect(state.ingested).not.toContain(settled);
+  });
+
+  it('adopts answers an earlier build parked as unknown_device, instead of leaving them lost', async () => {
+    const state = withAccounts();
+    state.accounts.enforceDevices = true;
+    const warmed = await warm(state);
+    const current = (await warmed.get<string>('deviceId')) as string;
+    const stale = '44444444-4444-4444-8444-444444444444';
+    const id = await seedAnswer(warmed, 1);
+    const row = (await warmed.getEvidence(id))!;
+    await warmed.addEvidence({
+      ...row,
+      deviceId: stale,
+      rejectedReason: 'unknown_device',
+      synced: 1,
+    });
+    await warmed.markSynced([]);
+    state.ingested.length = 0;
+    await mount(state, '#/', warmed);
+    // The parked row has to be unparked by the sync itself.
     await waitFor(() => expect(state.ingested).toContain(id));
+    const after = (await warmed.getEvidence(id))!;
+    expect(after.deviceId).toBe(current);
+    expect(after.rejectedReason).toBeUndefined();
+  });
+});
+
+describe('L3 a device unlinked from the account', () => {
+  async function unlinked() {
+    const state = withAccounts();
+    state.accounts.enforceDevices = true;
+    const warmed = await warm(state);
+    const device = (await warmed.get<string>('deviceId')) as string;
+    await signedInBefore(state, warmed);
+    state.accounts.liveDevices.add(device);
+    state.accounts.devices.push(device);
+    state.accounts.revokedDevices.add(device);
+    state.accounts.liveDevices.delete(device);
+    const id = await seedAnswer(warmed, 0);
+    return { state, warmed, device, id };
+  }
+
+  it('keeps the answers queued, says so, and never reports them as synced or lets the learner sign them away', async () => {
+    const user = userEvent.setup();
+    const { state, warmed, id } = await unlinked();
+    await mount(state, '#/account', warmed);
+    expect(
+      await screen.findByText(/This device was unlinked from your account/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 answer is saved here and is not in your account yet/),
+    ).toBeInTheDocument();
+    expect(state.ingested).toHaveLength(0);
+    expect((await warmed.getEvidence(id))?.synced).toBe(0);
+    expect((await warmed.getEvidence(id))?.rejectedReason).toBeUndefined();
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out' }),
+    ).toBeDisabled();
+  });
+
+  it('is never revived by signing in or registering again, and linking it again takes a new identity that sends the waiting answers', async () => {
+    const user = userEvent.setup();
+    const { state, warmed, device, id } = await unlinked();
+    await mount(state, '#/account', warmed);
+    await user.click(await screen.findByRole('button', { name: 'Link this device again' }));
+    await waitFor(() => expect(state.ingested).toEqual([id]));
+    const fresh = (await warmed.get<string>('deviceId')) as string;
+    expect(fresh).not.toBe(device);
+    expect(state.accounts.liveDevices.has(fresh)).toBe(true);
+    expect(state.accounts.liveDevices.has(device)).toBe(false);
+    expect((await warmed.getEvidence(id))?.deviceId).toBe(fresh);
+    expect((await warmed.getEvidence(id))?.synced).toBe(1);
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/This device was unlinked from your account/),
+      ).not.toBeInTheDocument(),
+    );
+    // The old id was only ever refused: every attempt to register it again was turned away.
+    const again = state.accounts.log.filter(
+      (l) => l.url === '/v1/devices' && (l.body as { deviceId: string }).deviceId === device,
+    );
+    expect(again.length).toBeGreaterThan(0);
+    expect(state.accounts.refused).toContain(id);
+  });
+
+  it('shows the same notice, and recovers, when the learner signs in on a device that had been unlinked', async () => {
+    const user = userEvent.setup();
+    const state = withAccounts();
+    state.accounts.enforceDevices = true;
+    state.accounts.users.set(EMAIL, { id: `id-${EMAIL}`, password: PASSWORD });
+    const warmed = await warm(state);
+    const device = (await warmed.get<string>('deviceId')) as string;
+    state.accounts.revokedDevices.add(device);
+    state.accounts.liveDevices.delete(device);
+    await seedAnswer(warmed, 0);
+    await mount(state, '#/account', warmed);
+    await user.type(await screen.findByLabelText('Email'), EMAIL);
+    await user.type(screen.getByLabelText('Password'), PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(
+      await screen.findByText(/This device was unlinked from your account/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Link this device again' }));
+    await waitFor(() => expect(state.ingested).toHaveLength(1));
+  });
+});
+
+describe('L3 a stable device identity', () => {
+  it('keeps the device id, and the queued answers’ device, through registering, signing out and in, and token renewal', async () => {
+    const user = userEvent.setup();
+    const state = withAccounts();
+    state.accounts.enforceDevices = true;
+    const warmed = await warm(state);
+    const device = (await warmed.get<string>('deviceId')) as string;
+    const id = await seedAnswer(warmed, 0);
+    state.accounts.log.length = 0;
+    await mount(state, '#/account', warmed);
+    await screen.findByText(/using Chordially as a guest/i);
+    await user.click(screen.getByRole('button', { name: 'Create an account instead' }));
+    await user.type(screen.getByLabelText('Email'), EMAIL);
+    await user.type(screen.getByLabelText('Password'), PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('heading', { name: /^Signed in$/ })).toBeInTheDocument();
+    await waitFor(() => expect(state.ingested).toContain(id));
+    expect(await warmed.get('deviceId')).toBe(device);
+    expect((await warmed.getEvidence(id))?.deviceId).toBe(device);
+    expect(state.accounts.refused).toEqual([]);
+    expect(
+      state.accounts.log.some(
+        (l) => l.url === '/v1/profiles' && (l.body as { deviceId: string }).deviceId !== device,
+      ),
+    ).toBe(false);
   });
 });
 

@@ -113,7 +113,13 @@ async function createGuest(store: LocalStore, api: ApiClient, deviceId: string):
     ...(id !== deviceId ? { deviceId: id } : {}),
   };
   await store.set('profile', profile);
-  // A new profile has none of this device's history: queue everything for upload again.
-  await store.markAllUnsynced();
+  if (id !== deviceId) {
+    // A new identity: answers the server never accepted move to it, in order, and are verified afresh. Answers it
+    // already settled stay settled under the old identity; they are not sent again and keep their verdict.
+    await store.restampUnsynced(id);
+  } else {
+    // The server has no record of this device at all, so nothing here was ever accepted: queue everything again.
+    await store.markAllUnsynced();
+  }
   return profile;
 }

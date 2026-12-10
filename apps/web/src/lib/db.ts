@@ -37,6 +37,9 @@ export function openAppDb(name = 'chordially'): Promise<AppDb> {
 }
 
 /** The offline outbox and local learner state. Everything the app needs to work without a network. */
+/** Reasons the server gave for turning an answer away because of its device, not the answer. */
+const DEVICE_REFUSALS = ['unknown_device', 'device_revoked'];
+
 export class LocalStore {
   constructor(private readonly db: AppDb) {}
 
@@ -105,6 +108,37 @@ export class LocalStore {
         });
     }
     await tx.done;
+  }
+  /**
+   * Gives every answer the server has not accepted to a new device identity, in the order it was made, and makes that
+   * identity this device's own. Nothing is deleted and no answer is re-marked here: the server checks that the new
+   * device belongs to the signed-in learner and marks, trusts or refuses each answer itself. Answers the server has
+   * already settled keep their verdict and are never queued again. Answers the server turned away only because of
+   * their device (and never for being wrong) are queued again too.
+   */
+  async restampUnsynced(deviceId: string): Promise<number> {
+    const tx = this.db.transaction(['kv', 'evidence'], 'readwrite');
+    const rows = (await tx.objectStore('evidence').getAll())
+      .filter((r) => r.synced === 0 || DEVICE_REFUSALS.includes(r.rejectedReason ?? ''))
+      .sort((a, b) => a.deviceSeq - b.deviceSeq);
+    let seq = ((await tx.objectStore('kv').get('deviceSeq')) as number | undefined) ?? 0;
+    for (const row of rows) {
+      const { rejectedReason: _r, verification: _v, ...rest } = row;
+      await tx.objectStore('evidence').put({ ...rest, deviceId, deviceSeq: seq, synced: 0 });
+      seq += 1;
+    }
+    await tx.objectStore('kv').put(seq, 'deviceSeq');
+    await tx.objectStore('kv').put(deviceId, 'deviceId');
+    await tx.done;
+    return rows.length;
+  }
+  /** Answers still waiting that name a device other than this one (left by an earlier identity). */
+  async strayCount(deviceId: string): Promise<number> {
+    return (await this.db.getAll('evidence')).filter(
+      (r) =>
+        r.deviceId !== deviceId &&
+        (r.synced === 0 || DEVICE_REFUSALS.includes(r.rejectedReason ?? '')),
+    ).length;
   }
   async markAllUnsynced() {
     const tx = this.db.transaction('evidence', 'readwrite');

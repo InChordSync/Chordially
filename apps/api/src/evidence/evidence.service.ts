@@ -87,6 +87,13 @@ export class EvidenceService {
       (await this.store.countEvidenceSince(profileId, new Date(receivedAt.getTime() - HOUR_MS))) +
         request.records.length >
       this.config.EVIDENCE_ANOMALY_PER_HOUR;
+    // What this learner already holds, so a repeat sent by a device that has since been unlinked still settles.
+    const held = await this.store.heldEvidence(
+      profileId,
+      request.records
+        .map((r) => (r as { evidenceId?: unknown } | null)?.evidenceId)
+        .filter((id): id is string => typeof id === 'string'),
+    );
 
     for (const [index, raw] of request.records.entries()) {
       const parsed = EvidenceRecord.safeParse(raw);
@@ -170,15 +177,24 @@ export class EvidenceService {
       const version = (c: ActiveContent | null) =>
         canonical([c?.item(record.itemId), c?.key(record.itemId)]);
       const supersededItem = content !== active && version(content) !== version(active);
-      const deviceRegisteredAt = await this.store.deviceRegisteredAt(profileId, record.deviceId);
-      if (!deviceRegisteredAt) {
+      // Ownership is decided here and nowhere else: the device named in a record must be one of this learner's own, and
+      // must not have been unlinked. A device id the client merely knows proves nothing.
+      const standing = await this.store.deviceStanding(profileId, record.deviceId);
+      if (!standing || standing.revokedAt) {
+        // A repeat of a record the server already holds is still a duplicate (a lost reply, then an unlink), so the
+        // device can settle it; anything new from an unlinked or unknown device is refused.
+        if (held.get(record.evidenceId) === hash) {
+          results[index] = { evidenceId: record.evidenceId, status: 'duplicate' };
+          continue;
+        }
         results[index] = {
           evidenceId: record.evidenceId,
           status: 'rejected_malformed',
-          reasonCode: 'unknown_device',
+          reasonCode: standing ? 'device_revoked' : 'unknown_device',
         };
         continue;
       }
+      const deviceRegisteredAt = standing.registeredAt;
       const marked = mark(key, record.response);
       if (!marked.recognised) {
         results[index] = {

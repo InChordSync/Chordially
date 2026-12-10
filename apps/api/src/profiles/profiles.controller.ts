@@ -85,5 +85,8 @@ export class DevicesController {
     if (!parsed.success) throw fromZod(parsed.error);
     if (!(await this.store.addDevice(req.profileId as string, parsed.data.deviceId)))
       throw new ConflictException('Device belongs to another profile');
+    // An unlinked device stays unlinked: registering it again never revives it. The owner links a new device instead.
+    if ((await this.store.getDevice(parsed.data.deviceId))?.revokedAt)
+      throw new ConflictException('Device was unlinked');
   }
 }

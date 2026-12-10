@@ -60,12 +60,23 @@ export interface FakeAccounts {
   endSessions?: boolean;
   /** Unsynced answers can only be accepted under these bearers (a guest token or an account token). */
   accepted?: string[];
+  /** When set, evidence is accepted only from a device registered to the caller, as the real server does. */
+  enforceDevices?: boolean;
+  /** Devices the server accepts evidence from. */
+  liveDevices: Set<string>;
+  /** Devices the owner unlinked: they stay unlinked. */
+  revokedDevices: Set<string>;
+  /** Evidence the server turned away because of its device, by evidence id. */
+  refused: string[];
 }
 export const newAccounts = (): FakeAccounts => ({
   users: new Map(),
   sessions: new Map(),
   merged: [],
   devices: [],
+  liveDevices: new Set(),
+  revokedDevices: new Set(),
+  refused: [],
   knownDevices: new Map(),
   completions: new Map(),
   log: [],
@@ -152,7 +163,10 @@ export function makeFetch(state: FakeState) {
         return ok({ status: 'merged', profileId: 'profile' });
       }
       if (url === '/v1/devices' && method === 'POST') {
+        if (acct.revokedDevices.has(body.deviceId))
+          return ok({ title: 'Device was unlinked' }, 409);
         acct.devices.push(body.deviceId);
+        acct.liveDevices.add(body.deviceId);
         return ok(undefined, 204);
       }
       if (url === '/v1/devices/renew') {
@@ -217,7 +231,10 @@ export function makeFetch(state: FakeState) {
     if (url === '/v1/profiles') {
       if (acct?.knownDevices.has(body.deviceId))
         return ok({ title: 'Device is already registered' }, 409);
-      if (acct) acct.knownDevices.set(body.deviceId, 'device-secret-0123456789');
+      if (acct) {
+        acct.knownDevices.set(body.deviceId, 'device-secret-0123456789');
+        acct.liveDevices.add(body.deviceId);
+      }
       return ok(
         {
           profileId: 'p',
@@ -238,13 +255,28 @@ export function makeFetch(state: FakeState) {
     }
     if (url === '/v1/evidence') {
       const body = JSON.parse(init?.body as string);
-      state.ingested.push(...body.records.map((r: { evidenceId: string }) => r.evidenceId));
+      const refusal = (r: { deviceId: string }) =>
+        !acct?.enforceDevices || acct.liveDevices.has(r.deviceId)
+          ? undefined
+          : acct.revokedDevices.has(r.deviceId)
+            ? 'device_revoked'
+            : 'unknown_device';
+      state.ingested.push(
+        ...body.records
+          .filter((r: { deviceId: string }) => !refusal(r))
+          .map((r: { evidenceId: string }) => r.evidenceId),
+      );
       state.bodies?.push(...body.records);
       state.seen ??= new Set();
       return ok({
         batchId: 'b',
         receivedAt: new Date().toISOString(),
-        results: body.records.map((r: { evidenceId: string }) => {
+        results: body.records.map((r: { evidenceId: string; deviceId: string }) => {
+          const why = refusal(r);
+          if (why) {
+            acct?.refused.push(r.evidenceId);
+            return { evidenceId: r.evidenceId, status: 'rejected_malformed', reasonCode: why };
+          }
           const duplicate = state.seen?.has(r.evidenceId);
           state.seen?.add(r.evidenceId);
           return {

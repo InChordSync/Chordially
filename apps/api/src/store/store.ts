@@ -192,6 +192,16 @@ export interface Store {
   /** Registers another device for a profile. Returns false if the device id belongs to another profile. */
   addDevice(profileId: string, deviceId: string): Promise<boolean>;
   deviceRegisteredAt(profileId: string, deviceId: string): Promise<Date | undefined>;
+  /**
+   * A device of this profile (or of a guest profile merged into it): when it was registered and whether it has been
+   * unlinked. Undefined for a device that is not the profile's, however the id was obtained.
+   */
+  deviceStanding(
+    profileId: string,
+    deviceId: string,
+  ): Promise<{ registeredAt: Date; revokedAt: Date | null } | undefined>;
+  /** Payload hashes of evidence this profile (or a merged guest profile) already holds, by evidence id. */
+  heldEvidence(profileId: string, evidenceIds: string[]): Promise<Map<string, string>>;
   countEvidenceSince(profileId: string, since: Date): Promise<number>;
   ingest(
     profileId: string,

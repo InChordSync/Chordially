@@ -201,6 +201,30 @@ describe('client sync chaos tests (R0-J)', () => {
     expect(await syncOutbox(box, script([httpError(401)]), { batchSize: 10 })).toBe('unauthorised');
     expect(box.pending).toEqual(['e1']);
   });
+  it('a refused device keeps its records queued, not parked, and says so; the rest of the batch still settles', async () => {
+    for (const reasonCode of ['unknown_device', 'device_revoked']) {
+      const box = new FakeOutbox([rec(1), rec(2), rec(3)]);
+      const server = script([
+        () =>
+          response([
+            ok('e1'),
+            ok('e2', 'rejected_malformed', { reasonCode }),
+            ok('e3', 'rejected_malformed', { reasonCode }),
+          ]),
+      ]);
+      expect(await syncOutbox(box, server, { batchSize: 10 })).toBe('device_refused');
+      expect(box.pending).toEqual(['e2', 'e3']);
+      expect(box.all.get('e2')?.reason).toBeUndefined();
+      expect(server.calls).toHaveLength(1);
+    }
+  });
+  it('a malformed record for any other reason is still parked', () => {
+    expect(
+      planSettlement(new Set(['a']), [
+        ok('a', 'rejected_malformed', { reasonCode: 'invalid_response' }),
+      ]),
+    ).toEqual([{ evidenceId: 'a', rejectedReason: 'invalid_response' }]);
+  });
   it('429 backs off without parking anything', async () => {
     const box = new FakeOutbox([rec(1)]);
     expect(await syncOutbox(box, script([httpError(429)]), { batchSize: 10 })).toBe('rate_limited');

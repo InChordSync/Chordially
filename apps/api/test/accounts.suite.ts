@@ -68,7 +68,12 @@ export function accountSuite(name: string, start: Start, enabled = true) {
     async function send(token: string, deviceId: string, records: object[]) {
       const res = await http().post('/v1/evidence').set(bearer(token)).send({ records });
       expect(res.status).toBe(200);
-      return res.body.results as { evidenceId: string; status: string; trust?: string }[];
+      return res.body.results as {
+        evidenceId: string;
+        status: string;
+        trust?: string;
+        reasonCode?: string;
+      }[];
     }
     const progress = async (token: string) =>
       (await http().get('/v1/progress').set(bearer(token))).body.objectives as {
@@ -760,6 +765,228 @@ export function accountSuite(name: string, start: Start, enabled = true) {
           { ...rec(other.deviceId, mainItems('QE1')[1]!.id, 0), evidenceId: record.evidenceId },
         ]);
         expect(clash.map((r) => r.status)).not.toEqual(['accepted']);
+      });
+    });
+
+    // ---- C2. device identity continuity ------------------------------------------------------------------------------
+    describe('device identity and the answers queued on a device', () => {
+      const evidenceIds = async (profileId: string) =>
+        (await store().listEvidence(profileId)).map((e) => e.evidenceId).sort();
+
+      it('renews an expired guest token without changing the device, and the answers queued before it expired upload afterwards', async () => {
+        const g = await guest();
+        const queued = [
+          rec(g.deviceId, mainItems('QE1')[0]!.id, 0),
+          rec(g.deviceId, mainItems('QE1')[1]!.id, 1),
+        ];
+        clock.advanceDays(400);
+        expect((await http().get('/v1/progress').set(bearer(g.token))).status).toBe(401);
+        const renewed = await http()
+          .post('/v1/devices/renew')
+          .send({ deviceId: g.deviceId, deviceSecret: g.secret });
+        expect(renewed.status).toBe(200);
+        expect(renewed.body.profileId).toBe(g.profileId);
+        const results = await send(renewed.body.token, g.deviceId, queued);
+        expect(results.map((r) => r.status)).toEqual(['accepted', 'accepted']);
+        // One device, the same one, and a retry of the whole batch changes nothing.
+        expect((await store().listDevices(g.profileId)).map((d) => d.id)).toEqual([g.deviceId]);
+        const again = await send(renewed.body.token, g.deviceId, queued);
+        expect(again.map((r) => r.status)).toEqual(['duplicate', 'duplicate']);
+        expect(await evidenceIds(g.profileId)).toHaveLength(2);
+      });
+
+      it('does not add a device when an account access token expires and is renewed', async () => {
+        const g = await guest();
+        const acct = await register({ guestToken: g.token });
+        const before = (await store().listDevices(acct.res.body.profileId)).map((d) => d.id);
+        clock.advanceDays(1);
+        expect((await http().get('/v1/me').set(bearer(acct.token))).status).toBe(401);
+        const refreshed = await http().post('/v1/auth/refresh').set('Cookie', acct.cookie);
+        expect(refreshed.status).toBe(200);
+        expect((await store().listDevices(acct.res.body.profileId)).map((d) => d.id)).toEqual(
+          before,
+        );
+        expect(before).toContain(g.deviceId);
+      });
+
+      it('keeps queued answers valid through registration: they upload under the account from the same device, once, with their trust unchanged', async () => {
+        const g = await guest();
+        const early = rec(g.deviceId, mainItems('QE2')[0]!.id, 0);
+        await send(g.token, g.deviceId, [early]);
+        const trustBefore = (await store().listEvidence(g.profileId))[0]!.verification;
+        // Made on the device but not yet sent when the learner registers.
+        const queued = rec(g.deviceId, mainItems('QE2')[1]!.id, 1, { activeMs: 10 });
+        const acct = await register({ guestToken: g.token });
+        expect(await register({ email: 'x' }).then((r) => r.res.status)).toBe(400);
+        const results = await send(acct.token, g.deviceId, [early, queued]);
+        expect(results.map((r) => r.status)).toEqual(['duplicate', 'accepted']);
+        expect((await send(acct.token, g.deviceId, [queued])).map((r) => r.status)).toEqual([
+          'duplicate',
+        ]);
+        const held = await store().listEvidence(acct.res.body.profileId);
+        expect(held.map((e) => e.evidenceId).sort()).toEqual(
+          [early.evidenceId, queued.evidenceId].sort(),
+        );
+        // The earlier answer's trust is what it was; the too-quick one stays excluded rather than being upgraded.
+        expect(held.find((e) => e.evidenceId === early.evidenceId)!.verification).toEqual(
+          trustBefore,
+        );
+        expect(held.find((e) => e.evidenceId === queued.evidenceId)!.verification.status).toBe(
+          'excluded',
+        );
+      });
+
+      it('never lets a client name a device it does not own: a stranger’s device id, an invented one, or a former one', async () => {
+        const acct = await register();
+        const stranger = await guest();
+        const mine = await guest();
+        await http()
+          .post('/v1/auth/merge-device')
+          .set(bearer(acct.token))
+          .send({ guestToken: mine.token });
+        const item = mainItems('QE1')[0]!.id;
+        const forged = [
+          rec(stranger.deviceId, item, 0),
+          rec(randomUUID(), item, 0),
+          rec(mine.deviceId, item, 0),
+        ];
+        const results = await send(acct.token, mine.deviceId, forged);
+        expect(results.map((r) => [r.status, r.reasonCode])).toEqual([
+          ['rejected_malformed', 'unknown_device'],
+          ['rejected_malformed', 'unknown_device'],
+          ['accepted', undefined],
+        ]);
+        expect(await evidenceIds(acct.res.body.profileId)).toEqual([forged[2]!.evidenceId]);
+        expect(await evidenceIds(stranger.profileId)).toEqual([]);
+        // The device's own guest token cannot be used to speak for the account's other devices either.
+        const other = await guest();
+        const viaOther = await send(other.token, other.deviceId, [rec(mine.deviceId, item, 1)]);
+        expect(viaOther.map((r) => r.reasonCode)).toEqual(['unknown_device']);
+      });
+
+      it('lets a new device read the account’s progress after sign-in, without being able to act as the old one', async () => {
+        const oldDevice = await guest();
+        const acct = await register({ guestToken: oldDevice.token });
+        await send(acct.token, oldDevice.deviceId, [
+          rec(oldDevice.deviceId, mainItems('QE1')[0]!.id, 0),
+          rec(oldDevice.deviceId, mainItems('QE1')[1]!.id, 1),
+        ]);
+        // Before it signs in, the new device is a stranger: it cannot renew, send as or unlink the old one.
+        const fresh = await guest();
+        const renew = await http()
+          .post('/v1/devices/renew')
+          .send({ deviceId: oldDevice.deviceId, deviceSecret: fresh.secret });
+        expect(renew.status).toBe(401);
+        const claim = await send(fresh.token, fresh.deviceId, [
+          rec(oldDevice.deviceId, mainItems('QE1')[2]!.id, 2),
+        ]);
+        expect(claim.map((r) => r.reasonCode)).toEqual(['unknown_device']);
+        expect(
+          (await http().delete(`/v1/me/devices/${oldDevice.deviceId}`).set(bearer(fresh.token)))
+            .status,
+        ).toBe(403);
+        // Signing in is what gives it the account's progress.
+        const signedIn = await login(acct.body.email);
+        await http()
+          .post('/v1/auth/merge-device')
+          .set(bearer(signedIn.token))
+          .send({ guestToken: fresh.token });
+        expect(attempts(await progress(signedIn.token), 'QE1')).toBe(2);
+      });
+
+      it('refuses new answers from an unlinked device, still settles repeats of ones the server holds, and never revives it', async () => {
+        const g = await guest();
+        const acct = await register({ guestToken: g.token });
+        const held = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+        expect((await send(acct.token, g.deviceId, [held])).map((r) => r.status)).toEqual([
+          'accepted',
+        ]);
+        const verdict = (await store().listEvidence(acct.res.body.profileId))[0]!.verification;
+        expect(
+          (await http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(acct.token))).status,
+        ).toBe(204);
+
+        const fresh = rec(g.deviceId, mainItems('QE1')[1]!.id, 1);
+        const after = await send(acct.token, g.deviceId, [held, fresh]);
+        expect(after.map((r) => [r.status, r.reasonCode])).toEqual([
+          ['duplicate', undefined],
+          ['rejected_malformed', 'device_revoked'],
+        ]);
+        expect(await evidenceIds(acct.res.body.profileId)).toEqual([held.evidenceId]);
+        // Registering it again, or renewing it, does not bring it back.
+        const reRegister = await http()
+          .post('/v1/devices')
+          .set(bearer(acct.token))
+          .send({ deviceId: g.deviceId });
+        expect(reRegister.status).toBe(409);
+        expect(
+          (
+            await http()
+              .post('/v1/devices/renew')
+              .send({ deviceId: g.deviceId, deviceSecret: g.secret })
+          ).status,
+        ).toBe(401);
+        expect((await send(acct.token, g.deviceId, [fresh])).map((r) => r.reasonCode)).toEqual([
+          'device_revoked',
+        ]);
+        // What the server verified before is exactly as it was.
+        expect((await store().listEvidence(acct.res.body.profileId))[0]!.verification).toEqual(
+          verdict,
+        );
+      });
+
+      it('lets the owner link a replacement device, which sends the answers the unlinked one could not, as a new, separately checked device', async () => {
+        const g = await guest();
+        const acct = await register({ guestToken: g.token });
+        await http().delete(`/v1/me/devices/${g.deviceId}`).set(bearer(acct.token));
+        const replacement = randomUUID();
+        expect(
+          (await http().post('/v1/devices').set(bearer(acct.token)).send({ deviceId: replacement }))
+            .status,
+        ).toBe(204);
+        const queued = {
+          ...rec(replacement, mainItems('QE2')[0]!.id, 0),
+          evidenceId: randomUUID(),
+        };
+        const results = await send(acct.token, replacement, [queued]);
+        expect(results[0]!.status).toBe('accepted');
+        const stored = (await store().listEvidence(acct.res.body.profileId)).find(
+          (e) => e.evidenceId === queued.evidenceId,
+        )!;
+        // It is checked against the replacement's own registration time: an answer dated before the device existed
+        // is never promoted to a fully trusted one by being moved.
+        expect(stored.deviceId).toBe(replacement);
+        expect(stored.verification.trustLevel).not.toBe('V');
+        // Another learner cannot take the replacement's id.
+        const rival = await register();
+        expect(
+          (
+            await http()
+              .post('/v1/devices')
+              .set(bearer(rival.token))
+              .send({ deviceId: replacement })
+          ).status,
+        ).toBe(409);
+        // And only the owner's account can see it.
+        expect(
+          (await http().get('/v1/me/devices').set(bearer(rival.token))).body.devices.map(
+            (d: { id: string }) => d.id,
+          ),
+        ).not.toContain(replacement);
+      });
+
+      it('settles a repeat of an answer under a different device identity as a conflict, never as a second record', async () => {
+        const g = await guest();
+        const acct = await register({ guestToken: g.token });
+        const original = rec(g.deviceId, mainItems('QE1')[0]!.id, 0);
+        await send(acct.token, g.deviceId, [original]);
+        const replacement = randomUUID();
+        await http().post('/v1/devices').set(bearer(acct.token)).send({ deviceId: replacement });
+        const moved = await send(acct.token, replacement, [
+          { ...original, deviceId: replacement, deviceSeq: 0 },
+        ]);
+        expect(moved.map((r) => r.status)).toEqual(['rejected_conflict']);
+        expect(await evidenceIds(acct.res.body.profileId)).toEqual([original.evidenceId]);
       });
     });
 
