@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { examSaved } from './helpers';
 
 /** Answers whatever question is on screen: the first choice, or a number for a typed answer. */
 async function answer(page: Page, scope = page.locator('main')) {
@@ -64,6 +65,7 @@ test.describe('learner journeys on the real API', () => {
     await answer(page);
     await expect(page.locator('.opt.right, .opt.wrong, .feedback')).toHaveCount(0);
     await page.getByRole('button', { name: /Next/ }).click();
+    await examSaved(page, 1);
     await page.reload();
     await expect(page.getByRole('timer')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.q-meta')).toContainText('Question 2 of');

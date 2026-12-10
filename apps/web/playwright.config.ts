@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -6,6 +6,8 @@ const API_PORT = 3101;
 const APP_PORT = 5175;
 /** The production build with its service worker, for the offline reload tests. */
 const BUILD_PORT = 4176;
+/** Locally the system Chrome can stand in for Playwright's Chromium: PW_CHANNEL=chrome. Never applied to WebKit. */
+const chromeChannel = process.env['PW_CHANNEL'] ? { channel: process.env['PW_CHANNEL'] } : {};
 
 /**
  * Learner end-to-end tests run against the real API (in-memory store, the golden Quadratic Equations unit released
@@ -20,8 +22,21 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${APP_PORT}`,
     trace: 'retain-on-failure',
-    ...(process.env['PW_CHANNEL'] ? { channel: process.env['PW_CHANNEL'] } : {}),
   },
+  /**
+   * Desktop Chromium and WebKit (the Safari engine), plus Chromium emulating a mid-range Android phone (viewport, touch,
+   * mobile user agent). Emulation is not a physical device: it does not exercise Chrome for Android's own service-worker,
+   * install or storage-eviction behaviour, which stay a manual check on real hardware.
+   */
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...chromeChannel } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    {
+      name: 'android-emulated',
+      use: { ...devices['Pixel 7'], ...chromeChannel },
+      testMatch: /(android|offline-reload)\.spec\.ts$/,
+    },
+  ],
   webServer: [
     {
       command: 'node dist/main.js',

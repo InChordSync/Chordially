@@ -76,15 +76,17 @@ export class StaffService implements OnModuleInit {
       lockedUntil: null,
       createdAt: this.clock.now(),
     };
-    await this.store.createStaff(rec);
-    await this.audit.record({
-      actorType: actorId ? 'staff' : 'system',
-      actorId,
-      action: 'staff.created',
-      targetType: 'staff',
-      targetId: rec.id,
-      reason,
-      metadata: { email: normalised },
+    await this.store.transact(async (tx) => {
+      await tx.createStaff(rec);
+      await this.audit.recordIn(tx, {
+        actorType: actorId ? 'staff' : 'system',
+        actorId,
+        action: 'staff.created',
+        targetType: 'staff',
+        targetId: rec.id,
+        reason,
+        metadata: { email: normalised },
+      });
     });
     return rec;
   }
@@ -110,34 +112,38 @@ export class StaffService implements OnModuleInit {
       createdAt: this.clock.now(),
       revokedAt: null,
     };
-    await this.store.addAssignment(rec);
-    await this.audit.record({
-      actorType: grantedBy ? 'staff' : 'system',
-      actorId: grantedBy,
-      action: 'role.assigned',
-      targetType: 'staff',
-      targetId: staffId,
-      reason,
-      metadata: {
-        assignmentId: rec.id,
-        role,
-        subjectId,
-        expiresAt: expiresAt?.toISOString() ?? null,
-      },
+    await this.store.transact(async (tx) => {
+      await tx.addAssignment(rec);
+      await this.audit.recordIn(tx, {
+        actorType: grantedBy ? 'staff' : 'system',
+        actorId: grantedBy,
+        action: 'role.assigned',
+        targetType: 'staff',
+        targetId: staffId,
+        reason,
+        metadata: {
+          assignmentId: rec.id,
+          role,
+          subjectId,
+          expiresAt: expiresAt?.toISOString() ?? null,
+        },
+      });
     });
     return rec;
   }
 
   async revokeAssignment(id: string, actorId: string, reason: string) {
-    if (!(await this.store.revokeAssignment(id, this.clock.now())))
-      throw new NotFoundException('Assignment not found or already revoked');
-    await this.audit.record({
-      actorType: 'staff',
-      actorId,
-      action: 'role.revoked',
-      targetType: 'assignment',
-      targetId: id,
-      reason,
+    await this.store.transact(async (tx) => {
+      if (!(await tx.revokeAssignment(id, this.clock.now())))
+        throw new NotFoundException('Assignment not found or already revoked');
+      await this.audit.recordIn(tx, {
+        actorType: 'staff',
+        actorId,
+        action: 'role.revoked',
+        targetType: 'assignment',
+        targetId: id,
+        reason,
+      });
     });
   }
 
@@ -145,15 +151,17 @@ export class StaffService implements OnModuleInit {
     if (!(await this.store.findStaff(staffId)))
       throw new NotFoundException('Staff account not found');
     const now = this.clock.now();
-    await this.store.updateStaff(staffId, { disabledAt: now });
-    await this.store.revokeSessionsFor(staffId, now);
-    await this.audit.record({
-      actorType: 'staff',
-      actorId,
-      action: 'staff.disabled',
-      targetType: 'staff',
-      targetId: staffId,
-      reason,
+    await this.store.transact(async (tx) => {
+      await tx.updateStaff(staffId, { disabledAt: now });
+      await tx.revokeSessionsFor(staffId, now);
+      await this.audit.recordIn(tx, {
+        actorType: 'staff',
+        actorId,
+        action: 'staff.disabled',
+        targetType: 'staff',
+        targetId: staffId,
+        reason,
+      });
     });
   }
 

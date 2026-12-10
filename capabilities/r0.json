@@ -79,7 +79,7 @@
       "title": "Append-only audit log, searchable, database-enforced immutability",
       "status": "implemented",
       "evidence": ["apps/api/test/staff.test.ts", "apps/api/test/platform.store.test.ts"],
-      "notes": "The immutability test runs only when TEST_DATABASE_URL is set (CI sets it). State change and audit entry are separate writes, so a crash between them could lose the entry."
+      "notes": "The immutability test runs only when TEST_DATABASE_URL is set (CI sets it). Staff, role and flag changes are written in one transaction with their audit entry (PlatformStore.transact); content lifecycle changes already were. Sign-in, MFA and session events are still recorded after the change they describe."
     },
     {
       "id": "R0-C.flags",
@@ -149,12 +149,14 @@
       "id": "R0-D.engines",
       "workstream": "R0-D",
       "title": "assessment-core (MC, numeric) and mastery-engine with shared vectors",
-      "status": "partial",
+      "status": "implemented",
       "evidence": [
         "packages/assessment-core/test/marking.test.ts",
-        "packages/mastery-engine/test/mastery.test.ts"
+        "packages/mastery-engine/test/mastery.test.ts",
+        "packages/mastery-engine/test/vectors.test.ts",
+        "packages/mastery-engine/browser/vectors.spec.ts"
       ],
-      "notes": "Vectors run in Node only. The Chromium and WebKit runs required by the exit gate were not performed."
+      "notes": "180 shared vectors (boundaries, serialisation through JSON, large timestamps, unicode ids, locale-sensitive id ties, 150 seeded scenarios) give identical output in Node, Chromium and WebKit, also under a tr-TR locale (CI browsers job). Tie-breaks no longer use localeCompare, which made the order depend on the runtime locale."
     },
     {
       "id": "R0-D.marking-HA",
@@ -201,9 +203,13 @@
       "id": "R0-J.shell",
       "workstream": "R0-J",
       "title": "Installable shell that loads offline after first visit (AC-R0-5)",
-      "status": "partial",
-      "evidence": ["apps/web/test/harness.test.tsx"],
-      "notes": "Manifest and service worker precache were checked in desktop Chrome, and the page loaded with the server stopped. Not verified on Chrome for Android, and no automated browser test is in CI."
+      "status": "implemented",
+      "evidence": [
+        "apps/web/test/harness.test.tsx",
+        "apps/web/e2e/offline-reload.spec.ts",
+        "apps/web/e2e/pwa.android.spec.ts"
+      ],
+      "notes": "Automated in CI against the production build in Chromium, WebKit and Chromium emulating a Pixel 7: manifest install criteria and icon sizes, service worker control, offline reload and cold start with an exam restored. Emulation only: install, storage eviction and update behaviour of Chrome for Android on a physical device are not automated and remain a manual check."
     },
     {
       "id": "R0-J.recovery-safety",
@@ -250,16 +256,16 @@
       "workstream": "R0-B",
       "title": "CI gates: lint, format, types, tests, build, migration drift, release checksums",
       "status": "partial",
-      "evidence": [],
-      "notes": "Defined in .github/workflows/ci.yml and run locally; not yet observed running on the hosted runner. Budget and cross-browser gates are not added."
+      "evidence": ["apps/api/test/release-integrity.test.ts"],
+      "notes": "Runs on the hosted runner for every pull request and push to develop: lint, format, types, tests with PostgreSQL, build, migration drift, checksums, provenance, immutable staging, trust-roots check, and a browsers job (mastery vectors, learner e2e in Chromium, WebKit and emulated Android, staff e2e). Performance budget gates (Lighthouse, size-limit) are not added (L14). Actions are referenced by major version tag, not pinned to a commit."
     },
     {
       "id": "R0-B.release-integrity",
       "workstream": "R0-B",
       "title": "Release integrity: checksums, provenance, immutable paths, short-lived deploy credentials, trust-roots check",
       "status": "partial",
-      "evidence": [],
-      "notes": "Only checksum generation and verification exist (scripts/release-checksums.mjs, exercised by hand). Provenance, immutable release paths, deploy credentials and the trust-roots check are not built."
+      "evidence": ["apps/api/test/release-integrity.test.ts"],
+      "notes": "Built and run in CI: per-file SHA-256 checksums; an in-toto/SLSA v1 provenance record of each build (commit, ref, run, lockfile digest) verified against the builds; immutable release paths (a build id is staged once and never overwritten; promotion verifies checksums and rollback is a new recorded promotion); a trust-roots check that fails a build embedding any public key not in security/trust-roots.json. Not built: signing of the provenance (with manifest signing, L11), a deploy step and short-lived deploy credentials (no hosting yet, L12), and release paths on object storage rather than the CI workspace."
     },
     {
       "id": "R0-B.iac",

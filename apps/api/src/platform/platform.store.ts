@@ -93,4 +93,10 @@ export interface PlatformStore {
   upsertFlag(rec: FlagRecord): Promise<void>;
   getFlag(key: string): Promise<FlagRecord | undefined>;
   listFlags(): Promise<FlagRecord[]>;
+
+  /**
+   * Runs `work` against a store whose writes commit together or not at all. An administrative change and its audit
+   * entry are written through it, so a failure between them can never leave a change without its audit record.
+   */
+  transact<T>(work: (tx: PlatformStore) => Promise<T>): Promise<T>;
 }
