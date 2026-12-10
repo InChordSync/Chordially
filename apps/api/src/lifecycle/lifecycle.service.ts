@@ -521,6 +521,8 @@ export class LifecycleService {
     };
     const now = this.clock.now();
     const to = TRANSITIONS[action].to;
+    // Revocation changes the state only: the original approval (who, when, why) stays on the version, and the
+    // revocation's own actor, time and reason are in its audit entry, written in the same transaction.
     const patch: VersionPatch =
       action === 'submit'
         ? { submittedAt: now }
@@ -528,14 +530,21 @@ export class LifecycleService {
           ? { decidedBy: actorId, decidedAt: now, decisionReason: reason }
           : action === 'publish'
             ? { publishedBy: actorId, publishedAt: now }
-            : { withdrawnBy: actorId, withdrawnAt: now };
+            : action === 'revoke_approval'
+              ? {}
+              : { withdrawnBy: actorId, withdrawnAt: now };
     const base = this.entry(actorId, `content.version.${action}`, 'content_version', id, reason, {
       subjectId,
       unitId: v.unitId,
       from: v.state,
       to,
       contentHash: v.contentHash,
-      ...(action === 'approve' || action === 'publish' ? { review: decided } : {}),
+      ...(action === 'approve' || action === 'publish' || action === 'revoke_approval'
+        ? { review: decided }
+        : {}),
+      ...(action === 'revoke_approval'
+        ? { revokedApproval: { approvedBy: v.decidedBy, approvedAt: v.decidedAt } }
+        : {}),
     });
     const all = (await this.store.listReleases(subjectId)).filter((r) => r.unitId === v.unitId);
     const nextSeq = Math.max(0, ...all.map((r) => r.sequence)) + 1;

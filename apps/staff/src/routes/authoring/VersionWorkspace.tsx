@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { ApiError } from '../../lib/api';
 import type { VersionDetail } from '../../lib/api';
 import { describeError, studioMessage } from '../../lib/messages';
+import { can } from '../../lib/permissions';
 import {
   entityTitle,
   exists,
@@ -33,6 +34,7 @@ import {
 import { allEntities, Outline } from './Outline';
 import { FeedbackPanel } from './Feedback';
 import { Preview } from './Preview';
+import { RevokeApproval } from '../review/RevokeApproval';
 
 interface Loaded {
   detail: VersionDetail;
@@ -123,6 +125,12 @@ function Workspace({
   const { version } = detail;
   const me = state.status === 'authenticated' ? state.me.id : '';
   const isAuthor = version.authorId === me;
+  // Only decides whether to offer the action: the server checks the permission and the author again.
+  const canReview = can(
+    state.status === 'authenticated' ? state.me.assignments : [],
+    'content.review',
+    subjectId,
+  );
 
   const [source, setSource] = useState<UnitSource>(saved);
   const [forked, setForked] = useState(false);
@@ -226,6 +234,19 @@ function Workspace({
         <div className="alert info" role="status">
           This version is <b>{STATE_LABEL[version.state].toLowerCase()}</b> and cannot be changed.
           Use “Edit as new draft” to start a new version from it; this one stays as it is.
+        </div>
+      ) : null}
+      {version.state === 'approved' && !isAuthor && canReview ? (
+        <div className="alert warn" role="status">
+          <div>
+            <b>Approved, not yet published.</b>
+            <p className="small t2">
+              Publication re-checks the review. If this approval should not stand (for example, it
+              was given before reviews were required), revoke it with a reason. The content stays as
+              it is; the author continues with a new draft.
+            </p>
+            <RevokeApproval subjectId={subjectId} versionId={version.id} onChanged={reload} />
+          </div>
         </div>
       ) : null}
       {isAuthor && version.state !== 'draft' ? (

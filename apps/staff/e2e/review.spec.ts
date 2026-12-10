@@ -178,6 +178,64 @@ test.describe('Studio blind review', () => {
     await rev.close();
   });
 
+  test('an editor revokes an unpublished approval; the author continues with a new draft', async ({
+    page,
+    browser,
+    staff,
+  }) => {
+    await signInUi(page, await staff('author'));
+    const { path, versionId } = await submitDraft(page, 'e2e: a draft whose approval is revoked');
+
+    // A reviewer approves it through the normal lifecycle.
+    const rev = await browser.newContext();
+    const rp = await rev.newPage();
+    await rp.goto('/');
+    await signInUi(rp, await staff('reviewer'));
+    await goInApp(rp, `/studio/review/mathematics/${versionId}`);
+    await rp.getByRole('button', { name: 'Start review' }).click();
+    await expect(rp.getByText('In progress', { exact: true }).first()).toBeVisible();
+    await answerAll(rp);
+    await rp.getByRole('button', { name: 'Submit my solve' }).click();
+    await expect(rp.getByText(/agreed with/)).toBeVisible();
+    await rp.getByRole('button', { name: 'Submit review' }).first().click();
+    await rp.getByRole('dialog').getByRole('button', { name: 'Submit review' }).click();
+    const approval = rp.getByRole('region', { name: 'Approval' });
+    await expect(approval).toContainText('Ready to approve');
+    await approval.getByRole('button', { name: 'Approve version' }).click();
+    await rp.getByLabel('Reason for approval').fill('e2e: approved for revocation');
+    await rp.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+    await expect(rp.getByText('Approved. It can now be published.')).toBeVisible();
+    await rev.close();
+
+    // An editor, not the author, revokes it from the version workspace.
+    const ed = await browser.newContext();
+    const ep = await ed.newPage();
+    await ep.goto('/');
+    await signInUi(ep, await staff('editor'));
+    await goInApp(ep, path);
+    await expect(ep.getByText('Approved, not yet published.')).toBeVisible();
+    await ep.getByRole('button', { name: 'Revoke approval' }).click();
+    const dialog = ep.getByRole('dialog', { name: 'Revoke approval' });
+    await expect(dialog).toContainText('recorded as a revocation, not as a review decision');
+    const confirm = dialog.getByRole('button', { name: 'Revoke approval' });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Reason for revoking').fill('e2e: this approval must not stand');
+    await confirm.click();
+    await expect(ep.getByRole('dialog', { name: 'Revoke approval' })).toHaveCount(0);
+    await expect(ep.getByText('Approved, not yet published.')).toHaveCount(0);
+    await expect(ep.getByText(/This version is\s+rejected/)).toBeVisible();
+    await ed.close();
+
+    // The author sees it rejected, and can only go on through a new draft.
+    // The author's tab still shows the version as submitted; leaving and coming back reads it again.
+    await goInApp(page, '/studio/authoring');
+    await goInApp(page, path);
+    await expect(page.getByText(/This version is\s+rejected/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Revoke approval' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit as new draft' }).click();
+    await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible();
+  });
+
   test('an author cannot review their own version, even with the editor role', async ({
     page,
     staff,

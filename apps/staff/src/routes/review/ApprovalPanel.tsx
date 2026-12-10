@@ -4,6 +4,7 @@ import type { ApprovalStatus, VersionState } from '../../lib/api';
 import { approvalReasons, studioMessage } from '../../lib/messages';
 import { useAsync } from '../../lib/useAsync';
 import { Dialog } from '../../ui/Dialog';
+import { RevokeApproval } from './RevokeApproval';
 
 /**
  * The approval step for a version in review: whether the caller can approve it now and, if not, why, as the server
@@ -76,7 +77,25 @@ export function ApprovalPanel({
           {a.openBlockingFindings === 1 ? 'finding' : 'findings'}
           {a.reviewsInProgress ? ` · ${a.reviewsInProgress} still in progress` : ''}
         </p>
-        {a.eligible ? (
+        {a.state === 'approved' ? (
+          <div className="stack">
+            <p className="small t2">
+              Approved and not yet published. Publication checks the review again; an approval that
+              should not stand can be revoked.
+            </p>
+            <div>
+              <RevokeApproval
+                subjectId={subjectId}
+                versionId={versionId}
+                onChanged={() => {
+                  setApproved(false);
+                  data.reload();
+                  onApproved(a.state);
+                }}
+              />
+            </div>
+          </div>
+        ) : a.eligible ? (
           <button
             type="button"
             className="btn btn-primary"

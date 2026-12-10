@@ -425,3 +425,96 @@ describe('approval (L1.4)', () => {
     expect(items[1]).toHaveTextContent('Does not block approval');
   });
 });
+
+describe('approval revocation', () => {
+  const APPROVED = ver({ id: 'r1', state: 'approved', authorId: 'someone-else', label: '5.0.0' });
+  const MINE_APPROVED = ver({ id: 'm9', state: 'approved', authorId: 'u1', label: '5.1.0' });
+  const editor = () => user([role('editor')]);
+  const workspace = (u: FakeUser, id: string, studio: object = {}) =>
+    signInThen(u, `/studio/authoring/mathematics/${id}`, {
+      studio: { versions: [APPROVED, MINE_APPROVED], ...studio },
+    });
+  const openDialog = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke approval' }));
+    return screen.getByRole('dialog', { name: 'Revoke approval' });
+  };
+  const confirmWith = (dialog: HTMLElement, reason: string) => {
+    fireEvent.change(within(dialog).getByLabelText('Reason for revoking'), {
+      target: { value: reason },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke approval' }));
+  };
+
+  it('offers revocation to a non-author with review rights, explaining what it does and does not do', async () => {
+    const view = await workspace(editor(), 'r1');
+    expect(await screen.findByText('Approved, not yet published.')).toBeInTheDocument();
+    const dialog = await openDialog();
+    expect(dialog).toHaveTextContent('recorded as a revocation, not as a review decision');
+    expect(dialog).toHaveTextContent('content and its review history are kept');
+    expect(dialog).toHaveTextContent('the author starts a new draft');
+    const confirm = within(dialog).getByRole('button', { name: 'Revoke approval' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Reason for revoking'), {
+      target: { value: '    ' },
+    });
+    expect(confirm).toBeDisabled();
+    confirmWith(dialog, 'Approved before reviews were required');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Revoke approval' })).toBeNull(),
+    );
+    // The page re-reads the version from the server and shows its stored state.
+    await waitFor(() =>
+      expect(screen.queryByText('Approved, not yet published.')).not.toBeInTheDocument(),
+    );
+    expect(view.api.calls.filter((c) => c.includes('revoke-approval'))).toEqual([
+      'POST /v1/studio/subjects/mathematics/versions/r1/revoke-approval',
+    ]);
+  });
+
+  it('is not offered to the author, or to someone without review rights', async () => {
+    const mine = await workspace(editor(), 'm9');
+    await screen.findByRole('region', { name: 'Editor' });
+    expect(screen.queryByRole('button', { name: 'Revoke approval' })).toBeNull();
+    mine.unmount();
+    await workspace(user([role('author')]), 'r1');
+    await screen.findByRole('region', { name: 'Editor' });
+    expect(screen.queryByRole('button', { name: 'Revoke approval' })).toBeNull();
+  });
+
+  it('shows a refusal as a refusal and keeps the dialog open', async () => {
+    await workspace(editor(), 'r1', { revokeRefusal: { status: 403, title: 'forbidden' } });
+    const dialog = await openDialog();
+    confirmWith(dialog, 'Should not stand');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "You don't have permission to revoke approvals in this subject.",
+    );
+    expect(screen.getByText('Approved, not yet published.')).toBeInTheDocument();
+  });
+
+  it('a stale screen is told the version moved on, and shows what is stored now', async () => {
+    await workspace(editor(), 'r1', {
+      revokeRefusal: { status: 409, title: 'invalid_transition:published->revoke_approval' },
+    });
+    const dialog = await openDialog();
+    confirmWith(dialog, 'Should not stand');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'no longer approved, so its approval cannot be revoked',
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Approved, not yet published.')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('is offered in the review workspace for an approved version, and refreshes after it', async () => {
+    const view = await openReview([APPROVED]);
+    const panel = await screen.findByRole('region', { name: 'Approval' });
+    expect(panel).toHaveTextContent('Approved and not yet published');
+    const reads = () => view.api.calls.filter((c) => c.endsWith('/approval')).length;
+    const before = reads();
+    confirmWith(await openDialog(), 'Revoking for the audit');
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await waitFor(async () =>
+      expect(await screen.findByRole('region', { name: 'Approval' })).toHaveTextContent('rejected'),
+    );
+  });
+});
