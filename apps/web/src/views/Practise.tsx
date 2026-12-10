@@ -12,6 +12,7 @@ import { objectiveViews } from '../lib/view';
 import type { ObjectiveView } from '../lib/view';
 import { useApp } from '../state';
 import type { AnswerOutcome } from '../state';
+import { KeysNotice } from '../components/KeysNotice';
 import { Icon } from '../ui/Icon';
 import { NotFound } from './Learn';
 
@@ -69,15 +70,7 @@ function PractiseSetup({ preselect }: { preselect?: string }) {
           </p>
         </div>
       </div>
-      {!keys && (
-        <p className="alert warn" role="alert">
-          <Icon name="alert" />
-          <span>
-            Answer keys are not on this device yet. Connect once to download them, then start
-            practising.
-          </span>
-        </p>
-      )}
+      <KeysNotice then="start practising" />
       <section className="card session-card" aria-labelledby="setup-h">
         <h2 id="setup-h">Start a session</h2>
         <div className="grid-2">

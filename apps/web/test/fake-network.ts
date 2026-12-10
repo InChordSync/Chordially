@@ -43,6 +43,10 @@ export interface FakeState {
   verdict?: (record: Record<string, unknown>) => Record<string, unknown>;
   /** A record id the server has already seen: it answers 'duplicate'. */
   seen?: Set<string>;
+  /** The content hash the keys endpoint reports, when the server's keys are for other content than the pack. */
+  keysHash?: string;
+  /** Makes only the keys request fail, as it would on a flaky connection. */
+  failKeys?: boolean;
   /** Objectives the server reports progress for. */
   progress?: Record<string, unknown>[];
 }
@@ -58,8 +62,14 @@ export function makeFetch(state: FakeState) {
         { profileId: 'p', token: 't', expiresAt: new Date(Date.now() + 1e9).toISOString() },
         201,
       );
-    if (url === '/v1/pack/keys')
-      return ok({ packVersion: manifest.packVersion, contentHash: manifest.contentHash, keys });
+    if (url === '/v1/pack/keys') {
+      if (state.failKeys) return ok({}, 503);
+      return ok({
+        packVersion: manifest.packVersion,
+        contentHash: state.keysHash ?? manifest.contentHash,
+        keys,
+      });
+    }
     if (url === '/v1/evidence') {
       const body = JSON.parse(init?.body as string);
       state.ingested.push(...body.records.map((r: { evidenceId: string }) => r.evidenceId));

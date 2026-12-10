@@ -15,6 +15,8 @@ import { activeExam, shownCorrect, standingOf, STANDING_LABEL } from '../lib/lea
 import type { ExamSession } from '../lib/learner';
 import { href } from '../lib/route';
 import { useApp } from '../state';
+import { KeysNotice } from '../components/KeysNotice';
+import { Modal } from '../components/Modal';
 import { Icon } from '../ui/Icon';
 import { NotFound } from './Learn';
 
@@ -70,15 +72,7 @@ function ExamSetup() {
           </p>
         </div>
       </div>
-      {!keys && (
-        <p className="alert warn" role="alert">
-          <Icon name="alert" />
-          <span>
-            Answer keys are not on this device yet. Connect once to download them, then start a
-            paper.
-          </span>
-        </p>
-      )}
+      <KeysNotice then="start a paper" />
       <div className="grid-2">
         {set && (
           <section className="card session-card" aria-labelledby="mock-h">
@@ -325,8 +319,19 @@ function ExamRun({ sessionId }: { sessionId: string }) {
   const clock = formatClock(Math.ceil(left / 1000));
   const tone = left < 60_000 ? 'crit' : left < 300_000 ? 'warn' : '';
 
+  // Arrow keys, Home and End move between question buttons, so a paper can be scanned without tabbing through every one.
+  const moveInPalette = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : step ? at + step : -1;
+    if (at < 0 || to < 0 || to >= all.length) return;
+    e.preventDefault();
+    all[to]?.focus();
+  };
+
   const paletteButtons = (
-    <div className="palette" role="group" aria-label="Question palette">
+    <div className="palette" role="group" aria-label="Question palette" onKeyDown={moveInPalette}>
       {exam.itemIds.map((id, i) => {
         const a = hasAnswer(exam, id);
         const f = exam.flags.includes(id);
@@ -494,7 +499,7 @@ function ExamRun({ sessionId }: { sessionId: string }) {
         </span>
       </div>
       {palette && (
-        <div className="palette-modal" role="dialog" aria-label="Question palette">
+        <Modal label="Question palette" className="palette-modal" onClose={() => setPalette(false)}>
           <div className="palette-sheet">
             <div className="row">
               <b>Questions</b>
@@ -520,7 +525,7 @@ function ExamRun({ sessionId }: { sessionId: string }) {
               Submit exam
             </button>
           </div>
-        </div>
+        </Modal>
       )}
       {confirming && (
         <ConfirmSubmit
@@ -546,15 +551,15 @@ function ConfirmSubmit({
   onConfirm(): void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [onCancel]);
   return (
-    <div className="confirm">
-      <div role="dialog" aria-modal="true" aria-labelledby="sub-h">
+    <Modal
+      labelledBy="sub-h"
+      className="confirm"
+      onClose={onCancel}
+      initialFocus={ref}
+      closable={!busy}
+    >
+      <div className="confirm-body">
         <h2 id="sub-h">Submit your exam?</h2>
         <p>
           You have answered <b>{t.answered}</b> question{t.answered === 1 ? '' : 's'}.
@@ -581,7 +586,7 @@ function ConfirmSubmit({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

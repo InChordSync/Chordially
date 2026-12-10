@@ -11,6 +11,7 @@ import { href } from '../lib/route';
 import { objectiveViews } from '../lib/view';
 import { useApp } from '../state';
 import type { AnswerOutcome } from '../state';
+import { KeysNotice } from '../components/KeysNotice';
 import { Icon } from '../ui/Icon';
 
 /** Subjects and their units. Mathematics is the only subject in this release. */
@@ -544,21 +545,12 @@ function WorkedExample({ example }: { example: PackLesson['workedExamples'][numb
 }
 
 function Checkpoints({ lesson, onJump }: { lesson: PackLesson; onJump(id: string): void }) {
-  const { keys } = useApp();
   return (
     <div className="stack-lg">
       <p className="t2">
         These checks help you learn. They do not count towards Mastered; use Practise for that.
       </p>
-      {!keys && (
-        <p className="alert warn" role="alert">
-          <Icon name="alert" />
-          <span>
-            Answer keys are not on this device yet. Connect once to download them, then check your
-            answers.
-          </span>
-        </p>
-      )}
+      <KeysNotice then="check your answers" />
       {lesson.checkItemIds.map((id, n) => (
         <Checkpoint key={id} itemId={id} number={n + 1} lesson={lesson} onJump={onJump} />
       ))}

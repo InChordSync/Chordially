@@ -209,6 +209,12 @@ fieldset.item > legend {
 .palette .unans {
   background: var(--surface);
 }
+.confirm .modal-panel {
+  width: min(26rem, 100%);
+}
+.modal-panel:focus {
+  outline: none;
+}
 .palette-modal {
   position: fixed;
   inset: auto 0 0 0;
@@ -230,11 +236,11 @@ fieldset.item > legend {
   padding: var(--gutter);
   background: var(--scrim);
 }
-.confirm > div {
+.confirm .confirm-body {
   background: var(--surface);
   border-radius: var(--r-xl);
   padding: var(--s-6);
-  width: min(26rem, 100%);
+  width: 100%;
   display: grid;
   gap: var(--s-4);
   box-shadow: var(--e-pop);

@@ -47,6 +47,8 @@ export interface AppState {
   error?: string;
   pack?: LoadedPack;
   keys: Map<string, ItemKey> | null;
+  /** The keys on this device are for older content than the pack in use, so none are used until it reconnects. */
+  keysStale: boolean;
   evidence: LocalEvidence[];
   local: LocalProgress;
   server?: ProgressResponse;
@@ -76,6 +78,9 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const [error, setError] = useState<string>();
   const [pack, setPack] = useState<LoadedPack>();
   const [keys, setKeys] = useState<Map<string, ItemKey> | null>(null);
+  const [keysStale, setKeysStale] = useState(false);
+  const packRef = useRef<LoadedPack | undefined>(undefined);
+  const keysRef = useRef<Map<string, ItemKey> | null>(null);
   const [evidence, setEvidence] = useState<LocalEvidence[]>([]);
   const [server, setServer] = useState<ProgressResponse>();
   const [learner, setLearner] = useState<LearnerState>(emptyLearner);
@@ -100,6 +105,13 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       let profile = await ensureProfile(store, api, deviceId).catch(() => undefined);
       tokenRef.current = profile?.token;
       if (!profile) return;
+      // Keys that were missing or stale at start are fetched again as soon as the device is back online.
+      if (!keysRef.current && packRef.current) {
+        const k = await loadKeys(store, api, packRef.current);
+        keysRef.current = k.keys;
+        setKeys(k.keys);
+        setKeysStale(k.stale);
+      }
       let outcome = await syncOutbox(store, api);
       if (outcome === 'unauthorised') {
         await store.del('profile');
@@ -131,10 +143,13 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         }
         const k = await loadKeys(store, api, loaded);
         if (cancelled) return;
+        packRef.current = loaded;
+        keysRef.current = k.keys;
         learnerRef.current = normaliseLearner(await store.get(LEARNER_KEY));
         setLearner(learnerRef.current);
         setPack(loaded);
-        setKeys(k);
+        setKeys(k.keys);
+        setKeysStale(k.stale);
         await refresh();
         setStatus('ready');
         void syncNow();
@@ -179,7 +194,9 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       const deviceId = deviceRef.current;
       if (!store || !pack || !deviceId) throw new Error('App is not ready');
       if (!key)
-        throw new Error('Answer keys are not on this device yet. Connect once to download them.');
+        throw new Error(
+          'Answer keys for the current content are not on this device. Reconnect to download them.',
+        );
       const marked = mark(key, input.response);
       const answeredAt = input.answeredAt ?? Date.now();
       // Elapsed time the question was on screen. A best-effort figure; the server only bounds-checks it.
@@ -223,6 +240,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     error,
     pack,
     keys,
+    keysStale,
     evidence,
     local,
     server,

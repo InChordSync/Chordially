@@ -88,20 +88,36 @@ function parsePack(raw: unknown): LoadedPack {
   };
 }
 
-/** Answer keys for on-device marking. Cached per content hash; refreshed when online and the pack changed. */
+export interface LoadedKeys {
+  keys: Map<string, ItemKey> | null;
+  /** Keys exist on this device or were offered, but for different content than the pack in use. They are not used. */
+  stale: boolean;
+}
+
+/**
+ * Answer keys for on-device marking, for exactly the content of `pack`. Keys are only ever used with the pack whose
+ * content hash they carry: a cached copy for other content, or a download that is not for this pack, is refused and
+ * reported as stale so the learner is told to reconnect, rather than marking new questions against old answers.
+ */
 export async function loadKeys(
   store: LocalStore,
   api: ApiClient,
   pack: LoadedPack,
-): Promise<Map<string, ItemKey> | null> {
+): Promise<LoadedKeys> {
+  const wanted = pack.manifest.contentHash;
   const cached = await store.get<{ contentHash: string; keys: ItemKey[] }>('keys');
-  if (cached && cached.contentHash === pack.manifest.contentHash)
-    return new Map(cached.keys.map((k) => [k.itemId, k]));
+  const found = (keys: ItemKey[]): LoadedKeys => ({
+    keys: new Map(keys.map((k) => [k.itemId, k])),
+    stale: false,
+  });
+  if (cached && cached.contentHash === wanted) return found(cached.keys);
   try {
     const fresh = await api.keys();
+    // The server may have moved on since the pack was loaded; keys for other content are never stored or used.
+    if (fresh.contentHash !== wanted) return { keys: null, stale: true };
     await store.set('keys', { contentHash: fresh.contentHash, keys: fresh.keys });
-    return new Map(fresh.keys.map((k) => [k.itemId, k]));
+    return found(fresh.keys);
   } catch {
-    return cached ? new Map(cached.keys.map((k) => [k.itemId, k])) : null;
+    return { keys: null, stale: !!cached };
   }
 }
