@@ -19,3 +19,7 @@ releases/
 !apps/staff/src/routes/releases/
 release-provenance.json
 release-*.sha256
+# Production stack secrets and state, should the stack ever be run from a checkout.
+deploy/production/api.env
+deploy/production/secrets/
+deploy/production/deploy-history.log

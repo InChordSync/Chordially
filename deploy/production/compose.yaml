@@ -1,0 +1,140 @@
+# Chordially production stack (the only deployment): API + dedicated PostgreSQL 16 on the BMAX.
+# Installed as /srv/data/stacks/chordially/compose.yaml together with the scripts in this directory.
+#
+# Files beside it on the server (never in Git):
+#   .env                       (from compose.env.example) compose variables only: CHORDIALLY_API_IMAGE=chordially-api:<git-sha>
+#                              and CHORDIALLY_DATA=/srv/data (root of the volume and backup paths)
+#   api.env                    API configuration and secrets (chmod 600) — see api.env.example
+#   secrets/postgres_password  the database password, one line (chmod 600)
+#
+# Data and backups live on the external SSD:
+#   /srv/data/volumes/chordially/postgres   PostgreSQL data (bind mount, like the existing shared postgres stack)
+#   /srv/data/backups/chordially            pg_dump archives (backup.sh)
+#
+# Nothing here publishes a port to the network. The API is reached by the existing cloudflared container over the
+# existing external `gateway_net` (public hostname chordially-api.sandbox.name.ng), and on 127.0.0.1:3100 only
+# for operator health checks over Tailscale SSH.
+# PostgreSQL sits on an internal network with no route out and no host port.
+
+# Not `chordially`: that is the project name of the repository's local development docker-compose.yml, and sharing it
+# would let one stack replace the other's `postgres` container.
+name: chordially-production
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  postgres:
+    image: postgres:16-alpine # same major as CI and local development
+    container_name: chordially-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chordially
+      POSTGRES_DB: chordially
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    # Sized for an N4000 / 8 GB host shared with other stacks. 3 Prisma clients x connection_limit=5 = 15 connections.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=40
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - ${CHORDIALLY_DATA:?set CHORDIALLY_DATA in .env}/volumes/chordially/postgres:/var/lib/postgresql/data
+    networks:
+      - chordially_db
+    shm_size: 128mb
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chordially -d chordially']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    stop_grace_period: 60s
+    logging: *logging
+
+  # One-off: `docker compose run --rm migrate`. Never runs on `up`.
+  migrate:
+    image: ${CHORDIALLY_API_IMAGE:?set CHORDIALLY_API_IMAGE in .env}
+    profiles: ['tools']
+    env_file: api.env
+    command: ['./node_modules/.bin/prisma', 'migrate', 'deploy']
+    networks:
+      - chordially_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    logging: *logging
+
+  api:
+    image: ${CHORDIALLY_API_IMAGE:?set CHORDIALLY_API_IMAGE in .env}
+    container_name: chordially-api
+    restart: unless-stopped
+    init: true
+    env_file: api.env
+    environment:
+      # Fixed for this deployment; not overridable from api.env.
+      NODE_ENV: production
+      STORE: prisma
+      PORT: '3000'
+      # Learners are served the production release pointer, and Studio may promote to it and roll it back.
+      # Promotion still requires a published (two-person reviewed) release and a second person with MFA.
+      CONTENT_ENVIRONMENT: production
+      CONTENT_PRODUCTION_RELEASES: enabled
+      NO_COLOR: '1'
+      NODE_OPTIONS: --max-old-space-size=320
+    expose:
+      - '3000'
+    ports:
+      - '127.0.0.1:3100:3000' # loopback only, for operator health checks; 3100 is free on the BMAX
+    networks:
+      - chordially_db
+      - gateway_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 512m
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    logging: *logging
+
+networks:
+  chordially_db:
+    name: chordially_db
+    internal: true
+  gateway_net:
+    external: true
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password

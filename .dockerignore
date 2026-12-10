@@ -1,0 +1,25 @@
+# Keeps local state, builds, secrets and deployment files out of the API image's build context.
+.git
+**/node_modules
+**/dist
+**/dev-dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/.vite
+build-content
+releases
+release-*.sha256
+release-provenance.json
+**/.env
+**/.env.*
+!**/.env.example
+**/e2e/.state
+.DS_Store
+*.log
+# Local planning documents and design references never enter the image.
+design
+/*.md
+deploy
+.github
