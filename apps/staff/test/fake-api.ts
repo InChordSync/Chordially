@@ -149,6 +149,8 @@ export function createFakeApi(
     latencyMs?: number;
     /** Refuse the next approval with this problem, whatever the approval view said: a stale screen. */
     approveRefusal?: { status: number; title: string };
+    /** Refuse the next revocation with this problem: a stale screen or a missing permission. */
+    revokeRefusal?: { status: number; title: string };
   } = {},
 ) {
   const versions = new Map((opts.versions ?? [VERSION]).map((v) => [v.id, { ...v }]));
@@ -285,7 +287,7 @@ export function createFakeApi(
     if (url.startsWith('/v1/studio/')) {
       if (opts.studioFails) return problem(500, 'Internal server error');
       const rv = url.match(
-        /^\/v1\/studio\/subjects\/([^/]+)\/(?:(review-queue)|versions\/([^/]+)\/(blind-view|review|blind-solves|feedback|approval|approve)(?:\/(findings|submit)(?:\/([^/]+))?)?)$/,
+        /^\/v1\/studio\/subjects\/([^/]+)\/(?:(review-queue)|versions\/([^/]+)\/(blind-view|review|blind-solves|feedback|approval|approve|revoke-approval)(?:\/(findings|submit)(?:\/([^/]+))?)?)$/,
       );
       if (rv) {
         const [, subject, queue, id, what, sub, fid] = rv;
@@ -333,6 +335,24 @@ export function createFakeApi(
           if (!a.eligible) return problem(409, a.reasons.join(','));
           v.state = 'approved';
           return json(200, { id: v.id, state: 'approved' });
+        }
+        if (what === 'revoke-approval' && method === 'POST') {
+          const b = body as Record<string, unknown>;
+          if (
+            Object.keys(b).some((k) => k !== 'reason') ||
+            String(b['reason'] ?? '').trim().length < 5
+          )
+            return problem(400, 'Request validation failed');
+          if (opts.revokeRefusal) {
+            const refusal = opts.revokeRefusal;
+            delete opts.revokeRefusal;
+            if (refusal.title.startsWith('invalid_transition')) v.state = 'rejected';
+            return problem(refusal.status, refusal.title);
+          }
+          if (v.state !== 'approved')
+            return problem(409, `invalid_transition:${v.state}->revoke_approval`);
+          v.state = 'rejected';
+          return json(200, { id: v.id, state: 'rejected' });
         }
         const src = sources.get(v.id) as UnitSource;
         if (what === 'blind-view')

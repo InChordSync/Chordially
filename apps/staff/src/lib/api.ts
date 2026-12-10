@@ -337,6 +337,13 @@ export class StaffApi {
       { reason },
     );
   }
+  /** approved -> rejected for an approval that was never published; the server checks who and why. */
+  revokeApproval(subjectId: string, id: string, reason: string) {
+    return this.post<{ id: string; state: VersionState }>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/revoke-approval`,
+      { reason },
+    );
+  }
   feedback(subjectId: string, id: string) {
     return this.call<Feedback>(
       `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/feedback`,

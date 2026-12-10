@@ -338,6 +338,22 @@ export class StudioController {
     return this.act('reject', s, id, body, req);
   }
 
+  /**
+   * Revokes an approval that was never published: approved -> rejected. Same permission as approve and reject, never
+   * by the author, with a reason. It creates no release and moves no pointer; the author recovers with a new draft.
+   */
+  @Post('versions/:id/revoke-approval')
+  @HttpCode(200)
+  @Requires('content.review')
+  revokeApproval(
+    @Param('subjectId') s: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: StaffRequest,
+  ) {
+    return this.act('revoke_approval', s, id, body, req);
+  }
+
   @Post('versions/:id/publish')
   @HttpCode(200)
   @Requires('content.publish')

@@ -3,7 +3,7 @@
  * so every rule is unit-testable and the service cannot skip a gate by forgetting to call one.
  *
  *   draft -> in_review -> approved -> published -> withdrawn
- *                 \-> rejected
+ *                 \-> rejected  \-> rejected (approval revoked)
  *
  * A version's source is immutable once created; a change is a new version.
  */
@@ -16,7 +16,14 @@ export const STATES = [
   'rejected',
 ] as const;
 export type VersionState = (typeof STATES)[number];
-export const ACTIONS = ['submit', 'approve', 'reject', 'publish', 'withdraw'] as const;
+export const ACTIONS = [
+  'submit',
+  'approve',
+  'reject',
+  'publish',
+  'withdraw',
+  'revoke_approval',
+] as const;
 export type LifecycleAction = (typeof ACTIONS)[number];
 
 export const TRANSITIONS: Record<
@@ -28,6 +35,12 @@ export const TRANSITIONS: Record<
   reject: { from: ['in_review'], to: 'rejected' },
   publish: { from: ['approved'], to: 'published' },
   withdraw: { from: ['published'], to: 'withdrawn' },
+  /**
+   * Retires an approval that was never published, e.g. one granted before the review gate existed, which publication
+   * now refuses. It is not a rejection of a version in review: it has its own action and audit entry, keeps the
+   * original decision on the version, and never touches releases. Published versions are withdrawn, not revoked.
+   */
+  revoke_approval: { from: ['approved'], to: 'rejected' },
 };
 
 /** Share of main-bank items a blind solve must cover. */
@@ -135,8 +148,11 @@ export function gate(i: GateInput): string[] {
   }
   if (i.action === 'submit' && i.actorId !== i.authorId) out.push('only_author_may_submit');
 
-  // Two-person rule: the author never approves, rejects or publishes their own work.
-  if (['approve', 'reject', 'publish'].includes(i.action) && i.actorId === i.authorId)
+  // Two-person rule: the author never approves, rejects, publishes or revokes the approval of their own work.
+  if (
+    ['approve', 'reject', 'publish', 'revoke_approval'].includes(i.action) &&
+    i.actorId === i.authorId
+  )
     out.push('two_person_rule');
 
   if (i.action === 'approve') {

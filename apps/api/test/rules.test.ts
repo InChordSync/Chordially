@@ -286,3 +286,23 @@ describe('review gate (L1.4)', () => {
     expect(blocksApproval(finding({ visibility: 'internal' }))).toBe(false);
   });
 });
+
+describe('approval revocation', () => {
+  const revoke = (over: Partial<GateInput> = {}) =>
+    gate(input({ action: 'revoke_approval', state: 'approved', approverId: 'reviewer', ...over }));
+  it('moves approved to rejected only', () => {
+    expect(TRANSITIONS.revoke_approval).toEqual({ from: ['approved'], to: 'rejected' });
+    expect(revoke()).toEqual([]);
+    for (const state of STATES.filter((s) => s !== 'approved'))
+      expect(revoke({ state }), state).toEqual([`invalid_transition:${state}->revoke_approval`]);
+  });
+  it('is refused to the author', () => {
+    expect(revoke({ actorId: 'author' })).toEqual(['two_person_rule']);
+  });
+  it('needs no review, solve or validation: it retires an approval and never publishes', () => {
+    expect(revoke({ reviews: [], blindSolves: [], validationOk: false, findings: [] })).toEqual([]);
+  });
+  it('leaves ordinary rejection starting from in_review only', () => {
+    expect(TRANSITIONS.reject.from).toEqual(['in_review']);
+  });
+});
