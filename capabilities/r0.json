@@ -192,9 +192,11 @@
       "evidence": [
         "packages/offline-sync/test/outbox.test.ts",
         "packages/offline-sync/test/pack.test.ts",
-        "apps/web/test/harness.test.tsx"
+        "apps/web/test/harness.test.tsx",
+        "apps/web/test/offline-reliability.test.tsx",
+        "apps/web/e2e/offline-reliability.spec.ts"
       ],
-      "notes": ""
+      "notes": "Temporary failures (offline, 5xx, 408, 429) retry automatically with bounded exponential backoff and jitter, then pause until reconnect or a new answer; a refused batch is split so one bad record is parked without blocking the rest; refused answers never show as verified. Service-worker updates wait for the learner and are not offered during an exam."
     },
     {
       "id": "R0-J.harness",

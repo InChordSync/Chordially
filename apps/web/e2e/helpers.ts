@@ -38,3 +38,25 @@ export async function examSaved(page: Page, index: number) {
     )
     .toBe(index);
 }
+
+/** The answers in the device's outbox, as the app stored them. */
+export function readEvidence(
+  page: Page,
+): Promise<{ evidenceId: string; synced: number; rejectedReason?: string }[]> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('chordially');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction('evidence').objectStore('evidence').getAll();
+          req.onsuccess = () => {
+            resolve(req.result);
+            db.close();
+          };
+          req.onerror = () => reject(req.error);
+        };
+      }),
+  );
+}

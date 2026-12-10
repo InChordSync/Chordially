@@ -12,7 +12,7 @@ import { mark } from '@chordially/assessment-core';
 import type { MarkResult } from '@chordially/assessment-core';
 import type { ExperienceMode, ItemKey, ProgressResponse } from '@chordially/contracts';
 import { ApiClient } from './lib/api';
-import { LocalStore, openAppDb } from './lib/db';
+import { DEVICE_REFUSALS, LocalStore, openAppDb } from './lib/db';
 import type { LocalEvidence } from './lib/db';
 import { loadKeys, loadPack } from './lib/pack';
 import type { LoadedPack } from './lib/pack';
@@ -25,6 +25,8 @@ import { ApiError } from './lib/api';
 import { attachDevice, guestProof, HINT_KEY, toSession } from './lib/account';
 import type { AccountHint, AccountSession, MergeNote } from './lib/account';
 import { syncOutbox } from './lib/sync';
+import type { SyncOutcome } from './lib/sync';
+import { DEFAULT_RETRY, RETRYABLE_OUTCOMES, retryDelay } from '@chordially/offline-sync';
 
 export interface AnswerInput {
   itemId: string;
@@ -51,6 +53,24 @@ export type AuthState =
   | { status: 'account'; email: string; accountId: string }
   /** The account's session ended (signed out elsewhere, revoked, or expired): local work is kept but not synced. */
   | { status: 'expired'; email: string };
+
+/**
+ * Where saving answers to the server stands. Answers are never shown as verified until the server has accepted them; this
+ * only explains why some are still waiting.
+ */
+export interface SyncStatus {
+  phase: 'idle' | 'syncing' | 'retrying' | 'stalled';
+  /** When the next automatic attempt is due (ms since epoch), while retrying. */
+  nextRetryAt?: number;
+  /** When the server last accepted a sync from this device (ms since epoch). */
+  lastSyncedAt?: number;
+  /** Why the last attempt stopped, when it did not finish. */
+  lastOutcome?: SyncOutcome;
+}
+
+/** Shown when this device could not save something locally (storage full, blocked or unavailable). */
+export const STORAGE_FAILED =
+  'This device could not save your work: its storage is full or unavailable. Free up some space, then try again.';
 
 export interface AppState {
   auth: AuthState;
@@ -83,8 +103,15 @@ export interface AppState {
   updateLearner(change: (current: LearnerState) => LearnerState): void;
   online: boolean;
   pending: number;
+  /** Answers the server refused to accept. They are kept on the device and never count as verified. */
+  rejected: number;
+  sync: SyncStatus;
+  /** Set when a local save failed: the learner is told, and nothing is claimed as saved. */
+  storageIssue: boolean;
   record(input: AnswerInput): Promise<AnswerOutcome>;
   syncNow(): Promise<void>;
+  /** Resolves once every change to the learner's state has been written to this device. */
+  flush(): Promise<void>;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -97,6 +124,19 @@ export const useApp = (): AppState => {
 export interface Deps {
   store?: LocalStore;
   fetchFn?: typeof fetch;
+}
+
+type StartupStage = 'storage' | 'pack' | 'other';
+
+/** Explains a failed start in the learner's terms, and never claims the lessons are available when they are not. */
+export function startupMessage(stage: StartupStage, error: unknown, online: boolean): string {
+  if (stage === 'storage')
+    return 'This browser would not let Chordially save anything on this device (private browsing, or storage is turned off or full). Allow site data for Chordially, then try again.';
+  if (stage === 'pack')
+    return online
+      ? 'The lessons could not be downloaded completely, so they are not available on this device yet. Try again in a moment.'
+      : 'The lessons are not on this device yet. Connect to the internet once to download them; after that they work offline.';
+  return error instanceof Error ? error.message : 'Could not start the app';
 }
 
 export function AppProvider({ children, deps }: { children: ReactNode; deps?: Deps }) {
@@ -117,6 +157,11 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const deviceRef = useRef<string | undefined>(undefined);
   const syncing = useRef(false);
   const syncAgain = useRef(false);
+  const [sync, setSync] = useState<SyncStatus>({ phase: 'idle' });
+  const [storageIssue, setStorageIssue] = useState(false);
+  const retryAttempt = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const writes = useRef<Promise<void>>(Promise.resolve());
   const updateLearnerRef = useRef<(change: (current: LearnerState) => LearnerState) => void>(
     () => undefined,
   );
@@ -225,20 +270,22 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     }
   }, [api]);
 
-  const runSync = useCallback(async () => {
+  const runSync = useCallback(async (): Promise<SyncOutcome | undefined> => {
     const store = storeRef.current;
     const deviceId = deviceRef.current;
-    if (!store || !deviceId) return;
+    if (!store || !deviceId) return undefined;
     if (hintRef.current) {
       // Signed in: renew the short-lived token from the cookie when there is none or it is about to end.
       const session = accountRef.current;
-      if (!session || Date.parse(session.expiresAt) - Date.now() < 60_000)
-        if ((await refreshAccount()) !== 'ok') return;
+      if (!session || Date.parse(session.expiresAt) - Date.now() < 60_000) {
+        const renewed = await refreshAccount();
+        if (renewed !== 'ok') return renewed === 'offline' ? 'offline' : 'unauthorised';
+      }
     } else {
       const profile = await ensureProfile(store, api, deviceId).catch(() => undefined);
       if (profile?.deviceId) deviceRef.current = profile.deviceId;
       tokenRef.current = profile?.token;
-      if (!profile) return;
+      if (!profile) return 'offline';
     }
     // Keys that were missing or stale at start are fetched again as soon as the device is back online.
     if (!keysRef.current && packRef.current) {
@@ -280,13 +327,15 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     }
     if (
       outcome === 'offline' ||
+      outcome === 'server_error' ||
       outcome === 'unauthorised' ||
       outcome === 'rate_limited' ||
       outcome === 'device_refused'
     )
-      return;
+      return outcome;
     await reconcileLessons();
     setServer(await api.progress().catch(() => undefined));
+    return outcome;
   }, [api, refreshAccount, reconcileLessons]);
 
   const syncNow = useCallback(async () => {
@@ -297,24 +346,58 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       return;
     }
     syncing.current = true;
+    clearTimeout(retryTimer.current);
+    retryTimer.current = undefined;
+    setSync((s) => ({ ...s, phase: 'syncing', nextRetryAt: undefined }));
+    let outcome: SyncOutcome | undefined;
     try {
       do {
         syncAgain.current = false;
-        await runSync();
+        outcome = await runSync().catch(() => 'offline' as const);
       } while (syncAgain.current);
     } finally {
       syncing.current = false;
       await refresh();
     }
+    if (outcome && RETRYABLE_OUTCOMES.includes(outcome)) {
+      // A temporary failure is tried again on its own, further apart each time, and gives up after a bounded number of
+      // tries until something changes (the device reconnects, the learner answers again or taps Sync now).
+      retryAttempt.current += 1;
+      const wait = retryDelay(retryAttempt.current, DEFAULT_RETRY);
+      if (wait === null) {
+        setSync((s) => ({ ...s, phase: 'stalled', lastOutcome: outcome }));
+      } else {
+        retryTimer.current = setTimeout(() => void syncNowRef.current(), wait);
+        setSync((s) => ({
+          ...s,
+          phase: 'retrying',
+          nextRetryAt: Date.now() + wait,
+          lastOutcome: outcome,
+        }));
+      }
+    } else if (outcome === 'synced' || outcome === 'nothing') {
+      retryAttempt.current = 0;
+      setSync({ phase: 'idle', lastSyncedAt: Date.now() });
+    } else {
+      // Needs the learner (signed out elsewhere, device unlinked) or there was nothing to do yet: no automatic retry.
+      retryAttempt.current = 0;
+      setSync((s) => ({ ...s, phase: 'idle', nextRetryAt: undefined, lastOutcome: outcome }));
+    }
   }, [runSync, refresh]);
+
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
 
   useEffect(() => {
     let cancelled = false;
+    let stage: StartupStage = 'other';
     (async () => {
       try {
+        stage = 'storage';
         const store = deps?.store ?? new LocalStore(await openAppDb());
         storeRef.current = store;
+        stage = 'pack';
         const loaded = await loadPack(store, deps?.fetchFn);
+        stage = 'other';
         const deviceId = await ensureDeviceId(store);
         deviceRef.current = deviceId;
         const hint = await store.get<AccountHint>(HINT_KEY);
@@ -343,9 +426,11 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         await refresh();
         setStatus('ready');
         void syncNow();
+        // Ask the browser not to evict saved answers and content under storage pressure. Refusal is not an error.
+        void navigator.storage?.persist?.().catch(() => undefined);
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'Could not start the app');
+          setError(startupMessage(stage, e, navigator.onLine));
           setStatus('error');
         }
       }
@@ -359,6 +444,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   useEffect(() => {
     const on = () => {
       setOnline(true);
+      // Reconnecting is a fresh start for the retry schedule.
+      retryAttempt.current = 0;
       void syncNow();
     };
     const off = () => setOnline(false);
@@ -374,7 +461,15 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const updateLearner = useCallback((change: (current: LearnerState) => LearnerState) => {
     learnerRef.current = change(learnerRef.current);
     setLearner(learnerRef.current);
-    void storeRef.current?.set(LEARNER_KEY, learnerRef.current);
+    const snapshot = learnerRef.current;
+    const store = storeRef.current;
+    // Writes are chained so they land in order, and a failed one is reported instead of silently dropped.
+    writes.current = writes.current.then(() =>
+      store?.set(LEARNER_KEY, snapshot).then(
+        () => setStorageIssue(false),
+        () => setStorageIssue(true),
+      ),
+    );
     // A lesson finished while offline, or before the server knew, goes up as soon as it can.
     if (Object.values(learnerRef.current.lessons).some((p) => p.completedAt && !p.completionSynced))
       void syncNowRef.current();
@@ -400,27 +495,38 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         const evidenceId = input.evidenceId ?? crypto.randomUUID();
         // A repeated id is the same answer delivered twice (a retried submission): keep the first, add nothing.
         if (await store.getEvidence(evidenceId)) return { ...marked, key, evidenceId };
-        await store.addEvidence({
-          evidenceId,
-          deviceId,
-          deviceSeq: await store.nextSeq(),
-          itemId: input.itemId,
-          packVersion: pack.manifest.packVersion,
-          // The release this pack came from: the server marks against exactly this one, never a different release.
-          ...(pack.manifest.release ? { releaseId: pack.manifest.release.id } : {}),
-          mode: input.mode,
-          response: input.response,
-          assisted: input.assisted,
-          guessed: input.guessed,
-          presentedAt: new Date(input.presentedAt).toISOString(),
-          answeredAt: new Date(answeredAt).toISOString(),
-          activeMs,
-          deviceNow: new Date().toISOString(),
-          clientMark: marked.correct,
-          correct: marked.correct,
-          misconceptionId: marked.misconceptionId,
-          synced: 0,
+        const seq = await store.nextSeq().catch(() => {
+          setStorageIssue(true);
+          throw new Error(STORAGE_FAILED);
         });
+        await store
+          .addEvidence({
+            evidenceId,
+            deviceId,
+            deviceSeq: seq,
+            itemId: input.itemId,
+            packVersion: pack.manifest.packVersion,
+            // The release this pack came from: the server marks against exactly this one, never a different release.
+            ...(pack.manifest.release ? { releaseId: pack.manifest.release.id } : {}),
+            mode: input.mode,
+            response: input.response,
+            assisted: input.assisted,
+            guessed: input.guessed,
+            presentedAt: new Date(input.presentedAt).toISOString(),
+            answeredAt: new Date(answeredAt).toISOString(),
+            activeMs,
+            deviceNow: new Date().toISOString(),
+            clientMark: marked.correct,
+            correct: marked.correct,
+            misconceptionId: marked.misconceptionId,
+            synced: 0,
+          })
+          .catch(() => {
+            // Nothing was saved, so nothing is shown as answered: the learner can try the same answer again.
+            setStorageIssue(true);
+            throw new Error(STORAGE_FAILED);
+          });
+        setStorageIssue(false);
         await refresh();
         void syncNow();
         return { ...marked, key, evidenceId };
@@ -547,6 +653,11 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
 
   const local = useMemo(() => (pack ? localProgress(pack, evidence) : new Map()), [pack, evidence]);
   const pending = evidence.filter((e) => e.synced === 0).length;
+  // Answers refused only because of their device are adopted by the current identity and sent again, so not counted here.
+  const rejected = evidence.filter(
+    (e) => e.synced === 1 && e.rejectedReason && !DEVICE_REFUSALS.includes(e.rejectedReason),
+  ).length;
+  const flush = useCallback(() => writes.current, []);
   const value: AppState = {
     auth,
     api,
@@ -568,8 +679,12 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     updateLearner,
     online,
     pending,
+    rejected,
+    sync,
+    storageIssue,
     record,
     syncNow,
+    flush,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

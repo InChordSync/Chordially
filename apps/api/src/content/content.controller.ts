@@ -82,7 +82,9 @@ export class DistributionController {
     }
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60');
-    res.send(served.files[file as PackFile]);
+    // Returned, not sent: with passthrough Nest writes the reply, and a second write fails after headers are sent. A string
+    // body goes out byte for byte, so the pack's hashes still cover exactly what is served.
+    return served.files[file as PackFile];
   }
 }
 
