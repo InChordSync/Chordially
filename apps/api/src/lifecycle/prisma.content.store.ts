@@ -7,6 +7,7 @@ import type {
   BlindSolveRecord,
   ContentStore,
   Environment,
+  EvidenceGuard,
   FindingPatch,
   FindingRecord,
   NoteRecord,
@@ -16,6 +17,7 @@ import type {
   ReleaseChange,
   ReleaseRecord,
   ValidationResult,
+  VersionEvidence,
   VersionPatch,
   VersionRecord,
 } from './content.store';
@@ -68,6 +70,47 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
     ).map((r) => this.toVersion(r));
   }
 
+  /**
+   * Locks the version's row for the rest of the transaction and reads its evidence. Every guarded write of a version
+   * (lifecycle transitions, review submission, finding changes) queues on this lock, so a guard always sees every
+   * change that committed before it, and nothing it checked can change before its own write commits.
+   */
+  private async evidence(
+    tx: Prisma.TransactionClient,
+    versionId: string,
+  ): Promise<VersionEvidence | undefined> {
+    const locked = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT "id" FROM "ContentVersion" WHERE "id" = ${versionId}::uuid FOR UPDATE`;
+    if (locked.length === 0) return undefined;
+    const version = await tx.contentVersion.findUniqueOrThrow({ where: { id: versionId } });
+    const reviews = await tx.contentReview.findMany({
+      where: { versionId },
+      orderBy: { startedAt: 'asc' },
+    });
+    const findings = await tx.contentFinding.findMany({
+      where: { versionId },
+      orderBy: { createdAt: 'asc' },
+    });
+    const solves = await tx.contentBlindSolve.findMany({
+      where: { versionId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return {
+      version: this.toVersion(version),
+      reviews: reviews.map((r) => this.toReview(r)),
+      findings: findings.map((f) => f as FindingRecord),
+      solves,
+    };
+  }
+  private async check(tx: Prisma.TransactionClient, versionId: string, guard?: EvidenceGuard) {
+    if (!guard) return true;
+    const e = await this.evidence(tx, versionId);
+    if (!e) return false;
+    guard(e);
+    return true;
+  }
+
   private async writeChange(tx: Prisma.TransactionClient, change: ReleaseChange) {
     if (change.release) await tx.contentRelease.create({ data: change.release });
     if (change.withdrawReleaseIds?.ids.length)
@@ -106,9 +149,11 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
     to: VersionState,
     patch: VersionPatch,
     change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
+    guard?: EvidenceGuard,
   ) {
     return this.guarded(() =>
       this.db.$transaction(async (tx) => {
+        if (!(await this.check(tx, id, guard))) return false;
         const r = await tx.contentVersion.updateMany({
           where: { id, state: from },
           data: { ...patch, state: to },
@@ -184,8 +229,16 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
       await this.db.contentReview.findMany({ where: { versionId }, orderBy: { startedAt: 'asc' } })
     ).map((r) => this.toReview(r));
   }
-  async submitReview(id: string, outcome: ReviewOutcome, at: Date, audit: NewAudit) {
+  async submitReview(
+    id: string,
+    outcome: ReviewOutcome,
+    at: Date,
+    audit: NewAudit,
+    guard?: EvidenceGuard,
+  ) {
     return this.db.$transaction(async (tx) => {
+      const r = await tx.contentReview.findUnique({ where: { id } });
+      if (!r || !(await this.check(tx, r.versionId, guard))) return false;
       const n = await tx.contentReview.updateMany({
         where: { id, status: 'in_progress' },
         data: { status: 'submitted', outcome, submittedAt: at },
@@ -195,16 +248,23 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
       return true;
     });
   }
-  async addFinding(rec: FindingRecord, audit: NewAudit) {
-    await this.db.$transaction([
-      this.db.contentFinding.create({ data: rec }),
-      this.db.auditEvent.create({ data: auditData(audit) }),
-    ]);
+  async addFinding(rec: FindingRecord, audit: NewAudit, guard?: EvidenceGuard) {
+    await this.db.$transaction(async (tx) => {
+      if (!(await this.check(tx, rec.versionId, guard))) throw new Error('version not found');
+      await tx.contentFinding.create({ data: rec });
+      await tx.auditEvent.create({ data: auditData(audit) });
+    });
   }
-  async updateFinding(id: string, patch: FindingPatch, at: Date, audit: NewAudit) {
+  async updateFinding(
+    id: string,
+    patch: FindingPatch,
+    at: Date,
+    audit: NewAudit,
+    guard?: EvidenceGuard,
+  ) {
     return this.db.$transaction(async (tx) => {
       const f = await tx.contentFinding.findUnique({ where: { id } });
-      if (!f) return false;
+      if (!f || !(await this.check(tx, f.versionId, guard))) return false;
       const open = await tx.contentReview.count({
         where: { versionId: f.versionId, reviewerId: f.reviewerId, status: 'in_progress' },
       });

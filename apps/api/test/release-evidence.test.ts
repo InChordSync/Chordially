@@ -77,6 +77,14 @@ describe.each([
       await kit.post(`${base}/versions/${id}/blind-solves`, team.reviewer, {
         answers: answers(),
       });
+      // Approval needs a submitted, clean review as well as the solve (L1.4).
+
+      await kit.post(`${base}/versions/${id}/review`, team.reviewer);
+
+      expect((await kit.post(`${base}/versions/${id}/review/submit`, team.reviewer)).status).toBe(
+        200,
+      );
+
       await act(team.reviewer, id, 'approve');
       const res = await act(team.editor, id, 'publish');
       expect(res.status, JSON.stringify(res.body)).toBe(200);

@@ -255,6 +255,7 @@ describe('author feedback', () => {
             severity: 'major',
             text: 'Option A is ambiguous.',
             resolved: false,
+            blocksApproval: true,
           },
         ],
       },
@@ -284,5 +285,143 @@ describe('author feedback', () => {
     await screen.findByRole('heading', { name: 'Source withheld during review' });
     expect(screen.queryByRole('region', { name: 'Review feedback' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Editor' })).not.toBeInTheDocument();
+  });
+});
+
+describe('approval (L1.4)', () => {
+  /** Starts the review, optionally records a blocking finding, solves cleanly and submits. */
+  async function reviewed(opts: { blocking?: boolean } = {}) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Start review' }));
+    await screen.findByText('In progress', { selector: '.badge' });
+    if (opts.blocking) {
+      fireEvent.click(btn('Add'));
+      const dialog = screen.getByRole('dialog', { name: 'Add a finding' });
+      fireEvent.change(within(dialog).getByLabelText('Severity'), {
+        target: { value: 'blocking' },
+      });
+      fireEvent.change(within(dialog).getByLabelText('What did you find?'), {
+        target: { value: 'The key to Q1.1 is wrong.' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save finding' }));
+      await screen.findByRole('list', { name: 'Your findings' });
+    }
+    fireEvent.click(screen.getByRole('radio', { name: /B/ }));
+    fireEvent.change(screen.getByLabelText('Your answer for Q1.2'), { target: { value: '3' } });
+    fireEvent.click(btn('Submit my solve'));
+    await screen.findByText(/agreed with/);
+    fireEvent.click(btn('Submit review'));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Submit review' }),
+    );
+    await screen.findByText(/Review submitted/);
+  }
+  const panel = () => screen.findByRole('region', { name: 'Approval' });
+  const approveWith = async (reason = 'Review complete and clean') => {
+    fireEvent.click(within(await panel()).getByRole('button', { name: 'Approve version' }));
+    const dialog = screen.getByRole('dialog', { name: 'Approve version' });
+    expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Reason for approval'), {
+      target: { value: reason },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+  };
+
+  it('is not available until a review is submitted, and says why', async () => {
+    await openReview();
+    const p = await panel();
+    expect(p).toHaveTextContent('Not yet approvable');
+    expect(
+      within(p).getByRole('list', { name: 'Why approval is not available' }),
+    ).toHaveTextContent('No reviewer has submitted a review of this version yet.');
+    expect(within(p).queryByRole('button', { name: 'Approve version' })).toBeNull();
+  });
+
+  it('approves once the server says it is approvable, and shows success only after it confirms', async () => {
+    const view = await openReview();
+    await reviewed();
+    await waitFor(async () => expect(await panel()).toHaveTextContent('Ready to approve'));
+    await approveWith();
+    expect(await screen.findByText('Approved. It can now be published.')).toBeInTheDocument();
+    expect(view.api.calls.filter((c) => c.endsWith('/approve'))).toEqual([
+      'POST /v1/studio/subjects/mathematics/versions/r1/approve',
+    ]);
+    await waitFor(async () => expect(await panel()).toHaveTextContent('approved'));
+  });
+
+  it('marks blocking findings and explains that they hold approval', async () => {
+    await openReview();
+    await reviewed({ blocking: true });
+    const list = screen.getByRole('list', { name: 'Your findings' });
+    expect(within(list).getByText('Blocks approval')).toBeInTheDocument();
+    await waitFor(async () =>
+      expect(await panel()).toHaveTextContent(/blocking or major findings that are not resolved/),
+    );
+    expect(within(await panel()).queryByRole('button', { name: 'Approve version' })).toBeNull();
+  });
+
+  it('a refusal from the server is shown as a refusal, never as success, and the panel is re-read', async () => {
+    const view = await signInThen(user(), '/studio/review/mathematics/r1', {
+      studio: {
+        versions: [WAITING],
+        approveRefusal: { status: 409, title: 'blocking_findings_open' },
+      },
+    });
+    await reviewed();
+    await waitFor(async () => expect(await panel()).toHaveTextContent('Ready to approve'));
+    const reads = () => view.api.calls.filter((c) => c.endsWith('/approval')).length;
+    const before = reads();
+    await approveWith();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Not approved\. A submitted review has shared blocking or major findings/,
+    );
+    expect(screen.queryByText('Approved. It can now be published.')).toBeNull();
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+
+  it('the author sees which shared findings block approval and what to do', async () => {
+    await signInThen(user([role('author')]), '/studio/authoring/mathematics/a1', {
+      studio: {
+        versions: [ver({ id: 'a1', state: 'in_review', authorId: 'u1' })],
+        feedback: {
+          versionId: 'a1',
+          status: 'returned',
+          reviews: [
+            {
+              label: 'Reviewer 1',
+              outcome: 'changes_requested',
+              submittedAt: '2026-12-08T11:00:00.000Z',
+              findings: [
+                {
+                  id: 'f1',
+                  locationKind: 'item',
+                  locationId: 'Q1.1',
+                  category: 'accuracy',
+                  severity: 'blocking',
+                  text: 'The key is wrong.',
+                  resolved: false,
+                  blocksApproval: true,
+                },
+                {
+                  id: 'f2',
+                  locationKind: 'item',
+                  locationId: 'Q1.2',
+                  category: 'clarity',
+                  severity: 'suggestion',
+                  text: 'Could be shorter.',
+                  resolved: false,
+                  blocksApproval: false,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const p = await screen.findByRole('region', { name: 'Review feedback' });
+    expect(p).toHaveTextContent('1 finding blocks approval of this version');
+    expect(p).toHaveTextContent('Address it in a new draft');
+    const items = within(p).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Blocks approval');
+    expect(items[1]).toHaveTextContent('Does not block approval');
   });
 });

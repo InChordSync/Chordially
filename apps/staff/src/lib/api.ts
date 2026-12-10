@@ -105,6 +105,8 @@ export interface Finding {
   text: string;
   visibility: 'author' | 'internal';
   resolved: boolean;
+  /** Computed by the server: shared, blocking or major, and unresolved. The UI never works this out itself. */
+  blocksApproval: boolean;
   createdAt: string;
 }
 export interface SolveResult {
@@ -137,6 +139,18 @@ export interface Feedback {
     submittedAt: string;
     findings: Omit<Finding, 'visibility' | 'createdAt'>[];
   }[];
+}
+/** Whether the caller could approve a version now, and why not. Advisory: approving re-checks everything. */
+export interface ApprovalStatus {
+  versionId: string;
+  state: VersionState;
+  eligible: boolean;
+  /** Reason codes from the server's approval gate; empty when eligible. */
+  reasons: string[];
+  submittedReviews: number;
+  cleanReviews: number;
+  openBlockingFindings: number;
+  reviewsInProgress: number;
 }
 export interface VersionDetail {
   version: VersionSummary;
@@ -311,6 +325,17 @@ export class StaffApi {
   }
   submitReview(subjectId: string, id: string) {
     return this.post<MyReview>(`${this.review(subjectId, id)}/submit`);
+  }
+  approval(subjectId: string, id: string) {
+    return this.call<ApprovalStatus>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/approval`,
+    );
+  }
+  approve(subjectId: string, id: string, reason: string) {
+    return this.post<{ id: string; state: VersionState }>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/approve`,
+      { reason },
+    );
   }
   feedback(subjectId: string, id: string) {
     return this.call<Feedback>(

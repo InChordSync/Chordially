@@ -17,6 +17,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingRows } from '../../ui/States';
 import { VersionBadge, when } from '../../ui/VersionBadge';
+import { ApprovalPanel } from './ApprovalPanel';
 import { REVIEW_BADGE } from './ReviewQueue';
 
 const Html = ({ html }: { html: string }) => (
@@ -457,6 +458,9 @@ function Workspace({
                           {f.visibility === 'internal' ? 'Private note' : 'Shared with author'}
                         </span>
                         {f.resolved ? <span>Resolved</span> : null}
+                        {f.blocksApproval ? (
+                          <span className="badge err">Blocks approval</span>
+                        ) : null}
                       </div>
                       <p className="small">{f.text}</p>
                     </div>
@@ -487,12 +491,18 @@ function Workspace({
               done={mine.status === 'returned' || mine.status === 'complete'}
               title="Review submitted"
             />
-            <div className="gate">
-              <span className="mark" />
-              <b>Second approval</b>
-              <span className="badge">After review</span>
-            </div>
+            <Gate
+              done={['approved', 'published', 'withdrawn'].includes(mine.state)}
+              title="Approval"
+            />
           </div>
+
+          <ApprovalPanel
+            subjectId={subjectId}
+            versionId={versionId}
+            refreshKey={`${mine.status}/${mine.state}/${mine.findings.length}`}
+            onApproved={() => void refresh()}
+          />
 
           {open ? (
             <div className="stack">
@@ -513,7 +523,7 @@ function Workspace({
             <Icon name="info" />
             <p className="small t2">
               There is no AI approval path. Submitting a review does not approve or publish the
-              version.
+              version. Unresolved blocking and major findings you share hold approval.
             </p>
           </div>
         </section>

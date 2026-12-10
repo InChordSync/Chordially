@@ -5,6 +5,7 @@ import type {
   BlindSolveRecord,
   ContentStore,
   Environment,
+  EvidenceGuard,
   FindingPatch,
   FindingRecord,
   NoteRecord,
@@ -35,6 +36,22 @@ export class MemoryContentStore implements ContentStore {
     for (const e of entries) await this.audit(e);
   }
 
+  /**
+   * Runs a guard on copies of the version's evidence. Callers check and then write with no await in between, which is
+   * this store's equivalent of holding the version's lock.
+   */
+  private guard(versionId: string, guard?: EvidenceGuard) {
+    if (!guard) return;
+    const version = this.versions.get(versionId);
+    if (!version) throw new Error(`unknown version ${versionId}`);
+    guard({
+      version: { ...version },
+      reviews: this.reviews.filter((r) => r.versionId === versionId).map((r) => ({ ...r })),
+      findings: this.findings.filter((f) => f.versionId === versionId).map((f) => ({ ...f })),
+      solves: this.solves.filter((s) => s.versionId === versionId).map((s) => ({ ...s })),
+    });
+  }
+
   async createVersion(rec: VersionRecord, audit: NewAudit) {
     this.versions.set(rec.id, { ...rec });
     await this.audit(audit);
@@ -54,9 +71,12 @@ export class MemoryContentStore implements ContentStore {
     to: VersionState,
     patch: VersionPatch,
     change: Omit<ReleaseChange, 'pointers'> & { pointers?: PointerRecord[] },
+    guard?: EvidenceGuard,
   ) {
     const v = this.versions.get(id);
-    if (!v || v.state !== from) return false;
+    if (!v) return false;
+    this.guard(id, guard);
+    if (v.state !== from) return false;
     this.checkSequence(change.release);
     this.versions.set(id, { ...v, ...patch, state: to });
     this.commit({ ...change, pointers: change.pointers ?? [] });
@@ -99,8 +119,15 @@ export class MemoryContentStore implements ContentStore {
   async listReviews(versionId: string) {
     return this.reviews.filter((r) => r.versionId === versionId).map((r) => ({ ...r }));
   }
-  async submitReview(id: string, outcome: ReviewOutcome, at: Date, audit: NewAudit) {
+  async submitReview(
+    id: string,
+    outcome: ReviewOutcome,
+    at: Date,
+    audit: NewAudit,
+    guard?: EvidenceGuard,
+  ) {
     const r = this.reviews.find((x) => x.id === id);
+    if (r) this.guard(r.versionId, guard);
     if (!r || r.status !== 'in_progress') return false;
     r.status = 'submitted';
     r.outcome = outcome;
@@ -108,12 +135,20 @@ export class MemoryContentStore implements ContentStore {
     await this.audit(audit);
     return true;
   }
-  async addFinding(rec: FindingRecord, audit: NewAudit) {
+  async addFinding(rec: FindingRecord, audit: NewAudit, guard?: EvidenceGuard) {
+    this.guard(rec.versionId, guard);
     this.findings.push({ ...rec });
     await this.audit(audit);
   }
-  async updateFinding(id: string, patch: FindingPatch, at: Date, audit: NewAudit) {
+  async updateFinding(
+    id: string,
+    patch: FindingPatch,
+    at: Date,
+    audit: NewAudit,
+    guard?: EvidenceGuard,
+  ) {
     const f = this.findings.find((x) => x.id === id);
+    if (f) this.guard(f.versionId, guard);
     const review =
       f && this.reviews.find((r) => r.versionId === f.versionId && r.reviewerId === f.reviewerId);
     if (!f || !review || review.status !== 'in_progress') return false;

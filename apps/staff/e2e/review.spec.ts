@@ -118,6 +118,66 @@ test.describe('Studio blind review', () => {
     await rev.close();
   });
 
+  test('approval waits for a submitted review and is held by an open blocking finding', async ({
+    page,
+    browser,
+    staff,
+  }) => {
+    await signInUi(page, await staff('author'));
+    const blocked = await submitDraft(page, 'e2e: a draft with a blocking finding');
+    const clean = await submitDraft(page, 'e2e: a draft that passes review');
+
+    const rev = await browser.newContext();
+    const rp = await rev.newPage();
+    await rp.goto('/');
+    await signInUi(rp, await staff('reviewer'));
+
+    // Returned with a blocking finding: approval is not offered, and the panel says why.
+    await goInApp(rp, `/studio/review/mathematics/${blocked.versionId}`);
+    const approval = rp.getByRole('region', { name: 'Approval' });
+    await expect(approval).toContainText('No reviewer has submitted a review');
+    await rp.getByRole('button', { name: 'Start review' }).click();
+    await expect(rp.getByText('In progress', { exact: true }).first()).toBeVisible();
+    await answerAll(rp);
+    await rp.getByRole('button', { name: 'Submit my solve' }).click();
+    await expect(rp.getByText(/agreed with/)).toBeVisible();
+    await rp.getByRole('button', { name: 'Add', exact: true }).click();
+    await rp.getByLabel('Severity').selectOption('blocking');
+    await rp.getByLabel('What did you find?').fill('Question one has two defensible answers.');
+    await rp.getByRole('dialog').getByRole('button', { name: 'Save finding' }).click();
+    await expect(rp.getByRole('list', { name: 'Your findings' })).toContainText('Blocks approval');
+    await rp.getByRole('button', { name: 'Submit review' }).first().click();
+    await rp.getByRole('dialog').getByRole('button', { name: 'Submit review' }).click();
+    await expect(rp.getByText(/returned with findings/)).toBeVisible();
+    await expect(approval).toContainText('blocking or major findings that are not resolved');
+    await expect(approval.getByRole('button', { name: 'Approve version' })).toHaveCount(0);
+
+    // The author sees the finding marked as blocking.
+    await goInApp(page, blocked.path);
+    const feedback = page.getByRole('region', { name: 'Review feedback' });
+    await feedback.getByRole('button', { name: 'Refresh' }).click();
+    await expect(feedback).toContainText('1 finding blocks approval of this version');
+    await expect(feedback).toContainText('Blocks approval');
+
+    // A clean review makes the version approvable, and approval is recorded by the server.
+    await goInApp(rp, `/studio/review/mathematics/${clean.versionId}`);
+    await rp.getByRole('button', { name: 'Start review' }).click();
+    await expect(rp.getByText('In progress', { exact: true }).first()).toBeVisible();
+    await answerAll(rp);
+    await rp.getByRole('button', { name: 'Submit my solve' }).click();
+    await expect(rp.getByText(/agreed with/)).toBeVisible();
+    await rp.getByRole('button', { name: 'Submit review' }).first().click();
+    await rp.getByRole('dialog').getByRole('button', { name: 'Submit review' }).click();
+    await expect(rp.getByText(/complete, no blocking findings/)).toBeVisible();
+    await expect(approval).toContainText('Ready to approve');
+    await approval.getByRole('button', { name: 'Approve version' }).click();
+    await rp.getByLabel('Reason for approval').fill('e2e: clean review and solve');
+    await rp.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+    await expect(rp.getByText('Approved. It can now be published.')).toBeVisible();
+    await expect(approval).toContainText('approved');
+    await rev.close();
+  });
+
   test('an author cannot review their own version, even with the editor role', async ({
     page,
     staff,
