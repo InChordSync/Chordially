@@ -152,6 +152,8 @@ export interface PointerExpectation {
 /** One atomic change to releases and pointers, with the audit entries that describe it. */
 export interface ReleaseChange {
   release?: ReleaseRecord;
+  /** Further new releases in the same change, e.g. one fallback per environment when a withdrawal affects both. */
+  releases?: ReleaseRecord[];
   withdrawReleaseIds?: { ids: string[]; at: Date };
   pointers: PointerRecord[];
   audits: NewAudit[];
@@ -239,6 +241,12 @@ export interface ContentStore {
 }
 
 export class ReleaseConflict extends Error {}
+/** Every release a change creates. */
+export function createdReleases(
+  change: Pick<ReleaseChange, 'release' | 'releases'>,
+): ReleaseRecord[] {
+  return [...(change.release ? [change.release] : []), ...(change.releases ?? [])];
+}
 /** A pointer moved, or a release it would point at was withdrawn, after the caller read it. Nothing was changed. */
 export class PointerMoved extends Error {
   constructor(public readonly code: 'pointer_moved' | 'release_withdrawn') {

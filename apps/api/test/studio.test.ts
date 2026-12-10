@@ -612,9 +612,11 @@ describe('release-backed serving (SAD 12.7, 16.4, 16.13)', () => {
 
   it('withdrawing the live version falls back through a new release; clients never see withdrawn content', async () => {
     const t = await team();
+    // Production serves v1, then v2: falling back to v1 is going back to content production served.
     const v1 = await publishVersion('1.0.0', t);
+    expect((await promote(t, v1.releaseId)).status).toBe(204);
     const v2 = await publishVersion('1.1.0', t);
-    await promote(t, v1.releaseId).then(() => promote(t, v2.releaseId));
+    expect((await promote(t, v2.releaseId)).status).toBe(204);
     expect((await manifest()).body.packVersion).toBe('1.1.0');
     expect((await act(t.editor.token, v2.id, 'withdraw', 'wrong key found in QE3.4')).status).toBe(
       200,

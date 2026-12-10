@@ -63,6 +63,9 @@ interface Options {
   refuse?: { status: number; title: string } | 'network';
   publication?: Partial<PublicationStatus>;
   stagingAuthor?: string;
+  /** Where production starts, and which releases production has served (default: #1, which it serves). */
+  productionAt?: string;
+  served?: string[];
 }
 
 /**
@@ -78,10 +81,11 @@ function releaseServer(opts: Options = {}) {
     ver('v2', '1.1.0', 'published', opts.stagingAuthor ?? 'a'),
     ver('v3', '1.2.0', 'approved'),
   ];
+  const served = new Set(opts.served ?? ['r1']);
   const releases = [rel('r1', 'v1', 1), rel('r2', 'v2', 2)];
   const pointers: Record<'staging' | 'production', string | null> = {
     staging: 'r2',
-    production: 'r1',
+    production: opts.productionAt ?? 'r1',
   };
   let refuse = opts.refuse;
   const S = '/v1/studio/subjects/mathematics';
@@ -111,12 +115,14 @@ function releaseServer(opts: Options = {}) {
       }
       if (url.endsWith('/promote')) {
         pointers.production = body['releaseId'] as string;
+        served.add(pointers.production);
         return json(204, null);
       }
       if (url.endsWith('/rollback')) {
         const target = releases.find((r) => r.id === body['releaseId'])!;
         releases.push(rel(`r${next}`, target.versionId, next, { restoresReleaseId: target.id }));
         pointers[body['environment'] as 'staging' | 'production'] = `r${next}`;
+        if (body['environment'] === 'production') served.add(`r${next}`);
         return json(200, {
           environment: body['environment'],
           releaseId: `r${next}`,
@@ -135,7 +141,7 @@ function releaseServer(opts: Options = {}) {
     if (url === `${S}/releases`) {
       reads += 1;
       return json(200, {
-        releases,
+        releases: releases.map((r) => ({ ...r, servedInProduction: served.has(r.id) })),
         pointers: (['staging', 'production'] as const).map((environment) => ({
           unitId: UNIT,
           environment,
@@ -370,6 +376,35 @@ describe('Studio releases', () => {
       expectedReleaseId: 'r2',
     });
     await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Restores #1'));
+  });
+
+  it('never offers a release that only reached staging as a production rollback target', async () => {
+    // Production serves #2; #1 is older but was only ever on staging.
+    const { ui } = await open(editor, { productionAt: 'r2', served: ['r2'] });
+    await ui.click(
+      within(env('Production')).getByRole('button', { name: 'Roll back production…' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Roll back production' });
+    expect(within(dialog).queryAllByRole('radio')).toHaveLength(0);
+    expect(dialog).toHaveTextContent('no older live release that production has served');
+  });
+
+  it('explains a refusal of a release production never served', async () => {
+    const { ui } = await open(editor, {
+      refuse: { status: 409, title: 'not_served_in_production' },
+      productionAt: 'r2',
+      served: ['r1', 'r2'],
+    });
+    await ui.click(
+      within(env('Production')).getByRole('button', { name: 'Roll back production…' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Roll back production' });
+    await ui.type(within(dialog).getByLabelText('Reason'), 'regression in 1.1.0');
+    await ui.click(within(dialog).getByRole('checkbox'));
+    await ui.click(within(dialog).getByRole('button', { name: /^Create release #/ }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Production has never served that release',
+    );
   });
 
   it('withdraws a version after an explicit confirmation, and keeps its releases in the history', async () => {

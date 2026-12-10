@@ -686,7 +686,14 @@ export class LifecycleService {
 
   /**
    * Withdrawing a version retires every release of it. An environment that pointed at one falls back through a NEW
-   * release restoring the latest earlier live content, so release sequences never go backwards (SAD 12.7, 16.13).
+   * release, so release sequences never go backwards (SAD 12.7, 16.13). Each environment chooses its own fallback:
+   *
+   * - staging: the newest live release of another version;
+   * - production: the newest live release of another version that production itself has served (see
+   *   `servedInProduction`). Content that only ever reached staging is never put in front of learners this way; with
+   *   no such release, production is left empty.
+   *
+   * When both environments fall back to the same release they share one new release; otherwise each gets its own.
    */
   private async withdrawChange(
     v: VersionRecord,
@@ -698,36 +705,54 @@ export class LifecycleService {
   ): Promise<Parameters<ContentStore['transition']>[4]> {
     const retired = all.filter((r) => r.versionId === v.id && !r.withdrawnAt);
     const retiredIds = new Set(retired.map((r) => r.id));
-    const affected: PointerRecord[] = [];
+    const others = all.filter((r) => !r.withdrawnAt && r.versionId !== v.id);
     const expect = [];
+    const affected: PointerRecord[] = [];
     for (const env of ['staging', 'production'] as const) {
       const p = await this.store.getPointer(v.subjectId, v.unitId, env);
       expect.push(this.expected(v, env, p?.releaseId ?? null));
       if (p?.releaseId && retiredIds.has(p.releaseId)) affected.push(p);
     }
-    const target = all.filter((r) => !r.withdrawnAt && r.versionId !== v.id).at(-1);
-    const release =
-      affected.length > 0 && target
-        ? this.newRelease(
-            {
-              id: target.versionId,
-              subjectId: v.subjectId,
-              unitId: v.unitId,
-              contentHash: target.contentHash,
-            },
-            nextSeq,
-            target.id,
-            actorId,
-            now,
-          )
-        : undefined;
+    const served = affected.some((p) => p.environment === 'production')
+      ? await this.servedInProduction(v.subjectId, v.unitId)
+      : new Set<string>();
+    const fallbackFor: Record<Environment, ReleaseRecord | undefined> = {
+      staging: others.at(-1),
+      production: others.filter((r) => served.has(r.id)).at(-1),
+    };
+    // One new release per distinct fallback, numbered above every earlier release of the unit.
+    const created = new Map<string, ReleaseRecord>();
+    let seq = nextSeq;
+    for (const p of affected) {
+      const target = fallbackFor[p.environment];
+      if (!target || created.has(target.id)) continue;
+      created.set(
+        target.id,
+        this.newRelease(
+          {
+            id: target.versionId,
+            subjectId: v.subjectId,
+            unitId: v.unitId,
+            contentHash: target.contentHash,
+          },
+          seq++,
+          target.id,
+          actorId,
+          now,
+        ),
+      );
+    }
+    const to = (env: Environment) => {
+      const target = fallbackFor[env];
+      return target ? (created.get(target.id)?.id ?? null) : null;
+    };
     return {
-      ...(release ? { release } : {}),
+      ...(created.size ? { releases: [...created.values()] } : {}),
       ...(retired.length ? { withdrawReleaseIds: { ids: [...retiredIds], at: now } } : {}),
       expect,
-      ...(release && target ? { liveReleaseIds: [target.id] } : {}),
+      ...(created.size ? { liveReleaseIds: [...created.keys()] } : {}),
       pointers: affected.map((p) =>
-        this.pointer(v, p.environment, release?.id ?? null, actorId, now),
+        this.pointer(v, p.environment, to(p.environment), actorId, now),
       ),
       audits: [
         base,
@@ -737,7 +762,7 @@ export class LifecycleService {
             v,
             p.environment,
             p.releaseId,
-            release?.id ?? null,
+            to(p.environment),
             'withdraw',
             'withdraw',
           ),
@@ -746,13 +771,46 @@ export class LifecycleService {
     };
   }
 
+  /**
+   * The releases production has ever served for a unit: every `to` of its `content.pointer.moved` audit events. Each
+   * production pointer write (seed, promotion, rollback, withdrawal fallback) commits in the same transaction as that
+   * event, and audit events can be neither changed nor deleted (database triggers), so the set only ever grows and a
+   * release is in it only if production really pointed at it. A release sequence is never taken as evidence.
+   */
+  private async servedInProduction(subjectId: string, unitId: string): Promise<Set<string>> {
+    const served = new Set<string>();
+    const targetId = `${subjectId}/${unitId}/production`;
+    for (let beforeId: number | undefined; ;) {
+      const page = await this.audit.search({
+        action: 'content.pointer.moved',
+        targetType: 'content_pointer',
+        targetId,
+        limit: 500,
+        ...(beforeId !== undefined ? { beforeId } : {}),
+      });
+      for (const e of page) {
+        const to = (e.metadata as Record<string, unknown>)['to'];
+        if (typeof to === 'string') served.add(to);
+      }
+      if (page.length < 500) break;
+      beforeId = page[page.length - 1]!.id;
+    }
+    return served;
+  }
+
   async releases(subjectId: string) {
     const [releases, pointers] = await Promise.all([
       this.store.listReleases(subjectId),
       this.store.listPointers(subjectId),
     ]);
+    const served = new Map<string, Set<string>>();
+    for (const unitId of new Set(releases.map((r) => r.unitId)))
+      served.set(unitId, await this.servedInProduction(subjectId, unitId));
     return {
-      releases,
+      releases: releases.map((r) => ({
+        ...r,
+        servedInProduction: served.get(r.unitId)?.has(r.id) ?? false,
+      })),
       pointers,
       environments: { staging: true, production: this.productionAvailable },
     };
@@ -798,7 +856,8 @@ export class LifecycleService {
    * Rollback or roll-forward in one environment. Devices refuse a manifest whose sequence goes backwards, so this
    * creates a NEW release, numbered above every earlier one, that restores the chosen release's content.
    *
-   * In production a rollback only goes back to a release older than the live one, and never by the author of that
+   * In production a rollback only goes back to a release older than the live one that production has served, and
+   * never by the author of that
    * content: newer content reaches production by promotion from staging. `expectedReleaseId`, when given, is what the
    * caller saw live in that environment: if it has moved, nothing changes.
    */
@@ -827,6 +886,10 @@ export class LifecycleService {
     if (environment === 'production') {
       if (!current || target.sequence >= current.sequence)
         throw new ConflictException('not_older_than_production_use_promote');
+      // Going back means going back to something production served. A release that only ever reached staging goes
+      // to production by promotion, whatever its number.
+      if (!(await this.servedInProduction(subjectId, unitId)).has(target.id))
+        throw new ConflictException('not_served_in_production');
       const version = await this.store.getVersion(target.versionId);
       if (!version || version.authorId === actorId) throw new ForbiddenException('two_person_rule');
     }

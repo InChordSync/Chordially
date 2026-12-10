@@ -169,6 +169,8 @@ export interface ReleaseRecord {
   versionId: string;
   /** SHA-256 of the approved unit source the release serves. */
   contentHash?: string;
+  /** Whether production has ever served this release: only those are production rollback targets. */
+  servedInProduction?: boolean;
   sequence: number;
   createdAt: string;
   createdBy?: string;

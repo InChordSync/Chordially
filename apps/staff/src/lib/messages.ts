@@ -157,6 +157,8 @@ const RELEASE_REASON: Record<string, string> = {
     'Production already serves this release or a newer one. To go back, roll production back instead.',
   not_older_than_production_use_promote:
     'A rollback only goes back to an older release. Newer content reaches production by promotion from staging.',
+  not_served_in_production:
+    'Production has never served that release, so it cannot be rolled back to. It reaches production by promotion from staging.',
   already_live: 'That content is already live in this environment.',
   production_unavailable:
     'Production is not available on this deployment, so nothing can be promoted to it or rolled back there.',

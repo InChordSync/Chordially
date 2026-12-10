@@ -298,7 +298,8 @@ export function RollbackDialog({
         !r.withdrawnAt &&
         r.id !== current?.id &&
         !(current && r.contentHash === current.contentHash && r.versionId === current.versionId) &&
-        (environment === 'staging' || (current !== null && r.sequence < current.sequence)),
+        (environment === 'staging' ||
+          (current !== null && r.sequence < current.sequence && r.servedInProduction === true)),
     )
     .sort((a, b) => b.sequence - a.sequence);
   const [target, setTarget] = useState<string>(candidates[0]?.id ?? '');
@@ -310,7 +311,7 @@ export function RollbackDialog({
         <div className="stack">
           <p className="t2">
             {environment === 'production'
-              ? 'There is no older live release to go back to. Newer content reaches production by promotion from staging.'
+              ? 'There is no older live release that production has served to go back to. Other content reaches production by promotion from staging.'
               : 'There is no other live release to restore.'}
           </p>
           <div className="actions">
