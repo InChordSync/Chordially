@@ -2,6 +2,7 @@
 export type Route =
   | { name: 'dashboard' }
   | { name: 'progress' }
+  | { name: 'account' }
   | { name: 'learn' }
   | { name: 'unit'; unitId: string }
   | { name: 'lesson'; objectiveId: string }
@@ -20,6 +21,7 @@ export function parseRoute(hash: string): Route {
   const [a, b, c] = parts;
   if (!a) return { name: 'dashboard' };
   if (a === 'progress' && !b) return { name: 'progress' };
+  if (a === 'account' && !b) return { name: 'account' };
   if (a === 'learn') {
     if (!b) return { name: 'learn' };
     if (b === 'u' && c) return { name: 'unit', unitId: c };
@@ -41,6 +43,7 @@ export function parseRoute(hash: string): Route {
 export const href = {
   dashboard: () => '#/',
   progress: () => '#/progress',
+  account: () => '#/account',
   learn: () => '#/learn',
   unit: (unitId: string) => `#/learn/u/${encodeURIComponent(unitId)}`,
   lesson: (objectiveId: string) => `#/learn/${encodeURIComponent(objectiveId)}`,

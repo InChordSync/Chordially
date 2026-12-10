@@ -1,11 +1,13 @@
+import { href } from '../lib/route';
 import { useApp } from '../state';
 import { Icon } from '../ui/Icon';
 
 /** Offline, draft-content and unsynced-answer notices. These are the only places the sync state is explained. */
 export function StatusBar() {
-  const { online, pending, syncNow, pack } = useApp();
+  const { online, pending, syncNow, pack, auth } = useApp();
   const draft = pack?.manifest.status !== 'approved';
-  if (online && pending === 0 && !draft) return null;
+  const ended = auth.status === 'expired';
+  if (online && pending === 0 && !draft && !ended) return null;
   return (
     <div className="status-stack">
       {draft && (
@@ -18,6 +20,15 @@ export function StatusBar() {
         <p className="alert warn" role="status">
           <Icon name="wifioff" />
           <span>You are offline. You can keep working; answers sync when you reconnect.</span>
+        </p>
+      )}
+      {ended && (
+        <p className="alert warn" role="status">
+          <Icon name="lock" />
+          <span>Your session ended, so nothing is syncing. Your work is kept on this device.</span>
+          <a className="btn btn-sm" href={href.account()}>
+            Sign in again
+          </a>
         </p>
       )}
       {pending > 0 && (

@@ -4,13 +4,14 @@ import type { Route } from '../lib/route';
 import { Icon, LogoMark } from '../ui/Icon';
 import type { IconName } from '../ui/icon-paths';
 
-type NavId = 'dashboard' | 'learn' | 'practise' | 'exam' | 'progress';
+type NavId = 'dashboard' | 'learn' | 'practise' | 'exam' | 'progress' | 'account';
 const NAV: { id: NavId; label: string; icon: IconName; to: string }[] = [
   { id: 'dashboard', label: 'Home', icon: 'home', to: href.dashboard() },
   { id: 'learn', label: 'Learn', icon: 'learn', to: href.learn() },
   { id: 'practise', label: 'Practise', icon: 'practise', to: href.practise() },
   { id: 'exam', label: 'Exam prep', icon: 'exam', to: href.exam() },
-  { id: 'progress', label: 'Progress', icon: 'user', to: href.progress() },
+  { id: 'progress', label: 'Progress', icon: 'grid', to: href.progress() },
+  { id: 'account', label: 'Account', icon: 'user', to: href.account() },
 ];
 
 export const navOf = (r: Route): NavId | undefined =>
@@ -24,7 +25,9 @@ export const navOf = (r: Route): NavId | undefined =>
           ? 'exam'
           : r.name === 'progress'
             ? 'progress'
-            : undefined;
+            : r.name === 'account'
+              ? 'account'
+              : undefined;
 
 /**
  * The learner layout. Browsing screens get the sidebar (bottom bar on a phone); a task in progress (a lesson, a

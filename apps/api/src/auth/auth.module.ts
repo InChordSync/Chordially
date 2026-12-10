@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AuthGuard } from './auth.guard';
+import { AccountGuard, AuthGuard } from './auth.guard';
+import { AuthService } from './auth.service';
 import { TokenService } from './token.service';
 
-@Module({ providers: [TokenService, AuthGuard], exports: [TokenService, AuthGuard] })
+@Module({
+  providers: [TokenService, AuthService, AuthGuard, AccountGuard],
+  exports: [TokenService, AuthService, AuthGuard, AccountGuard],
+})
 export class AuthModule {}

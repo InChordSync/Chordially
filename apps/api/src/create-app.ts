@@ -46,8 +46,10 @@ export async function createApp(
   app.getHttpAdapter().get('/metrics', metricsHandler as never);
   app.enableCors({
     origin: config.CORS_ORIGINS,
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['content-type', 'authorization'],
+    // The refresh cookie travels only to the listed origins; with an empty list no cross-origin caller gets credentials.
+    credentials: true,
     maxAge: 600,
   });
   app.useGlobalFilters(new ProblemFilter());
