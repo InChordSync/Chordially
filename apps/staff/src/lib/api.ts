@@ -167,6 +167,10 @@ export interface ReleaseRecord {
   id: string;
   unitId: string;
   versionId: string;
+  /** SHA-256 of the approved unit source the release serves. */
+  contentHash?: string;
+  /** Whether production has ever served this release: only those are production rollback targets. */
+  servedInProduction?: boolean;
   sequence: number;
   createdAt: string;
   createdBy?: string;
@@ -174,11 +178,65 @@ export interface ReleaseRecord {
   /** Set on a rollback: the earlier release whose content this new release restores. */
   restoresReleaseId?: string | null;
 }
+export type Environment = 'staging' | 'production';
 export interface PointerRecord {
   unitId: string;
-  environment: 'staging' | 'production';
+  environment: Environment;
   releaseId: string | null;
   updatedAt: string;
+}
+/** Which environments this deployment can publish or promote to, as the server is configured. */
+export type Environments = Record<Environment, boolean>;
+export interface ReleasesState {
+  releases: ReleaseRecord[];
+  pointers: PointerRecord[];
+  environments?: Environments;
+}
+interface LiveRelease {
+  releaseId: string;
+  sequence: number;
+  versionId: string;
+  contentHash: string;
+}
+/** Whether the caller could publish a version now, and why not. Advisory: publishing re-checks everything. */
+export interface PublicationStatus {
+  versionId: string;
+  unitId: string;
+  label: string;
+  state: VersionState;
+  contentHash: string;
+  authorId: string;
+  approvedAt: string | null;
+  publishedAt: string | null;
+  eligible: boolean;
+  /** Reason codes from the server's publication gate; empty when eligible. */
+  reasons: string[];
+  validation: { ok: boolean };
+  /** What keeps the content from being ready for learners, in the server's words. */
+  readiness: string[];
+  submittedReviews: number;
+  cleanReviews: number;
+  openBlockingFindings: number;
+  releases: {
+    id: string;
+    sequence: number;
+    withdrawnAt: string | null;
+    restoresReleaseId: string | null;
+  }[];
+  staging: LiveRelease | null;
+  production: LiveRelease | null;
+  environments: Environments;
+}
+export type PointerCause = 'publish' | 'withdraw' | 'promote' | 'rollback';
+export interface PointerMove {
+  id: number;
+  at: string;
+  environment: Environment;
+  from: string | null;
+  to: string | null;
+  cause: PointerCause;
+  actorId: string | null;
+  reason: string | null;
 }
 
 export interface ConsoleStaff {
@@ -433,8 +491,61 @@ export class StaffApi {
     );
   }
   releases(subjectId: string) {
-    return this.call<{ releases: ReleaseRecord[]; pointers: PointerRecord[] }>(
+    return this.call<ReleasesState>(
       `/v1/studio/subjects/${encodeURIComponent(subjectId)}/releases`,
+    );
+  }
+  releaseHistory(subjectId: string, unitId: string) {
+    return this.call<{ unitId: string; moves: PointerMove[] }>(
+      `${this.subject(subjectId)}/releases/history?unitId=${encodeURIComponent(unitId)}`,
+    );
+  }
+  publication(subjectId: string, id: string) {
+    return this.call<PublicationStatus>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/publication`,
+    );
+  }
+  /** approved -> published: a new release on the staging pointer. The server re-runs every gate. */
+  publish(subjectId: string, id: string, reason: string) {
+    return this.post<{ id: string; state: VersionState; releaseId: string; sequence: number }>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/publish`,
+      { reason },
+    );
+  }
+  /** published -> withdrawn: its releases are retired and environments fall back through a new release. */
+  withdraw(subjectId: string, id: string, reason: string) {
+    return this.post<{ id: string; state: VersionState }>(
+      `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/withdraw`,
+      { reason },
+    );
+  }
+  /** Staging release to production. `expected` is what the caller saw live in production. */
+  promote(
+    subjectId: string,
+    unitId: string,
+    releaseId: string,
+    reason: string,
+    expected: string | null,
+  ) {
+    return this.post<void>(`${this.subject(subjectId)}/promote`, {
+      unitId,
+      releaseId,
+      reason,
+      expectedProductionReleaseId: expected,
+    });
+  }
+  /** A new release restoring earlier content in one environment. `expected` is what the caller saw live there. */
+  rollback(
+    subjectId: string,
+    unitId: string,
+    environment: Environment,
+    releaseId: string,
+    reason: string,
+    expected: string | null,
+  ) {
+    return this.post<{ environment: Environment; releaseId: string; sequence: number }>(
+      `${this.subject(subjectId)}/rollback`,
+      { unitId, environment, releaseId, reason, expectedReleaseId: expected },
     );
   }
 

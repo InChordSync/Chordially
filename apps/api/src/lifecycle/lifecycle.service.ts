@@ -14,7 +14,8 @@ import { AuditService } from '../audit/audit.service';
 import { canonical, sha256Hex } from '../common/canonical';
 import type { Clock } from '../common/clock';
 import { fromZod } from '../common/problem.filter';
-import { CLOCK, CONTENT_STORE } from '../common/tokens';
+import { CLOCK, CONFIG, CONTENT_STORE } from '../common/tokens';
+import type { AppConfig } from '../config/config';
 import {
   analyse,
   buildReleasePack,
@@ -23,7 +24,7 @@ import {
   readiness,
   withStatus,
 } from './analysis';
-import { ReleaseConflict } from './content.store';
+import { PointerMoved, ReleaseConflict } from './content.store';
 import type {
   BlindSolveRecord,
   ContentStore,
@@ -84,7 +85,17 @@ export class LifecycleService {
     @Inject(CONTENT_STORE) private readonly store: ContentStore,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** Whether a production deployment serves the production pointer: set by the operator, never by a request. */
+  private get productionAvailable() {
+    return this.config.CONTENT_PRODUCTION_RELEASES === 'enabled';
+  }
+  private requireEnvironment(environment: Environment) {
+    if (environment === 'production' && !this.productionAvailable)
+      throw new ConflictException('production_unavailable');
+  }
 
   private async load(subjectId: string, id: string): Promise<VersionRecord> {
     const v = await this.store.getVersion(id);
@@ -415,7 +426,7 @@ export class LifecycleService {
             sequence: 1,
           }),
           ...pointers.map((p) =>
-            this.moved(author, rec, p.environment, null, rel.id, 'seed fixture'),
+            this.moved(author, rec, p.environment, null, rel.id, 'seed fixture', 'publish'),
           ),
         ],
       },
@@ -568,17 +579,28 @@ export class LifecycleService {
     }
     let change: Parameters<ContentStore['transition']>[4] = { audits: [base] };
     let releaseId: string | undefined;
+    let sequence: number | undefined;
     if (action === 'publish') {
       // One transaction: the state change, the release, the staging pointer and their audit entries.
       const rel = this.newRelease(v, nextSeq, null, actorId, now);
       releaseId = rel.id;
+      sequence = rel.sequence;
       const before = await this.store.getPointer(subjectId, v.unitId, 'staging');
       change = {
         release: rel,
         pointers: [this.pointer(v, 'staging', rel.id, actorId, now)],
+        expect: [this.expected(v, 'staging', before?.releaseId ?? null)],
         audits: [
           { ...base, metadata: { ...base.metadata, releaseId: rel.id, sequence: rel.sequence } },
-          this.moved(actorId, v, 'staging', before?.releaseId ?? null, rel.id, 'publish'),
+          this.moved(
+            actorId,
+            v,
+            'staging',
+            before?.releaseId ?? null,
+            rel.id,
+            'publish',
+            'publish',
+          ),
         ],
       };
     } else if (action === 'withdraw') {
@@ -591,9 +613,10 @@ export class LifecycleService {
       if (e instanceof GateRefusal)
         await this.refuse(subjectId, actorId, id, action, reason, e.violations, e.evidence);
       if (e instanceof ReleaseConflict) throw new ConflictException('release_sequence_taken_retry');
+      if (e instanceof PointerMoved) throw new ConflictException(e.code);
       throw e;
     }
-    return { id, state: to, ...(releaseId ? { releaseId } : {}) };
+    return { id, state: to, ...(releaseId ? { releaseId, sequence } : {}) };
   }
 
   private newRelease(
@@ -634,6 +657,14 @@ export class LifecycleService {
     };
   }
 
+  private expected(
+    v: { subjectId: string; unitId: string },
+    environment: Environment,
+    releaseId: string | null,
+  ) {
+    return { subjectId: v.subjectId, unitId: v.unitId, environment, releaseId };
+  }
+
   private moved(
     actorId: string,
     v: { subjectId: string; unitId: string },
@@ -641,6 +672,7 @@ export class LifecycleService {
     from: string | null,
     to: string | null,
     reason: string,
+    cause: PointerCause,
   ): NewAudit {
     return this.entry(
       actorId,
@@ -648,17 +680,20 @@ export class LifecycleService {
       'content_pointer',
       `${v.subjectId}/${v.unitId}/${environment}`,
       reason,
-      {
-        environment,
-        from,
-        to,
-      },
+      { subjectId: v.subjectId, unitId: v.unitId, environment, from, to, cause },
     );
   }
 
   /**
    * Withdrawing a version retires every release of it. An environment that pointed at one falls back through a NEW
-   * release restoring the latest earlier live content, so release sequences never go backwards (SAD 12.7, 16.13).
+   * release, so release sequences never go backwards (SAD 12.7, 16.13). Each environment chooses its own fallback:
+   *
+   * - staging: the newest live release of another version;
+   * - production: the newest live release of another version that production itself has served (see
+   *   `servedInProduction`). Content that only ever reached staging is never put in front of learners this way; with
+   *   no such release, production is left empty.
+   *
+   * When both environments fall back to the same release they share one new release; otherwise each gets its own.
    */
   private async withdrawChange(
     v: VersionRecord,
@@ -670,40 +705,97 @@ export class LifecycleService {
   ): Promise<Parameters<ContentStore['transition']>[4]> {
     const retired = all.filter((r) => r.versionId === v.id && !r.withdrawnAt);
     const retiredIds = new Set(retired.map((r) => r.id));
+    const others = all.filter((r) => !r.withdrawnAt && r.versionId !== v.id);
+    const expect = [];
     const affected: PointerRecord[] = [];
     for (const env of ['staging', 'production'] as const) {
       const p = await this.store.getPointer(v.subjectId, v.unitId, env);
+      expect.push(this.expected(v, env, p?.releaseId ?? null));
       if (p?.releaseId && retiredIds.has(p.releaseId)) affected.push(p);
     }
-    const target = all.filter((r) => !r.withdrawnAt && r.versionId !== v.id).at(-1);
-    const release =
-      affected.length > 0 && target
-        ? this.newRelease(
-            {
-              id: target.versionId,
-              subjectId: v.subjectId,
-              unitId: v.unitId,
-              contentHash: target.contentHash,
-            },
-            nextSeq,
-            target.id,
-            actorId,
-            now,
-          )
-        : undefined;
+    const served = affected.some((p) => p.environment === 'production')
+      ? await this.servedInProduction(v.subjectId, v.unitId)
+      : new Set<string>();
+    const fallbackFor: Record<Environment, ReleaseRecord | undefined> = {
+      staging: others.at(-1),
+      production: others.filter((r) => served.has(r.id)).at(-1),
+    };
+    // One new release per distinct fallback, numbered above every earlier release of the unit.
+    const created = new Map<string, ReleaseRecord>();
+    let seq = nextSeq;
+    for (const p of affected) {
+      const target = fallbackFor[p.environment];
+      if (!target || created.has(target.id)) continue;
+      created.set(
+        target.id,
+        this.newRelease(
+          {
+            id: target.versionId,
+            subjectId: v.subjectId,
+            unitId: v.unitId,
+            contentHash: target.contentHash,
+          },
+          seq++,
+          target.id,
+          actorId,
+          now,
+        ),
+      );
+    }
+    const to = (env: Environment) => {
+      const target = fallbackFor[env];
+      return target ? (created.get(target.id)?.id ?? null) : null;
+    };
     return {
-      ...(release ? { release } : {}),
+      ...(created.size ? { releases: [...created.values()] } : {}),
       ...(retired.length ? { withdrawReleaseIds: { ids: [...retiredIds], at: now } } : {}),
+      expect,
+      ...(created.size ? { liveReleaseIds: [...created.keys()] } : {}),
       pointers: affected.map((p) =>
-        this.pointer(v, p.environment, release?.id ?? null, actorId, now),
+        this.pointer(v, p.environment, to(p.environment), actorId, now),
       ),
       audits: [
         base,
         ...affected.map((p) =>
-          this.moved(actorId, v, p.environment, p.releaseId, release?.id ?? null, 'withdraw'),
+          this.moved(
+            actorId,
+            v,
+            p.environment,
+            p.releaseId,
+            to(p.environment),
+            'withdraw',
+            'withdraw',
+          ),
         ),
       ],
     };
+  }
+
+  /**
+   * The releases production has ever served for a unit: every `to` of its `content.pointer.moved` audit events. Each
+   * production pointer write (seed, promotion, rollback, withdrawal fallback) commits in the same transaction as that
+   * event, and audit events can be neither changed nor deleted (database triggers), so the set only ever grows and a
+   * release is in it only if production really pointed at it. A release sequence is never taken as evidence.
+   */
+  private async servedInProduction(subjectId: string, unitId: string): Promise<Set<string>> {
+    const served = new Set<string>();
+    const targetId = `${subjectId}/${unitId}/production`;
+    for (let beforeId: number | undefined; ;) {
+      const page = await this.audit.search({
+        action: 'content.pointer.moved',
+        targetType: 'content_pointer',
+        targetId,
+        limit: 500,
+        ...(beforeId !== undefined ? { beforeId } : {}),
+      });
+      for (const e of page) {
+        const to = (e.metadata as Record<string, unknown>)['to'];
+        if (typeof to === 'string') served.add(to);
+      }
+      if (page.length < 500) break;
+      beforeId = page[page.length - 1]!.id;
+    }
+    return served;
   }
 
   async releases(subjectId: string) {
@@ -711,34 +803,63 @@ export class LifecycleService {
       this.store.listReleases(subjectId),
       this.store.listPointers(subjectId),
     ]);
-    return { releases, pointers };
+    const served = new Map<string, Set<string>>();
+    for (const unitId of new Set(releases.map((r) => r.unitId)))
+      served.set(unitId, await this.servedInProduction(subjectId, unitId));
+    return {
+      releases: releases.map((r) => ({
+        ...r,
+        servedInProduction: served.get(r.unitId)?.has(r.id) ?? false,
+      })),
+      pointers,
+      environments: { staging: true, production: this.productionAvailable },
+    };
   }
 
-  /** Staging to production. Promotion only moves forward; going back is a rollback. */
+  /**
+   * Staging to production. Promotion only moves forward; going back is a rollback. The author of the release's content
+   * never promotes it (the two-person rule that keeps them from publishing it also keeps them from making it public).
+   * `expectedProductionReleaseId`, when given, is what the caller saw in production: if it has moved, nothing changes.
+   */
   async promote(
     subjectId: string,
     actorId: string,
     unitId: string,
     releaseId: string,
     reason: string,
+    expectedProductionReleaseId?: string | null,
   ) {
+    this.requireEnvironment('production');
     const rel = await this.liveRelease(subjectId, unitId, releaseId);
     const staging = await this.store.getPointer(subjectId, unitId, 'staging');
     if (staging?.releaseId !== rel.id) throw new ConflictException('release_not_on_staging');
+    const version = await this.store.getVersion(rel.versionId);
+    if (!version || version.authorId === actorId) throw new ForbiddenException('two_person_rule');
     const prod = await this.store.getPointer(subjectId, unitId, 'production');
-    const current = prod?.releaseId ? await this.store.getRelease(prod.releaseId) : undefined;
+    const live = prod?.releaseId ?? null;
+    if (expectedProductionReleaseId !== undefined && expectedProductionReleaseId !== live)
+      throw new ConflictException('pointer_moved');
+    const current = live ? await this.store.getRelease(live) : undefined;
     if (current && rel.sequence <= current.sequence)
       throw new ConflictException('not_newer_than_production_use_rollback');
     const now = this.clock.now();
     await this.apply({
       pointers: [this.pointer(rel, 'production', rel.id, actorId, now)],
-      audits: [this.moved(actorId, rel, 'production', prod?.releaseId ?? null, rel.id, reason)],
+      expect: [this.expected(rel, 'staging', rel.id), this.expected(rel, 'production', live)],
+      liveReleaseIds: [rel.id],
+      audits: [this.moved(actorId, rel, 'production', live, rel.id, reason, 'promote')],
     });
+    return { environment: 'production' as const, releaseId: rel.id, sequence: rel.sequence };
   }
 
   /**
    * Rollback or roll-forward in one environment. Devices refuse a manifest whose sequence goes backwards, so this
    * creates a NEW release, numbered above every earlier one, that restores the chosen release's content.
+   *
+   * In production a rollback only goes back to a release older than the live one that production has served, and
+   * never by the author of that
+   * content: newer content reaches production by promotion from staging. `expectedReleaseId`, when given, is what the
+   * caller saw live in that environment: if it has moved, nothing changes.
    */
   async rollback(
     subjectId: string,
@@ -747,16 +868,31 @@ export class LifecycleService {
     environment: Environment,
     targetId: string,
     reason: string,
+    expectedReleaseId?: string | null,
   ) {
+    this.requireEnvironment(environment);
     const target = await this.liveRelease(subjectId, unitId, targetId);
     const pointer = await this.store.getPointer(subjectId, unitId, environment);
-    const current = pointer?.releaseId ? await this.store.getRelease(pointer.releaseId) : undefined;
+    const live = pointer?.releaseId ?? null;
+    if (expectedReleaseId !== undefined && expectedReleaseId !== live)
+      throw new ConflictException('pointer_moved');
+    const current = live ? await this.store.getRelease(live) : undefined;
     if (
       current &&
       current.contentHash === target.contentHash &&
       current.versionId === target.versionId
     )
       throw new ConflictException('already_live');
+    if (environment === 'production') {
+      if (!current || target.sequence >= current.sequence)
+        throw new ConflictException('not_older_than_production_use_promote');
+      // Going back means going back to something production served. A release that only ever reached staging goes
+      // to production by promotion, whatever its number.
+      if (!(await this.servedInProduction(subjectId, unitId)).has(target.id))
+        throw new ConflictException('not_served_in_production');
+      const version = await this.store.getVersion(target.versionId);
+      if (!version || version.authorId === actorId) throw new ForbiddenException('two_person_rule');
+    }
     const all = (await this.store.listReleases(subjectId)).filter((r) => r.unitId === unitId);
     const now = this.clock.now();
     const rel = this.newRelease(
@@ -769,16 +905,122 @@ export class LifecycleService {
     await this.apply({
       release: rel,
       pointers: [this.pointer(rel, environment, rel.id, actorId, now)],
+      expect: [this.expected(rel, environment, live)],
+      liveReleaseIds: [target.id],
       audits: [
         this.entry(actorId, 'content.release.restored', 'content_release', rel.id, reason, {
+          subjectId,
+          unitId,
           restores: target.id,
           sequence: rel.sequence,
           environment,
         }),
-        this.moved(actorId, rel, environment, pointer?.releaseId ?? null, rel.id, reason),
+        this.moved(actorId, rel, environment, live, rel.id, reason, 'rollback'),
       ],
     });
-    return { releaseId: rel.id, sequence: rel.sequence };
+    return { environment, releaseId: rel.id, sequence: rel.sequence };
+  }
+
+  /**
+   * Whether the caller could publish a version now, and why not: reason codes from the same gate publish runs, the
+   * readiness problems behind `not_ready_for_learners`, the review counts, and where its releases are live. No
+   * reviewer identity, finding text or private note. Advisory only: publish re-checks everything under the lock.
+   */
+  async publication(subjectId: string, actorId: string, id: string) {
+    const v = await this.load(subjectId, id);
+    const e = await this.evidence(v);
+    const [releases, pointers] = await Promise.all([
+      this.store.listReleases(subjectId),
+      this.store.listPointers(subjectId),
+    ]);
+    const unit = pointers.filter((p) => p.unitId === v.unitId);
+    const live = (env: Environment) => {
+      const p = unit.find((x) => x.environment === env);
+      const r = p?.releaseId ? releases.find((x) => x.id === p.releaseId) : undefined;
+      return r
+        ? {
+            releaseId: r.id,
+            sequence: r.sequence,
+            versionId: r.versionId,
+            contentHash: r.contentHash,
+          }
+        : null;
+    };
+    const reasons = this.violations('publish', actorId, e);
+    return {
+      versionId: v.id,
+      unitId: v.unitId,
+      label: v.label,
+      state: v.state,
+      contentHash: v.contentHash,
+      authorId: v.authorId,
+      approvedAt: v.decidedAt,
+      publishedAt: v.publishedAt,
+      eligible: reasons.length === 0,
+      reasons,
+      validation: { ok: this.revalidates(v.source) },
+      readiness: readiness(v.source),
+      ...reviewFacts(e),
+      releases: releases
+        .filter((r) => r.versionId === v.id)
+        .map((r) => ({
+          id: r.id,
+          sequence: r.sequence,
+          withdrawnAt: r.withdrawnAt,
+          restoresReleaseId: r.restoresReleaseId,
+        })),
+      staging: live('staging'),
+      production: live('production'),
+      environments: { staging: true, production: this.productionAvailable },
+    };
+  }
+
+  /**
+   * Every pointer move of one unit, newest first, from the append-only audit log: who moved which environment from
+   * which release to which, why, and by what kind of action. Older entries without a recorded cause are inferred.
+   */
+  async history(subjectId: string, unitId: string) {
+    const events = (
+      await Promise.all(
+        (['staging', 'production'] as const).map((env) =>
+          this.audit.search({
+            action: 'content.pointer.moved',
+            targetType: 'content_pointer',
+            targetId: `${subjectId}/${unitId}/${env}`,
+            limit: 200,
+          }),
+        ),
+      )
+    ).flat();
+    const releases = await this.store.listReleases(subjectId);
+    const restores = (id: unknown) =>
+      typeof id === 'string' && !!releases.find((r) => r.id === id)?.restoresReleaseId;
+    return {
+      unitId,
+      moves: events
+        .sort((a, b) => b.id - a.id)
+        .map((a) => {
+          const m = a.metadata as Record<string, unknown>;
+          const cause: PointerCause =
+            typeof m['cause'] === 'string'
+              ? (m['cause'] as PointerCause)
+              : a.reason === 'publish' || a.reason === 'withdraw'
+                ? a.reason
+                : restores(m['to'])
+                  ? 'rollback'
+                  : 'promote';
+          return {
+            id: a.id,
+            at: a.at,
+            environment: m['environment'] as Environment,
+            from: (m['from'] as string | null) ?? null,
+            to: (m['to'] as string | null) ?? null,
+            cause,
+            actorId: a.actorId,
+            reason: cause === 'publish' || cause === 'withdraw' ? null : a.reason,
+          };
+        }),
+    };
   }
 
   private async liveRelease(subjectId: string, unitId: string, id: string) {
@@ -794,7 +1036,10 @@ export class LifecycleService {
       await this.store.applyReleaseChange(c);
     } catch (e) {
       if (e instanceof ReleaseConflict) throw new ConflictException('release_sequence_taken_retry');
+      if (e instanceof PointerMoved) throw new ConflictException(e.code);
       throw e;
     }
   }
 }
+
+type PointerCause = 'publish' | 'withdraw' | 'promote' | 'rollback';

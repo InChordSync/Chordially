@@ -1,6 +1,6 @@
 import type { NewAudit } from '../platform/platform.store';
 import type { VersionState } from './rules';
-import { ReleaseConflict } from './content.store';
+import { ReleaseConflict, createdReleases, unmetExpectation } from './content.store';
 import type {
   BlindSolveRecord,
   ContentStore,
@@ -77,7 +77,8 @@ export class MemoryContentStore implements ContentStore {
     if (!v) return false;
     this.guard(id, guard);
     if (v.state !== from) return false;
-    this.checkSequence(change.release);
+    this.checkSequence(change);
+    this.checkExpectations(change);
     this.versions.set(id, { ...v, ...patch, state: to });
     this.commit({ ...change, pointers: change.pointers ?? [] });
     await this.audits(change.audits);
@@ -175,17 +176,18 @@ export class MemoryContentStore implements ContentStore {
     return [...this.pointers.values()].filter((p) => p.subjectId === subjectId);
   }
 
-  private checkSequence(r?: ReleaseRecord) {
-    if (
-      r &&
-      [...this.releases.values()].some(
-        (x) => x.subjectId === r.subjectId && x.unitId === r.unitId && x.sequence === r.sequence,
+  private checkSequence(change: Pick<ReleaseChange, 'release' | 'releases'>) {
+    const created = createdReleases(change);
+    for (const r of created)
+      if (
+        [...this.releases.values(), ...created.filter((c) => c !== r)].some(
+          (x) => x.subjectId === r.subjectId && x.unitId === r.unitId && x.sequence === r.sequence,
+        )
       )
-    )
-      throw new ReleaseConflict('release sequence already taken');
+        throw new ReleaseConflict('release sequence already taken');
   }
   private commit(change: ReleaseChange) {
-    if (change.release) this.releases.set(change.release.id, { ...change.release });
+    for (const r of createdReleases(change)) this.releases.set(r.id, { ...r });
     for (const id of change.withdrawReleaseIds?.ids ?? []) {
       const r = this.releases.get(id);
       if (r) this.releases.set(id, { ...r, withdrawnAt: change.withdrawReleaseIds?.at ?? null });
@@ -193,8 +195,17 @@ export class MemoryContentStore implements ContentStore {
     for (const p of change.pointers)
       this.pointers.set(`${p.subjectId}/${p.unitId}/${p.environment}`, { ...p });
   }
+  private checkExpectations(change: Pick<ReleaseChange, 'expect' | 'liveReleaseIds'>) {
+    const unmet = unmetExpectation(
+      change,
+      (e) => this.pointers.get(`${e.subjectId}/${e.unitId}/${e.environment}`)?.releaseId ?? null,
+      (id) => !this.releases.get(id) || this.releases.get(id)?.withdrawnAt != null,
+    );
+    if (unmet) throw unmet;
+  }
   async applyReleaseChange(change: ReleaseChange) {
-    this.checkSequence(change.release);
+    this.checkSequence(change);
+    this.checkExpectations(change);
     this.commit(change);
     await this.audits(change.audits);
   }

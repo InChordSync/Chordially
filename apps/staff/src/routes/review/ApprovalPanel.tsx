@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import type { ApprovalStatus, VersionState } from '../../lib/api';
 import { approvalReasons, studioMessage } from '../../lib/messages';
@@ -63,7 +64,8 @@ export function ApprovalPanel({
       <div className="card-body stack">
         {approved ? (
           <div className="alert ok" role="status">
-            Approved. It can now be published.
+            <span>Approved. It can now be published.</span>{' '}
+            <Link to="/studio/releases">Open Releases</Link>
           </div>
         ) : null}
         {refusal ? (

@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import type { NewAudit } from '../platform/platform.store';
 import type { VersionState } from './rules';
-import { ReleaseConflict } from './content.store';
+import { ReleaseConflict, createdReleases, unmetExpectation } from './content.store';
 import type {
   BlindSolveRecord,
   ContentStore,
@@ -112,7 +112,43 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
   }
 
   private async writeChange(tx: Prisma.TransactionClient, change: ReleaseChange) {
-    if (change.release) await tx.contentRelease.create({ data: change.release });
+    // One lock per unit for the rest of the transaction: every change to a unit's releases and pointers queues here, so
+    // the expectations below see every change that committed first, and nothing can move a pointer before this commits.
+    const units = new Set(
+      [...createdReleases(change), ...change.pointers, ...(change.expect ?? [])].map(
+        (x) => `${x.subjectId}/${x.unitId}`,
+      ),
+    );
+    for (const unit of [...units].sort())
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`release:${unit}`}))`;
+    if (change.expect?.length || change.liveReleaseIds?.length) {
+      const pointers = await tx.contentPointer.findMany({
+        where: {
+          OR: (change.expect ?? []).map((e) => ({
+            subjectId: e.subjectId,
+            unitId: e.unitId,
+            environment: e.environment,
+          })),
+        },
+      });
+      const live = await tx.contentRelease.findMany({
+        where: { id: { in: change.liveReleaseIds ?? [] } },
+        select: { id: true, withdrawnAt: true },
+      });
+      const unmet = unmetExpectation(
+        change,
+        (e) =>
+          pointers.find(
+            (p) =>
+              p.subjectId === e.subjectId &&
+              p.unitId === e.unitId &&
+              p.environment === e.environment,
+          )?.releaseId ?? null,
+        (id) => live.find((r) => r.id === id)?.withdrawnAt !== null,
+      );
+      if (unmet) throw unmet;
+    }
+    for (const r of createdReleases(change)) await tx.contentRelease.create({ data: r });
     if (change.withdrawReleaseIds?.ids.length)
       await tx.contentRelease.updateMany({
         where: { id: { in: change.withdrawReleaseIds.ids } },

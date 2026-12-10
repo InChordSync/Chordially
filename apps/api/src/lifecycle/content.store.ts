@@ -141,12 +141,28 @@ export interface PointerRecord {
   updatedBy: string;
 }
 
+/** A pointer as the caller last saw it: the change commits only if it still points there. */
+export interface PointerExpectation {
+  subjectId: string;
+  unitId: string;
+  environment: Environment;
+  releaseId: string | null;
+}
+
 /** One atomic change to releases and pointers, with the audit entries that describe it. */
 export interface ReleaseChange {
   release?: ReleaseRecord;
+  /** Further new releases in the same change, e.g. one fallback per environment when a withdrawal affects both. */
+  releases?: ReleaseRecord[];
   withdrawReleaseIds?: { ids: string[]; at: Date };
   pointers: PointerRecord[];
   audits: NewAudit[];
+  /**
+   * Checked inside the transaction, after every other change to the unit's releases has committed or queued behind
+   * it: a pointer that moved since it was read, or a release that was withdrawn, refuses the whole change.
+   */
+  expect?: PointerExpectation[];
+  liveReleaseIds?: string[];
 }
 
 /**
@@ -225,3 +241,28 @@ export interface ContentStore {
 }
 
 export class ReleaseConflict extends Error {}
+/** Every release a change creates. */
+export function createdReleases(
+  change: Pick<ReleaseChange, 'release' | 'releases'>,
+): ReleaseRecord[] {
+  return [...(change.release ? [change.release] : []), ...(change.releases ?? [])];
+}
+/** A pointer moved, or a release it would point at was withdrawn, after the caller read it. Nothing was changed. */
+export class PointerMoved extends Error {
+  constructor(public readonly code: 'pointer_moved' | 'release_withdrawn') {
+    super(code);
+  }
+}
+
+/** The checks of a change's expectations, shared by both stores. */
+export function unmetExpectation(
+  change: Pick<ReleaseChange, 'expect' | 'liveReleaseIds'>,
+  pointerOf: (e: PointerExpectation) => string | null,
+  withdrawn: (releaseId: string) => boolean,
+): PointerMoved | undefined {
+  for (const e of change.expect ?? [])
+    if (pointerOf(e) !== e.releaseId) return new PointerMoved('pointer_moved');
+  for (const id of change.liveReleaseIds ?? [])
+    if (withdrawn(id)) return new PointerMoved('release_withdrawn');
+  return undefined;
+}

@@ -249,11 +249,15 @@ test.describe('Studio blind review', () => {
       page.getByRole('heading', { name: 'You cannot review your own version' }),
     ).toBeVisible();
     await expect(page.getByTestId('blind-item')).toHaveCount(0);
-    // Their own queue never lists it.
+    // Their own queue never lists it. Other people's versions may be waiting (earlier tests share the API), so the
+    // queue is read once it has loaded, and checked for this version in particular.
     await goInApp(page, '/studio/review');
     await expect(
-      page.getByRole('list', { name: 'Review queue' }).getByRole('link', { name: /Start review/ }),
-    ).toHaveCount(0);
+      page
+        .getByRole('list', { name: 'Review queue' })
+        .or(page.getByRole('heading', { name: 'Nothing is waiting for review' })),
+    ).toBeVisible();
+    await expect(page.locator(`a[href$="/${versionId}"]`)).toHaveCount(0);
   });
 
   test('an author-role user is refused the review screens', async ({ page, staff }) => {

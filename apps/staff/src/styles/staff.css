@@ -487,6 +487,20 @@ a.row-item:hover {
 .timeline {
   display: grid;
 }
+.facts {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--s-3);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .ev {
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) auto;

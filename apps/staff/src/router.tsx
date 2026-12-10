@@ -5,7 +5,7 @@ import { AuthoringHome } from './routes/authoring/AuthoringHome';
 import { VersionWorkspace } from './routes/authoring/VersionWorkspace';
 import { ReviewQueue } from './routes/review/ReviewQueue';
 import { ReviewWorkspace } from './routes/review/ReviewWorkspace';
-import { ComingSoon } from './routes/ComingSoon';
+import { Releases } from './routes/releases/Releases';
 import { subjectName } from './lib/unit';
 import { AuditLog } from './routes/console/AuditLog';
 import { ConsoleOverview } from './routes/console/ConsoleOverview';
@@ -74,16 +74,7 @@ export const routes: RouteObject[] = [
                   {
                     path: 'releases',
                     handle: { crumb: 'Releases' },
-                    children: [
-                      {
-                        index: true,
-                        element: (
-                          <ComingSoon title="Releases" icon="rocket">
-                            Release history, promotion and rollback arrive in a later increment.
-                          </ComingSoon>
-                        ),
-                      },
-                    ],
+                    children: [{ index: true, element: <Releases /> }],
                   },
                 ],
               },

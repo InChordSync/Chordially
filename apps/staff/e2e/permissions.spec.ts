@@ -1,4 +1,5 @@
 import { expect, goInApp, signInUi, test } from './fixtures';
+import { API } from './api';
 
 test.describe('permission-aware navigation and routes', () => {
   test('an author sees authoring but neither Review nor Console, and is refused by URL', async ({
@@ -61,10 +62,16 @@ test.describe('permission-aware navigation and routes', () => {
 });
 
 test.describe('Studio dashboard', () => {
-  test('shows the seeded unit through the live API', async ({ page, staff }) => {
+  test('shows the seeded unit through the live API', async ({ page, staff, request }) => {
+    // Other specs publish, promote and roll back, so the live release is read from the API rather than assumed.
+    const manifest = await request.get(
+      `${API}/v1/content/mathematics/mathematics.quadratic-equations/manifest`,
+    );
+    expect(manifest.status()).toBe(200);
+    const live = ((await manifest.json()) as { release: { sequence: number } }).release.sequence;
     await signInUi(page, await staff('editor'));
     await expect(page.getByLabel('Versions by state')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What is live' })).toBeVisible();
-    await expect(page.getByText(/Release #1/).first()).toBeVisible();
+    await expect(page.getByText(new RegExp(`Release #${live}\\b`)).first()).toBeVisible();
   });
 });

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import type { PointerRecord, ReleaseRecord, VersionSummary } from '../../lib/api';
 import { describeError } from '../../lib/messages';
@@ -11,7 +12,7 @@ import { when } from './ReasonDialog';
 
 /**
  * Content versions and releases, for operations: what is live where, which releases were withdrawn, and which are
- * rollbacks. Read-only here; promotion, rollback and withdrawal stay in Studio with the publish permission.
+ * rollbacks. Read-only here; publication, promotion, rollback and withdrawal are done in Studio Releases.
  */
 export function ContentReleases() {
   const { api, state } = useAuth();
@@ -28,6 +29,10 @@ export function ContentReleases() {
           <h1>Content releases</h1>
           <p className="t2">
             {subjectName(subject)} · versions, releases, withdrawals and rollbacks
+          </p>
+          <p className="small t3">
+            Read-only. Publish, promote, withdraw and roll back in{' '}
+            <Link to="/studio/releases">Studio Releases</Link>.
           </p>
         </div>
       </div>
