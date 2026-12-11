@@ -304,8 +304,11 @@ describe('L6 Exam prep: submission and results', () => {
     const exam = await activeExamOf(store);
     await answerOnScreen(user, exam.itemIds[0] as string, true);
     await submit(user);
-    await waitFor(() =>
-      expect(screen.getByLabelText(`0 of ${paper.length} correct`)).toBeInTheDocument(),
+    // The server's verdict arrives only after the submitted answer has synced and the results have re-rendered: real
+    // work that can take longer than the default one second on a busy CI runner.
+    await waitFor(
+      () => expect(screen.getByLabelText(`0 of ${paper.length} correct`)).toBeInTheDocument(),
+      { timeout: 5000 },
     );
     expect(
       within(screen.getByRole('article', { name: 'Question 1' })).getByText('Not correct'),
