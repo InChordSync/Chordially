@@ -23,3 +23,4 @@ release-*.sha256
 deploy/production/api.env
 deploy/production/secrets/
 deploy/production/deploy-history.log
+deploy/production/.deploy.lock/

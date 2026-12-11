@@ -27,7 +27,9 @@ x-logging: &logging
     max-file: '5'
 
 services:
-  postgres:
+  # Service names equal the container names: on the shared `gateway_net` a generic service name such as `api` would
+  # become another DNS alias for names other stacks already use.
+  chordially-postgres:
     image: postgres:16-alpine # same major as CI and local development
     container_name: chordially-postgres
     restart: unless-stopped
@@ -77,12 +79,12 @@ services:
     networks:
       - chordially_db
     depends_on:
-      postgres:
+      chordially-postgres:
         condition: service_healthy
     restart: 'no'
     logging: *logging
 
-  api:
+  chordially-api:
     image: ${CHORDIALLY_API_IMAGE:?set CHORDIALLY_API_IMAGE in .env}
     container_name: chordially-api
     restart: unless-stopped
@@ -107,7 +109,7 @@ services:
       - chordially_db
       - gateway_net
     depends_on:
-      postgres:
+      chordially-postgres:
         condition: service_healthy
     healthcheck:
       test:

@@ -47,6 +47,8 @@ jobs:
         run: pnpm --filter @chordially/api exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: pnpm run lint
       - run: pnpm run format:check
+      - name: Production deployment configuration and deploy script
+        run: pnpm run test:deploy
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
