@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test:deploy": "node --test deploy/production/test/*.test.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "content:build": "turbo run build --filter=@chordially/content-tools^... && pnpm --filter @chordially/content-tools run build-pack",
     "dev:api": "pnpm --filter @chordially/api dev",
