@@ -1,12 +1,21 @@
-# Builds the production API image and publishes it to GHCR. It never deploys: the BMAX pulls the image by hand
-# (deploy/production/deploy.sh). Images are published only for a commit on `develop` whose CI run (ci.yml: checks and
-# browsers) succeeded, so no check is repeated here or bypassed.
+# Builds the production API image and publishes it to GHCR. It never deploys: the BMAX pulls the image by digest
+# (deploy/production/deploy.sh). Images are published only for a commit on `develop` whose CI push run succeeded, so
+# no check is repeated here or bypassed.
 #
-#   automatic: after CI succeeds on a push to develop (a merged PR)
-#   manual:    Actions > Publish API image > Run workflow, with a full commit SHA, to rebuild a commit for recovery.
-#              The SHA must be an ancestor of develop and must have a successful CI run.
+#   automatic: after the CI workflow succeeds for a push to develop, when that commit is still the tip of develop
+#   manual:    Actions > Publish API image > Run workflow from `develop`, with a full commit SHA, to rebuild a commit for
+#              recovery. The SHA must be on develop and must have a successful CI push run on develop.
 #
-# Tags are immutable references to the commit: the full SHA (what production pins) and the short SHA. There is no `latest`.
+# Other CI conclusions (cancelled, failed, skipped), CI runs of pull requests and forks, and commits that are no longer
+# the tip make the `verify` job skip, so the run is neither published nor red. `publish` is the only job with package
+# permissions and runs only after `verify`.
+#
+# Tags are immutable references to the commit: the full SHA and the short SHA. There is no `latest`. Production pins
+# the DIGEST (sha256:...) printed in the run summary, not a tag: registry tags can be moved by anyone who can push.
+#
+# Provenance caveat: the signed attestation records the commit the workflow ran at (the tip of develop for the
+# automatic path). For a manual rebuild of an older commit the attestation therefore names the tip, and the image's
+# revision label (checked below) is what names the commit that was built.
 name: Publish API image
 
 on:
@@ -33,6 +42,15 @@ env:
 
 jobs:
   verify:
+    # Cheap exclusion of everything irrelevant, so those runs are skipped rather than failed. scripts/select-publish-commit.sh
+    # repeats every one of these checks.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'develop' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -42,6 +60,12 @@ jobs:
       sha: ${{ steps.pick.outputs.sha }}
       short: ${{ steps.pick.outputs.short }}
     steps:
+      # Only the trusted script of the default branch is read: nothing from the triggering run is checked out.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0 # the ancestry check needs history
+          persist-credentials: false
       - name: Choose the commit
         id: pick
         env:
@@ -53,27 +77,7 @@ jobs:
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
           RUN_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           INPUT_SHA: ${{ inputs.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" = workflow_run ]; then
-            [ "$RUN_CONCLUSION" = success ] || { echo "CI did not succeed ($RUN_CONCLUSION); nothing to publish"; exit 1; }
-            [ "$RUN_EVENT" = push ] && [ "$RUN_BRANCH" = develop ] && [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] \
-              || { echo "only pushes to develop in this repository are published"; exit 1; }
-            SHA=$RUN_SHA
-          else
-            SHA=$INPUT_SHA
-          fi
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full lower-case commit SHA"; exit 1; }
-          # The commit must be on develop.
-          git init -q . && git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch -q --no-tags origin develop
-          git fetch -q --no-tags origin "$SHA"
-          git merge-base --is-ancestor "$SHA" origin/develop || { echo "$SHA is not on develop"; exit 1; }
-          # CI must have succeeded for exactly this commit (ci.yml covers the checks and the browser tests).
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
-          [ "$ok" -ge 1 ] || { echo "no successful CI run for $SHA"; exit 1; }
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+        run: bash scripts/select-publish-commit.sh
 
   publish:
     needs: verify
@@ -85,19 +89,19 @@ jobs:
       id-token: write # sign the provenance attestation
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: Build and push (linux/amd64)
         id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
@@ -112,22 +116,27 @@ jobs:
             org.opencontainers.image.revision=${{ needs.verify.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: attest
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
       - name: Verify what was published
         env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          SHORT: ${{ needs.verify.outputs.short }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SOURCE_DIGEST: ${{ github.sha }}
+        run: bash scripts/verify-published-image.sh
+      - name: Summary
+        env:
           SHA: ${{ needs.verify.outputs.sha }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          set -euo pipefail
-          docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' | grep -q "$DIGEST"
-          docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Image}}' | grep -q '"architecture":"amd64"'
           {
-            echo "Published \`$IMAGE:$SHA\`"
+            echo "Published and verified \`$IMAGE@$DIGEST\` (tags \`$SHA\`, \`${SHA:0:7}\`)"
             echo
-            echo "Pin in the BMAX \`.env\`: \`CHORDIALLY_API_IMAGE=$IMAGE:$SHA\`"
-            echo "Digest: \`$DIGEST\`"
+            echo "Pin in the BMAX \`.env\`: \`CHORDIALLY_API_IMAGE=$IMAGE@$DIGEST\`"
           } >> "$GITHUB_STEP_SUMMARY"

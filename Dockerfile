@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # Chordially API production image. Build context: the repository root.
 #
@@ -10,9 +10,11 @@
 # ERR_PNPM_CATALOG_ENTRY_NOT_FOUND_FOR_SPEC (rollup-next), so the image installs and builds only the API and the
 # workspace packages it requires at runtime.
 
-ARG NODE_IMAGE=node:22-bookworm-slim
+# Base image and Dockerfile frontend are pinned by digest so that a rebuild of a commit starts from the same bases;
+# Dependabot (.github/dependabot.yml) proposes updates of both as reviewable pull requests.
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node-base
 
-FROM ${NODE_IMAGE} AS build
+FROM node-base AS build
 ENV CI=true \
     PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
@@ -30,7 +32,7 @@ RUN pnpm install --frozen-lockfile --filter "@chordially/api..." \
  && pnpm --filter "@chordially/api^..." run build \
  && pnpm --filter @chordially/api run build
 
-FROM ${NODE_IMAGE} AS runtime
+FROM node-base AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*

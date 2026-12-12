@@ -30,11 +30,11 @@ jobs:
       DATABASE_URL: postgresql://chordially:chordially@localhost:5432/chordially?schema=public
       TEST_DATABASE_URL: postgresql://chordially:chordially@localhost:5432/chordially?schema=public
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -72,12 +72,33 @@ jobs:
           node scripts/release-integrity.mjs stage apps/staff/dist releases/staff "$GITHUB_SHA"
           node scripts/release-integrity.mjs promote releases/web "$GITHUB_SHA" "CI build of $GITHUB_REF"
           node scripts/release-integrity.mjs promote releases/staff "$GITHUB_SHA" "CI build of $GITHUB_REF"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-integrity
           path: |
             release-*.sha256
             release-provenance.json
+
+  # Workflow files are validated by GitHub only when they run, so a mistake (an unsupported expression function broke the
+  # first image publication) surfaces on develop. actionlint checks expressions, contexts, job outputs and, with the
+  # runner's shellcheck, the shell of every `run:` step. The binary is pinned by version and SHA-256.
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Lint the workflows (actionlint) and the shell scripts (shellcheck)
+        run: |
+          set -euo pipefail
+          version=1.7.12
+          archive="actionlint_${version}_linux_amd64.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${version}/${archive}"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" actionlint
+          ./actionlint -color
+          shellcheck -S warning scripts/select-publish-commit.sh scripts/verify-published-image.sh deploy/production/*.sh
 
   # Real browsers, in a separate job so a browser problem never hides the result of the main checks: the shared mastery
   # vectors in Chromium and WebKit (also under a Turkish locale), the learner app against the real API in Chromium, WebKit
@@ -87,11 +108,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -106,7 +127,7 @@ jobs:
         run: pnpm --filter @chordially/web run e2e
       - name: Staff end-to-end tests
         run: pnpm --filter @chordially/staff run e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: browser-traces
