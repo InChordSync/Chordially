@@ -1226,3 +1226,60 @@ ul.plain {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Studio polish (v3 design system) ---------- */
+/* Rows breathe: cells with more than one line (a chip row, a note) no longer touch the hairlines. */
+.t td {
+  padding-block: var(--s-3);
+  height: auto;
+  min-height: 48px;
+}
+.t tbody tr:last-child td {
+  border-bottom: 0;
+}
+.t tbody tr:hover td {
+  background: var(--hover);
+}
+.t th {
+  letter-spacing: 0.02em;
+  background: var(--surface-sunken);
+}
+/* Navigation matches the learner app: a soft sage pill for where you are. */
+.sidebar a.item[aria-current='page'] {
+  background: var(--accent-soft-2);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.sidebar a.item {
+  border-radius: var(--r-md);
+}
+/* The account name never runs past the sidebar. */
+.sidebar .me {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  overflow: hidden;
+}
+.sidebar .me > span:last-child {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Cards, panels and states take the softer shape and shadow. */
+.card,
+.table-wrap {
+  border-radius: var(--r-lg);
+}
+.page-head h1 {
+  font-size: var(--fs-h1);
+}
+.alert {
+  border-radius: var(--r-md);
+}
+/* Sign-in: a calm sage wash behind the brand panel. */
+.signin .brand {
+  background-image: radial-gradient(90% 60% at 0% 100%, var(--accent-soft) 0%, transparent 70%);
+}
