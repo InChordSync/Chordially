@@ -1283,3 +1283,19 @@ ul.plain {
 .signin .brand {
   background-image: radial-gradient(90% 60% at 0% 100%, var(--accent-soft) 0%, transparent 70%);
 }
+/* Brand: the wordmark is set in the display face; the product name beside it stays in the interface face. */
+.logo {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+.logo .ctx {
+  font-family: var(--font);
+  font-weight: 500;
+}
+/* Dense operational headings use the interface face; only page titles take the display face. */
+h2,
+h3,
+.card h2,
+.panel h2 {
+  font-family: var(--font);
+}
