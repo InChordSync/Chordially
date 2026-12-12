@@ -6,8 +6,11 @@ import '@chordially/design-system/tokens.css';
 import '@chordially/design-system/components.css';
 import '@chordially/design-system/patterns.css';
 import './styles/learner.css';
+import './styles/experience.css';
 import './styles/app.css';
+import './styles/landing.css';
 import { App } from './App';
+import { Landing } from './views/Landing';
 import { followSystemTheme } from './lib/theme';
 import { UPDATE_CHECK_MS, updateReady } from './lib/sw-update';
 
@@ -23,8 +26,9 @@ const updateSW = registerSW({
 });
 followSystemTheme();
 
+// The public landing page is a plain page at /welcome: no device storage, no sign-in, no content download.
+const onLanding = window.location.pathname.replace(/\/+$/, '') === '/welcome';
+
 createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <StrictMode>{onLanding ? <Landing /> : <App />}</StrictMode>,
 );

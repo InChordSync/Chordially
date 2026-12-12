@@ -27,7 +27,7 @@ test.describe('learner journeys on the real API', () => {
     page,
   }) => {
     await page.goto('/#/learn');
-    await expect(page.getByRole('heading', { level: 1, name: 'Learn' })).toBeVisible({
+    await expect(page.getByRole('heading', { level: 1, name: 'Mathematics' })).toBeVisible({
       timeout: 30_000,
     });
     await page
@@ -41,6 +41,26 @@ test.describe('learner journeys on the real API', () => {
     await expect(page.locator('.katex').first()).toBeVisible();
     await page.goto('/#/');
     await expect(page.getByRole('region', { name: 'Continue learning' })).toBeVisible();
+  });
+
+  test('Subjects: the subject is shown, the switcher lists it, and Explore opens it', async ({
+    page,
+  }) => {
+    await page.goto('/#/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.locator('.switcher-btn:visible').first().click();
+    await expect(page.getByRole('menuitemradio', { name: /Mathematics/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.switcher-menu')).toHaveCount(0);
+    await page.goto('/#/subjects');
+    await expect(page.getByRole('heading', { level: 1, name: 'Subjects' })).toBeVisible();
+    await page.getByRole('button', { name: /Open/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mathematics' })).toBeVisible();
   });
 
   test('Practise: a session gives server-verified progress that the dashboard and Progress page show', async ({

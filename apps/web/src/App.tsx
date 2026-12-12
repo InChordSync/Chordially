@@ -9,22 +9,26 @@ import { href } from './lib/route';
 import type { Route } from './lib/route';
 import { useRoute } from './lib/useRoute';
 import { Harness } from './views/Harness';
-import { LearnHome, Lesson, NotFound, UnitView } from './views/Learn';
+import { Lesson, NotFound, UnitView } from './views/Learn';
+import { SubjectHome, SubjectRoute, Subjects } from './views/Subjects';
 import { Dashboard } from './views/Dashboard';
 import { ExamPrep } from './views/ExamPrep';
 import { Practise } from './views/Practise';
 import { Account } from './views/Account';
 import { Progress } from './views/Progress';
 
-function crumbsFor(route: Route, unitTitle?: string, unitId?: string) {
+function crumbsFor(route: Route, subject: string, unitTitle?: string, unitId?: string) {
   const home = { label: 'Home', to: href.dashboard() };
   switch (route.name) {
     case 'dashboard':
       return [{ label: 'Home' }];
+    case 'subjects':
+      return [home, { label: 'Subjects' }];
+    case 'subject':
     case 'learn':
-      return [home, { label: 'Learn' }];
+      return [home, { label: subject }];
     case 'unit':
-      return [home, { label: 'Learn', to: href.learn() }, { label: unitTitle ?? 'Unit' }];
+      return [home, { label: subject, to: href.learn() }, { label: unitTitle ?? 'Unit' }];
     case 'practise':
       return [home, { label: 'Practise' }];
     case 'exam':
@@ -43,8 +47,12 @@ function Screens({ route }: { route: Route }) {
   switch (route.name) {
     case 'dashboard':
       return <Dashboard />;
+    case 'subjects':
+      return <Subjects />;
+    case 'subject':
+      return <SubjectRoute subjectId={route.subjectId} />;
     case 'learn':
-      return <LearnHome />;
+      return <SubjectHome />;
     case 'unit':
       return <UnitView unitId={route.unitId} />;
     case 'lesson':
@@ -77,7 +85,10 @@ function Root() {
     (route.name === 'lesson' ||
       (route.name === 'practise' && !route.resultId && !!activePractice(learner)) ||
       (route.name === 'exam' && !route.resultId && !!activeExam(learner)));
-  const crumbs = useMemo(() => crumbsFor(route, pack?.unit.title, pack?.unit.id), [route, pack]);
+  const crumbs = useMemo(
+    () => crumbsFor(route, pack?.unit.subject.name ?? 'Learn', pack?.unit.title, pack?.unit.id),
+    [route, pack],
+  );
   return (
     <Shell route={route} focus={focus} crumbs={crumbs}>
       {status === 'loading' && (

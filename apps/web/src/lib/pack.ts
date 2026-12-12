@@ -3,6 +3,8 @@ import { verifyPackFiles } from '@chordially/offline-sync';
 import type { ItemKey, PackItem } from '@chordially/contracts';
 import type { ApiClient } from './api';
 import type { LocalStore } from './db';
+import { ACTIVE_UNIT, packKeyFor } from './subjects';
+import type { SubjectEntry } from './subjects';
 
 export interface LoadedPack {
   manifest: PackManifest;
@@ -10,11 +12,7 @@ export interface LoadedPack {
   items: Map<string, PackItem>;
 }
 
-/** The R0 learner app serves one unit. Overridable at build time for other deployments. */
-export const ACTIVE_UNIT = {
-  subjectId: import.meta.env?.['VITE_SUBJECT_ID'] ?? 'mathematics',
-  unitId: import.meta.env?.['VITE_UNIT_ID'] ?? 'mathematics.quadratic-equations',
-};
+export { ACTIVE_UNIT };
 
 /** A manifest whose release sequence is lower than one this device already accepted (SAD 16.13). */
 export class PackRollbackError extends Error {
@@ -38,9 +36,11 @@ const sequenceOf = (raw: unknown): number =>
 export async function loadPack(
   store: LocalStore,
   fetchFn: typeof fetch = (...a) => fetch(...a),
+  entry: SubjectEntry = ACTIVE_UNIT,
 ): Promise<LoadedPack> {
+  const storeKey = packKeyFor(entry);
   try {
-    const root = `/v1/content/${ACTIVE_UNIT.subjectId}/${ACTIVE_UNIT.unitId}`;
+    const root = `/v1/content/${entry.subjectId}/${entry.unitId}`;
     class Gone extends Error {}
     const get = async (path: string) => {
       const res = await fetchFn(`${root}/${path}`, { cache: 'no-cache' });
@@ -52,7 +52,7 @@ export async function loadPack(
     const fetchRelease = async () => {
       const manifest = PackManifest.parse(JSON.parse(await get('manifest')));
       if (!manifest.release) throw new Error('pack manifest does not name a release');
-      const accepted = sequenceOf(await store.get('pack'));
+      const accepted = sequenceOf(await store.get(storeKey));
       if (manifest.release.sequence < accepted)
         throw new PackRollbackError(manifest.release.sequence, accepted);
       const base = `releases/${manifest.release.id}/files`;
@@ -70,10 +70,10 @@ export async function loadPack(
     await verifyPackFiles(manifest, { 'unit.json': unitText, 'items.json': itemsText });
     const raw = { manifest, unit: JSON.parse(unitText), items: JSON.parse(itemsText) };
     const loaded = parsePack(raw);
-    await store.set('pack', raw);
+    await store.set(storeKey, raw);
     return loaded;
   } catch (error) {
-    const cached = await store.get<unknown>('pack');
+    const cached = await store.get<unknown>(storeKey);
     if (!cached) throw error;
     return parsePack(cached);
   }

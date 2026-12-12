@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import { Html } from '../components/Html';
 import { StateBadge } from '../components/StateBadge';
 import { formatClock, remainingMs } from '../lib/exam';
@@ -10,6 +11,8 @@ import type { ObjectiveView } from '../lib/view';
 import { useApp } from '../state';
 import { Icon } from '../ui/Icon';
 import { ContinueCard } from './Learn';
+import { subjectTone } from '../lib/subjects';
+import type { Suggestion } from '../lib/recommend';
 import { SessionRow } from './Practise';
 
 /** How many objectives sit in each broad state. Counts, never an averaged percentage. */
@@ -27,8 +30,24 @@ export function stateCounts(views: Map<string, ObjectiveView>) {
   return { firm, building, review, fresh, total: views.size };
 }
 
+/** A suggestion's title with its objective's mathematics set properly, not as plain text. */
+function Rich({
+  s,
+  unit,
+}: {
+  s: Suggestion;
+  unit: { objectives: { id: string; title: string; titleHtml: string }[] };
+}) {
+  const o = s.objectiveId ? unit.objectives.find((x) => x.id === s.objectiveId) : undefined;
+  return o && s.title.includes(o.title) ? (
+    <Html as="span" html={s.title.replace(o.title, o.titleHtml)} />
+  ) : (
+    <>{s.title}</>
+  );
+}
+
 export function Dashboard() {
-  const { pack, learner, server, local, evidence, pending } = useApp();
+  const { pack, learner, server, local, evidence, pending, subjects, subjectId } = useApp();
   const views = useMemo(
     () => (pack ? objectiveViews(pack, server, local, evidence) : new Map<string, ObjectiveView>()),
     [pack, server, local, evidence],
@@ -53,13 +72,25 @@ export function Dashboard() {
   ).length;
   const verified = [...views.values()].some((v) => v.source === 'verified');
   const first = suggestions[0];
-  const counted = evidence.filter((e) => e.mode !== 'learn' && standingOf(e) === 'verified').length;
+  const counted = evidence.filter(
+    (e) => e.mode !== 'learn' && standingOf(e) === 'verified' && pack.items.has(e.itemId),
+  ).length;
+  const hour = new Date().getHours();
+  const hello =
+    hour < 5 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const lessonPct = unit.lessons.length ? Math.round((lessonsDone / unit.lessons.length) * 100) : 0;
+  const started = lessonsDone > 0 || evidence.length > 0 || !!learner.lastLesson;
 
   return (
     <div className="stack-lg">
       <div className="greet">
-        <p className="overline">Welcome back</p>
+        <p className="eyebrow">{hello}</p>
         <h1>Your learning</h1>
+        <p className="t2">
+          {started
+            ? `You are learning ${unit.subject.name}. Pick up where you left off.`
+            : `Start with one short lesson in ${unit.subject.name}. Your progress is saved as you go.`}
+        </p>
       </div>
 
       {exam ? (
@@ -100,10 +131,10 @@ export function Dashboard() {
       ) : lesson ? (
         <ContinueCard objectiveId={lesson} />
       ) : (
-        <section className="focus-panel" aria-label="Start here">
+        <section className="focus-panel hero-card" aria-label="Start here">
           <div className="stack">
             <p className="kind">{first ? 'Suggested next' : 'Start here'}</p>
-            <h2>{first?.title ?? unit.title}</h2>
+            <h2>{first ? <Rich s={first} unit={unit} /> : unit.title}</h2>
             <p className="t2">
               {first?.reason ??
                 'Learn an idea, practise it, then sit a timed paper. Each works on its own.'}
@@ -126,6 +157,42 @@ export function Dashboard() {
           </span>
         </p>
       )}
+
+      <ul className="stat-tiles" aria-label="Your progress at a glance">
+        <li className="card pad-sm">
+          <span className="ring" style={{ '--p': lessonPct } as CSSProperties} aria-hidden="true">
+            <span>
+              {lessonsDone}/{unit.lessons.length}
+            </span>
+          </span>
+          <div className="fact">
+            <b>
+              {lessonsDone} of {unit.lessons.length}
+            </b>
+            <span>lessons finished</span>
+          </div>
+        </li>
+        <li className="card pad-sm">
+          <span className="stat-ico tone-sage" aria-hidden="true">
+            <Icon name="check2" />
+          </span>
+          <div className="fact">
+            <b>
+              {counts.firm} of {counts.total}
+            </b>
+            <span>objectives mastered</span>
+          </div>
+        </li>
+        <li className="card pad-sm">
+          <span className="stat-ico tone-sky" aria-hidden="true">
+            <Icon name="practise" />
+          </span>
+          <div className="fact">
+            <b>{counted}</b>
+            <span>answers counted</span>
+          </div>
+        </li>
+      </ul>
 
       <div className="cols-main">
         <div className="stack-lg">
@@ -203,7 +270,9 @@ export function Dashboard() {
                       />
                     </span>
                     <div>
-                      <b>{s.title}</b>
+                      <b>
+                        <Rich s={s} unit={unit} />
+                      </b>
                       <div className="small t3">{s.reason}</div>
                     </div>
                     {s.kind === 'review' ? (
@@ -326,6 +395,35 @@ export function Dashboard() {
         </div>
 
         <aside className="stack">
+          <section className="card pad subjects-snap" aria-labelledby="sj-h">
+            <div className="section-head">
+              <h2 id="sj-h">Your subjects</h2>
+              <a className="btn btn-sm btn-ghost" href={href.subjects()}>
+                Explore
+              </a>
+            </div>
+            <ul className="subject-list">
+              {subjects.map((s) => (
+                <li key={s.subjectId} className={s.subjectId === subjectId ? 'cur' : ''}>
+                  <span
+                    className={`subj-mark tone-${subjectTone(subjects, s.subjectId)}`}
+                    aria-hidden="true"
+                  >
+                    {(s.name ?? s.subjectId).slice(0, 1).toUpperCase()}
+                  </span>
+                  <div>
+                    <b>{s.name ?? s.subjectId}</b>
+                    <div className="small t3">
+                      {s.available
+                        ? `${s.lessonsDone} of ${s.lessons} lessons finished`
+                        : 'Not downloaded yet'}
+                    </div>
+                  </div>
+                  {s.subjectId === subjectId && <span className="pill sage">Current</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
           <section className="card unit-snap" aria-labelledby="un-h">
             <div className="stack-sm">
               <p className="overline">{unit.subject.name}</p>
