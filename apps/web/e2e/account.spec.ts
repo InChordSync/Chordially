@@ -13,7 +13,7 @@ async function answer(page: Page) {
 }
 
 async function practise(page: Page, objective: string, questions: number) {
-  await page.goto(`/#/practise/${objective}`);
+  await page.goto(`/app/#/practise/${objective}`);
   await page.getByRole('button', { name: 'Start session' }).click();
   for (let i = 0; i < questions; i += 1) {
     await answer(page);
@@ -24,7 +24,7 @@ async function practise(page: Page, objective: string, questions: number) {
 }
 
 async function verified(page: Page, objective: string, count: number) {
-  await page.goto('/#/progress');
+  await page.goto('/app/#/progress');
   await expect(page.locator('.tbl-row', { hasText: objective })).toContainText(
     `${count} verified`,
     {
@@ -35,7 +35,7 @@ async function verified(page: Page, objective: string, count: number) {
 
 /** Progress the server derived, which another device's answers contribute to (this device holds none of them). */
 async function counted(page: Page, objective: string, count: number) {
-  await page.goto('/#/progress');
+  await page.goto('/app/#/progress');
   await expect(page.locator('.tbl-row', { hasText: objective })).toContainText(
     new RegExp(`of your last ${count} counted answers`),
     { timeout: 30_000 },
@@ -43,7 +43,7 @@ async function counted(page: Page, objective: string, count: number) {
 }
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/#/account');
+  await page.goto('/app/#/account');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -68,7 +68,7 @@ test.describe('learner accounts on the real API', () => {
     browser,
   }) => {
     const email = `e2e-${Date.now()}-a@example.test`;
-    await page.goto('/#/');
+    await page.goto('/app/#/');
     await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
@@ -76,7 +76,7 @@ test.describe('learner accounts on the real API', () => {
     await verified(page, 'QE2', 2);
 
     // Registration is offered, never forced: this is the first time the learner is asked anything.
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await expect(page.getByText(/using Chordially as a guest/i)).toBeVisible();
     await page.getByRole('button', { name: 'Create an account instead' }).click();
     await page.getByLabel('Email').fill(email);
@@ -121,7 +121,7 @@ test.describe('learner accounts on the real API', () => {
       sameSite: 'Lax',
     });
 
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Signed in', exact: true })).toBeVisible({
       timeout: 30_000,
@@ -130,7 +130,7 @@ test.describe('learner accounts on the real API', () => {
 
     // Another device: sign in and the account's progress is there, held by the server.
     const other = await newDevice(browser);
-    await other.page.goto('/#/');
+    await other.page.goto('/app/#/');
     await expect(other.page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
@@ -139,14 +139,14 @@ test.describe('learner accounts on the real API', () => {
     await expect(other.page.getByText(/Sign out this session/)).toHaveCount(0);
 
     // Signing out on the second device does not sign out the first, and leaves that device as a fresh guest.
-    await other.page.goto('/#/account');
+    await other.page.goto('/app/#/account');
     await other.page.getByRole('button', { name: 'Sign out' }).first().click();
     await other.page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
     await expect(other.page.getByText(/using Chordially as a guest/i)).toBeVisible({
       timeout: 30_000,
     });
     await verified(other.page, 'QE2', 0);
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await expect(page.getByRole('heading', { name: 'Signed in', exact: true })).toBeVisible();
     await other.context.close();
   });
@@ -156,13 +156,13 @@ test.describe('learner accounts on the real API', () => {
     browser,
   }) => {
     const email = `e2e-${Date.now()}-b@example.test`;
-    await page.goto('/#/');
+    await page.goto('/app/#/');
     await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
     await practise(page, 'QE2', 2);
     await verified(page, 'QE2', 2);
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.getByRole('button', { name: 'Create an account instead' }).click();
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(PASSWORD);
@@ -172,7 +172,7 @@ test.describe('learner accounts on the real API', () => {
     });
 
     const guest = await newDevice(browser);
-    await guest.page.goto('/#/');
+    await guest.page.goto('/app/#/');
     await expect(guest.page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
@@ -184,7 +184,7 @@ test.describe('learner accounts on the real API', () => {
     await counted(guest.page, 'QE2', 2);
 
     // The first device picks up what the second one did, and nothing is counted twice.
-    await page.goto('/#/progress');
+    await page.goto('/app/#/progress');
     await page.reload();
     await counted(page, 'QE3', 2);
     await expect(page.locator('.tbl-row', { hasText: 'QE2' })).toContainText('2 verified');
@@ -196,7 +196,7 @@ test.describe('learner accounts on the real API', () => {
     browser,
   }) => {
     const email = `e2e-${Date.now()}-c@example.test`;
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.getByRole('button', { name: 'Create an account instead' }).click();
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(PASSWORD);
@@ -206,7 +206,7 @@ test.describe('learner accounts on the real API', () => {
     });
 
     const other = await newDevice(browser);
-    await other.page.goto('/#/account');
+    await other.page.goto('/app/#/account');
     await other.page.getByLabel('Email').fill(email);
     await other.page.getByLabel('Password').fill('not-the-right-password');
     await other.page.getByRole('button', { name: 'Sign in' }).click();
@@ -216,7 +216,7 @@ test.describe('learner accounts on the real API', () => {
     await signIn(other.page, email);
 
     // From the first device, sign the other one out. Its next sync finds the session over.
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Sign out this session' })).toBeVisible({
       timeout: 30_000,
@@ -235,7 +235,7 @@ test.describe('learner accounts on the real API', () => {
     browser,
   }) => {
     const email = `e2e-${Date.now()}-d@example.test`;
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.getByRole('button', { name: 'Create an account instead' }).click();
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(PASSWORD);
@@ -245,7 +245,7 @@ test.describe('learner accounts on the real API', () => {
     });
 
     const other = await newDevice(browser);
-    await other.page.goto('/#/');
+    await other.page.goto('/app/#/');
     await expect(other.page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
@@ -267,7 +267,7 @@ test.describe('learner accounts on the real API', () => {
     await practise(other.page, 'QE3', 1);
 
     // Meanwhile the learner unlinks it from their first device.
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.reload();
     const row = page.locator('li', { hasText: `Device ${deviceId.slice(0, 8)}` });
     await expect(row).toBeVisible({ timeout: 30_000 });
@@ -277,7 +277,7 @@ test.describe('learner accounts on the real API', () => {
     // Back online, the second device is refused. Its answer is kept and is not shown as synced.
     await other.context.setOffline(false);
     await other.page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await other.page.goto('/#/progress');
+    await other.page.goto('/app/#/progress');
     await expect(other.page.getByText(/This device was unlinked from your account/)).toBeVisible({
       timeout: 30_000,
     });
@@ -323,7 +323,7 @@ test.describe('learner accounts on the real API', () => {
     browser,
   }) => {
     const email = `e2e-${Date.now()}-e@example.test`;
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.getByRole('button', { name: 'Create an account instead' }).click();
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(PASSWORD);
@@ -333,7 +333,7 @@ test.describe('learner accounts on the real API', () => {
     });
 
     const other = await newDevice(browser);
-    await other.page.goto('/#/');
+    await other.page.goto('/app/#/');
     await expect(other.page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
@@ -376,7 +376,7 @@ test.describe('learner accounts on the real API', () => {
       expect(rows).toBe(1);
     }).toPass({ timeout: 15_000 });
 
-    await page.goto('/#/account');
+    await page.goto('/app/#/account');
     await page.reload();
     const row = page.locator('li', { hasText: `Device ${deviceId.slice(0, 8)}` });
     await expect(row).toBeVisible({ timeout: 30_000 });
@@ -386,7 +386,7 @@ test.describe('learner accounts on the real API', () => {
     // The retry names a device that is now unlinked, yet the server already holds the answer: it settles, and nothing
     // is refused, parked as rejected or asked of the learner.
     loseReplies = false;
-    await other.page.goto('/#/progress');
+    await other.page.goto('/app/#/progress');
     await other.page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(other.page.locator('.tbl-row', { hasText: 'QE3' })).toContainText(
       '0 waiting to sync',

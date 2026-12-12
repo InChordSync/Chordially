@@ -15,7 +15,7 @@ test('the web app manifest meets Chrome’s install criteria, with icons of the 
   page,
   request,
 }) => {
-  await page.goto('/#/');
+  await page.goto('/app/#/');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(href).toBeTruthy();
   const manifest = (await (await request.get(new URL(href!, BUILD).toString())).json()) as {
@@ -29,7 +29,7 @@ test('the web app manifest meets Chrome’s install criteria, with icons of the 
   expect(manifest.name).toBe('Chordially');
   expect(manifest.short_name.length).toBeLessThanOrEqual(12);
   expect(['standalone', 'fullscreen', 'minimal-ui']).toContain(manifest.display);
-  expect(manifest.start_url).toBe('/');
+  expect(manifest.start_url).toBe('/app/');
   for (const size of ['192x192', '512x512'])
     expect(manifest.icons.some((i) => i.sizes === size && i.type === 'image/png')).toBe(true);
   expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
@@ -52,7 +52,7 @@ test('on a phone, the service worker takes control and a practice answer can be 
   hasTouch,
 }) => {
   test.skip(!isMobile || !hasTouch, 'Runs only in the emulated Android project');
-  await page.goto('/#/');
+  await page.goto('/app/#/');
   await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
     timeout: 30_000,
   });
@@ -60,7 +60,7 @@ test('on a phone, the service worker takes control and a practice answer can be 
   await page.reload();
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
-  await page.goto('/#/practise/QE1');
+  await page.goto('/app/#/practise/QE1');
   await page.getByRole('button', { name: 'Start session' }).tap();
   await page.waitForTimeout(700);
   const radio = page.locator('main').getByRole('radio').first();

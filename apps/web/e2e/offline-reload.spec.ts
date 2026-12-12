@@ -13,7 +13,7 @@ test('offline: reloading the installed app opens it, and an exam in progress is 
   page,
   context,
 }) => {
-  await page.goto('/#/');
+  await page.goto('/app/#/');
   await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
     timeout: 30_000,
   });
@@ -28,7 +28,7 @@ test('offline: reloading the installed app opens it, and an exam in progress is 
   expect(cached.some((u) => u.endsWith('.js'))).toBe(true);
   expect(cached.some((u) => u.startsWith('/v1/'))).toBe(false);
 
-  await page.goto('/#/exam');
+  await page.goto('/app/#/exam');
   await page.getByRole('button', { name: 'Start mock paper' }).click();
   await expect(page.getByRole('timer')).toBeVisible();
   await page.getByRole('radio').first().check({ force: true });
@@ -44,7 +44,7 @@ test('offline: reloading the installed app opens it, and an exam in progress is 
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
 
   // A cold start offline, from the home screen, still opens the app.
-  await page.goto('/#/');
+  await page.goto('/app/#/');
   await expect(page.getByRole('region', { name: 'Resume your exam' })).toBeVisible({
     timeout: 20_000,
   });
