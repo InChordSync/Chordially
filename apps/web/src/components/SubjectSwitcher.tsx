@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { href } from '../lib/route';
-import { subjectTone } from '../lib/subjects';
+import { groupSubjects } from '../lib/subjects';
+import { themeFor } from '../lib/subject-theme';
 import { useApp } from '../state';
 import { Icon } from '../ui/Icon';
 
@@ -9,7 +10,14 @@ import { Icon } from '../ui/Icon';
  * Where the learner is, and the way to somewhere else. A button shows the current subject; it opens a list of every
  * subject the app can open, each with its own progress. On a phone the list is a sheet from the bottom edge.
  */
-export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
+export function SubjectSwitcher({
+  placement,
+  compact = false,
+}: {
+  placement: 'side' | 'top';
+  /** The collapsed sidebar shows only the subject's mark. */
+  compact?: boolean;
+}) {
   const { subjects, subjectId, switching, switchSubject } = useApp();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -17,8 +25,14 @@ export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const current = subjects.find((s) => s.subjectId === subjectId);
+  const groups = groupSubjects(subjects);
+  const current = groups.find((g) => g.subjectId === subjectId);
   const label = current?.name ?? subjectId;
+  const toneOf = (id: string) =>
+    themeFor(
+      id,
+      groups.findIndex((g) => g.subjectId === id),
+    ).hue;
 
   const close = (restore = true) => {
     setOpen(false);
@@ -66,9 +80,9 @@ export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
         role="group"
         aria-label="Switch subject"
       >
-        <p className="switcher-title">Switch subject</p>
+        <p className="switcher-title">Your subjects</p>
         <ul role="none">
-          {subjects.map((s) => (
+          {groups.map((s) => (
             <li key={s.subjectId} role="none">
               <button
                 type="button"
@@ -78,17 +92,17 @@ export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
                 className="switcher-item"
                 onClick={() => void choose(s.subjectId)}
               >
-                <span
-                  className={`subj-mark tone-${subjectTone(subjects, s.subjectId)}`}
-                  aria-hidden="true"
-                >
-                  {(s.name ?? s.subjectId).slice(0, 1).toUpperCase()}
+                <span className={`subj-mark tone-${toneOf(s.subjectId)}`} aria-hidden="true">
+                  {s.name.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="switcher-text">
-                  <span className="switcher-name">{s.name ?? s.subjectId}</span>
+                  <span className="switcher-name">
+                    {s.name}
+                    {s.demo && <span className="demo-tag">Demo</span>}
+                  </span>
                   <span className="switcher-meta">
                     {s.available
-                      ? `${s.lessonsDone} of ${s.lessons} lessons finished`
+                      ? `${s.units.length === 1 ? '1 unit' : `${s.units.length} units`} · ${s.lessonsDone} of ${s.lessons} lessons`
                       : 'Connect once to download it'}
                   </span>
                 </span>
@@ -110,7 +124,7 @@ export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
   );
 
   return (
-    <div className={`switcher ${placement}`} ref={root}>
+    <div className={`switcher ${placement}${compact ? ' compact' : ''}`} ref={root}>
       <button
         ref={trigger}
         type="button"
@@ -120,7 +134,7 @@ export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
         aria-controls={menuId}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className={`subj-mark tone-${subjectTone(subjects, subjectId)}`} aria-hidden="true">
+        <span className={`subj-mark tone-${toneOf(subjectId)}`} aria-hidden="true">
           {label.slice(0, 1).toUpperCase()}
         </span>
         <span className="switcher-text">
@@ -128,6 +142,7 @@ export function SubjectSwitcher({ placement }: { placement: 'side' | 'top' }) {
           <span className="switcher-name">{label}</span>
         </span>
         <Icon name="chev" size="sm" className="switcher-chev" />
+        {compact && <span className="sr-only">Subject: {label}. Switch subject.</span>}
       </button>
       {open && (placement === 'top' ? createPortal(panel, document.body) : panel)}
     </div>

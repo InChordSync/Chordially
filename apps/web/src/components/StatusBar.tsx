@@ -3,6 +3,7 @@ import { activeExam } from '../lib/learner';
 import { href } from '../lib/route';
 import { applyUpdate, useUpdateWaiting } from '../lib/sw-update';
 import { STORAGE_FAILED, useApp } from '../state';
+import { isDemonstration } from '../lib/subjects';
 import { Icon } from '../ui/Icon';
 
 /** Offline, draft-content and unsynced-answer notices. These are the only places the sync state is explained. */
@@ -69,9 +70,13 @@ export function StatusBar() {
         </p>
       )}
       {draft && (
-        <p className="alert info" role="note">
-          <Icon name="info" />
-          <span>Draft content: questions are machine-checked and await human review.</span>
+        <p className="status-line" role="note">
+          <Icon name="info" size="sm" />
+          <span>
+            {pack && isDemonstration(pack)
+              ? 'Demonstration content: written to show how this subject looks, not reviewed curriculum.'
+              : 'Draft content: questions are machine-checked and await human review.'}
+          </span>
         </p>
       )}
       {!online && (

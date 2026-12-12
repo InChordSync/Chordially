@@ -1,0 +1,218 @@
+/* The lesson reader: a reading column, an outline, and one action bar pinned to the bottom of the screen. */
+.lx {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.lx-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 clamp(12px, 3vw, 28px);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(10px);
+  border-block-end: 1px solid var(--line);
+}
+.lx-bar .crumbs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lx-count {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.lx-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 40rem);
+  justify-content: center;
+  gap: clamp(32px, 5vw, 72px);
+  width: 100%;
+  padding: clamp(24px, 4vw, 56px) clamp(16px, 3vw, 32px) 140px;
+}
+.lx-toc {
+  position: sticky;
+  top: 88px;
+  align-self: start;
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+}
+.lx-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.lx-toc a {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font: 500 0.875rem / 1.35 var(--font);
+  text-decoration: none;
+}
+.lx-toc a:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+.lx-toc a[aria-current='step'] {
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-weight: 650;
+}
+.lx-toc .dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 2px solid var(--line-control);
+  border-radius: 50%;
+}
+.lx-toc a.done .dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.lx-toc a[aria-current='step'] .dot {
+  border-color: var(--tone-strong);
+  box-shadow: 0 0 0 3px var(--tone-bg);
+}
+.lx-toc .dot .ico {
+  width: 11px;
+  height: 11px;
+}
+
+.lx-read {
+  min-width: 0;
+  font-family: var(--font-read);
+  font-size: 1.1875rem;
+  line-height: 1.7;
+  color: var(--text);
+}
+.lx-kicker {
+  margin: 0 0 10px;
+  font: 650 var(--fs-micro) / 1 var(--font);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--tone-ink);
+}
+.lx-read h1 {
+  margin: 0 0 26px;
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.375rem);
+  line-height: 1.15;
+}
+.lx-read h1[tabindex='-1']:focus {
+  outline: none;
+}
+.lx-body > :first-child {
+  margin-top: 0;
+}
+.lx-body p,
+.lx-body li {
+  max-width: 66ch;
+}
+.lx-body p {
+  margin: 0 0 1.05em;
+}
+.lx-body ul,
+.lx-body ol {
+  padding-inline-start: 1.3em;
+  margin: 0 0 1.1em;
+}
+.lx-body li {
+  margin-bottom: 0.45em;
+}
+.lx-body strong {
+  font-weight: 650;
+}
+.lx-body h2,
+.lx-body h3 {
+  font-family: var(--font);
+}
+.lx-read[data-title='outcome'] .lx-body {
+  padding: 18px 22px;
+  border-radius: var(--r-lg);
+  background: var(--tone-bg);
+}
+.lx-read[data-title='outcome'] .lx-body::before {
+  content: 'Aim of this lesson';
+  display: block;
+  margin-bottom: 6px;
+  font: 650 var(--fs-micro) / 1 var(--font);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--tone-ink);
+}
+.lx-read[data-title='outcome'] .lx-body p:last-child {
+  margin-bottom: 0;
+}
+.lx-read[data-title='summary'] .lx-body {
+  padding-inline-start: 20px;
+  border-inline-start: 3px solid var(--tone-strong);
+}
+.lx-read .complete {
+  margin-top: 36px;
+}
+
+.lx-foot {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px clamp(12px, 3vw, 28px) max(12px, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(10px);
+  border-block-start: 1px solid var(--line);
+}
+.lx-foot > :first-child {
+  justify-self: start;
+}
+.lx-foot > :last-child {
+  justify-self: end;
+}
+.lx-where {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+@media (max-width: 959px) {
+  .lx-grid {
+    grid-template-columns: minmax(0, 40rem);
+  }
+  .lx-toc {
+    display: none;
+  }
+}
+@media (max-width: 599px) {
+  .lx-count {
+    display: none;
+  }
+  .lx-read {
+    font-size: 1.125rem;
+  }
+  .lx-where {
+    display: none;
+  }
+  .lx-foot {
+    grid-template-columns: auto 1fr;
+  }
+  .lx-foot > :last-child {
+    justify-self: stretch;
+  }
+}

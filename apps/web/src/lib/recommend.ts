@@ -13,7 +13,11 @@ export interface Suggestion {
   objectiveId?: string;
 }
 
-const title = (unit: PackUnit, id: string) => unit.objectives.find((o) => o.id === id)?.title ?? id;
+/** What a learner calls it: the lesson's own title, else the objective's wording. Never a bare code. */
+const label = (unit: PackUnit, id: string) =>
+  unit.lessons.find((l) => l.objectiveId === id)?.title ??
+  unit.objectives.find((o) => o.id === id)?.title ??
+  id;
 
 /**
  * What to do next, in order of need, from the same objective views the whole app shows. The rules are plain and
@@ -38,7 +42,7 @@ export function suggest(
         id: `review:${o.id}`,
         kind: 'review',
         objectiveId: o.id,
-        title: `Review ${o.id}: ${title(unit, o.id)}`,
+        title: `Review: ${label(unit, o.id)}`,
         reason: v.reason,
         href: href.practise(o.id),
       });
@@ -51,7 +55,7 @@ export function suggest(
         id: `slip:${o.id}`,
         kind: 'practise',
         objectiveId: o.id,
-        title: `Fix a repeated mistake in ${o.id}`,
+        title: `Fix a repeated mistake: ${label(unit, o.id)}`,
         reason: `The same slip has come up more than once: ${labelOf(slip) ?? slip}.`,
         href: href.practise(o.id),
       });
@@ -65,7 +69,7 @@ export function suggest(
         id: `learn:${o.id}`,
         kind: 'learn',
         objectiveId: o.id,
-        title: `Learn ${o.id}: ${title(unit, o.id)}`,
+        title: `Learn: ${label(unit, o.id)}`,
         reason:
           v.state === 'not_started'
             ? 'You have not started this one yet.'
@@ -84,7 +88,7 @@ export function suggest(
         id: `practise:${o.id}`,
         kind: 'practise',
         objectiveId: o.id,
-        title: `Practise ${o.id}: ${title(unit, o.id)}`,
+        title: `Practise: ${label(unit, o.id)}`,
         reason:
           v.state === 'practising'
             ? v.reason

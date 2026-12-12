@@ -117,10 +117,14 @@ export interface AppState {
   /** The subjects this app can open, with where the learner stands in each. The current one is always first-class. */
   subjects: SubjectSummary[];
   subjectId: string;
+  /** The unit open now: a subject can hold several units, each with its own content and record. */
+  unitId: string;
   /** True while another subject's content and record are being loaded. */
   switching: boolean;
   /** Opens another subject. Each subject keeps its own lessons, practice and papers; nothing is lost by leaving. */
   switchSubject(subjectId: string): Promise<void>;
+  /** Opens one unit (of this or another subject). */
+  switchUnit(unitId: string): Promise<void>;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -163,6 +167,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const [learner, setLearner] = useState<LearnerState>(emptyLearner);
   const entries = useMemo(() => deps?.subjects ?? configuredSubjects(), [deps?.subjects]);
   const [subjectId, setSubjectId] = useState(entries[0]?.subjectId ?? '');
+  const [unitId, setUnitId] = useState(entries[0]?.unitId ?? '');
   const [switching, setSwitching] = useState(false);
   const learnerKey = useRef('learner');
   /** The other subjects' packs and records, read from this device, for their cards and the switcher. */
@@ -416,10 +421,14 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         storeRef.current = store;
         stage = 'pack';
         const saved = await store.get<string>(SUBJECT_KEY);
-        const entry = entries.find((e) => e.subjectId === saved) ?? entries[0];
+        const entry =
+          entries.find((e) => e.unitId === saved) ??
+          entries.find((e) => e.subjectId === saved) ??
+          entries[0];
         if (!entry) throw new Error('No subject is configured');
         learnerKey.current = learnerKeyFor(entry);
         setSubjectId(entry.subjectId);
+        setUnitId(entry.unitId);
         const loaded = await loadPack(store, deps?.fetchFn, entry);
         stage = 'other';
         const deviceId = await ensureDeviceId(store);
@@ -684,26 +693,26 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       if (!store) return;
       const next: Record<string, { pack?: LoadedPack; learner: LearnerState } | undefined> = {};
       for (const e of entries) {
-        if (e.subjectId === except) continue;
+        if (e.unitId === except) continue;
         const learnerOf = normaliseLearner(
           await store.get(learnerKeyFor(e)).catch(() => undefined),
         );
         const loaded = await loadPack(store, deps?.fetchFn, e).catch(() => undefined);
-        next[e.subjectId] = { ...(loaded ? { pack: loaded } : {}), learner: learnerOf };
+        next[e.unitId] = { ...(loaded ? { pack: loaded } : {}), learner: learnerOf };
       }
       setOthers(next);
     },
     [entries, deps?.fetchFn],
   );
   useEffect(() => {
-    if (status === 'ready' && entries.length > 1) void loadOthers(subjectId);
-  }, [status, subjectId, entries.length, loadOthers]);
+    if (status === 'ready' && entries.length > 1) void loadOthers(unitId);
+  }, [status, unitId, entries.length, loadOthers]);
 
-  const switchSubject = useCallback(
+  const switchUnit = useCallback(
     async (id: string) => {
-      const entry = entries.find((e) => e.subjectId === id);
+      const entry = entries.find((e) => e.unitId === id);
       const store = storeRef.current;
-      if (!entry || !store || id === subjectId) return;
+      if (!entry || !store || id === unitId) return;
       setSwitching(true);
       try {
         // What the learner did here is on the device before anything else is read.
@@ -716,7 +725,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
           ...(packRef.current ? { pack: packRef.current } : {}),
           learner: learnerRef.current,
         };
-        setOthers((o) => ({ ...o, [subjectId]: leaving }));
+        setOthers((o) => ({ ...o, [unitId]: leaving }));
         learnerKey.current = learnerKeyFor(entry);
         packRef.current = next;
         keysRef.current = k.keys;
@@ -726,30 +735,40 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         setKeysStale(k.stale);
         setLearner(record);
         setSubjectId(entry.subjectId);
-        await store.set(SUBJECT_KEY, entry.subjectId);
+        setUnitId(entry.unitId);
+        await store.set(SUBJECT_KEY, entry.unitId);
       } finally {
         setSwitching(false);
       }
     },
-    [entries, subjectId, deps?.fetchFn, api],
+    [entries, unitId, deps?.fetchFn, api],
+  );
+  /** Opens a subject at its first unit, or stays where it is when a unit of that subject is already open. */
+  const switchSubject = useCallback(
+    async (id: string) => {
+      if (id === subjectId) return;
+      const entry = entries.find((e) => e.subjectId === id);
+      if (entry) await switchUnit(entry.unitId);
+    },
+    [entries, subjectId, switchUnit],
   );
 
   const local = useMemo(() => (pack ? localProgress(pack, evidence) : new Map()), [pack, evidence]);
   const subjects = useMemo(
     () =>
       entries.map((e) =>
-        e.subjectId === subjectId
+        e.unitId === unitId
           ? summarise(e, pack, learner, evidence, server, true)
           : summarise(
               e,
-              others[e.subjectId]?.pack,
-              others[e.subjectId]?.learner ?? emptyLearner(),
+              others[e.unitId]?.pack,
+              others[e.unitId]?.learner ?? emptyLearner(),
               evidence,
               undefined,
               false,
             ),
       ),
-    [entries, subjectId, pack, learner, evidence, server, others],
+    [entries, unitId, pack, learner, evidence, server, others],
   );
   const pending = evidence.filter((e) => e.synced === 0).length;
   // Answers refused only because of their device are adopted by the current identity and sent again, so not counted here.
@@ -786,8 +805,10 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     flush,
     subjects,
     subjectId,
+    unitId,
     switching,
     switchSubject,
+    switchUnit,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
