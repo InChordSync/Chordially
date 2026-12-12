@@ -6,6 +6,7 @@ import '@chordially/design-system/tokens.css';
 import '@chordially/design-system/components.css';
 import '@chordially/design-system/patterns.css';
 import './styles/learner.css';
+import './styles/experience.css';
 import './styles/app.css';
 import { App } from './App';
 import { followSystemTheme } from './lib/theme';

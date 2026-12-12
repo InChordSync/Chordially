@@ -27,6 +27,7 @@ export function Practise({ objectiveId, resultId }: { objectiveId?: string; resu
 /** Choose what to practise. Practise stands alone: nothing here depends on Learn or Exam prep. */
 function PractiseSetup({ preselect }: { preselect?: string }) {
   const { pack, learner, server, local, evidence, updateLearner, keys } = useApp();
+  const { subjects, subjectId, switching, switchSubject } = useApp();
   const known = pack?.unit.objectives.some((o) => o.id === preselect);
   const [scope, setScope] = useState<string>(known && preselect ? preselect : 'all');
   const [size, setSize] = useState<number>(5);
@@ -81,12 +82,16 @@ function PractiseSetup({ preselect }: { preselect?: string }) {
             <select
               id="subj"
               className="select"
-              value="mathematics"
-              disabled
+              value={subjectId}
+              disabled={subjects.length < 2 || switching}
               aria-describedby="subj-d"
-              onChange={() => {}}
+              onChange={(e) => void switchSubject(e.target.value).catch(() => undefined)}
             >
-              <option value="mathematics">{pack.unit.subject.name}</option>
+              {subjects.map((s) => (
+                <option key={s.subjectId} value={s.subjectId} disabled={!s.available}>
+                  {s.name ?? s.subjectId}
+                </option>
+              ))}
             </select>
           </div>
           <div className="field">
@@ -99,7 +104,7 @@ function PractiseSetup({ preselect }: { preselect?: string }) {
           </div>
         </div>
         <p id="subj-d" className="muted-note">
-          More subjects and units arrive with later content.
+          Each subject has its own practice. More subjects appear when they are published.
         </p>
         <div className="field">
           <label className="label" htmlFor="obj">

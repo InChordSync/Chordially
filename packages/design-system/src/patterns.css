@@ -137,15 +137,15 @@
 }
 
 /* Stat: a number with its label */
-.stat {
+.fact {
   display: grid;
   gap: 2px;
 }
-.stat b {
+.fact b {
   font: 650 1.5rem / 1.1 var(--font);
   letter-spacing: var(--track-head);
 }
-.stat span {
+.fact span {
   color: var(--text-3);
   font-size: var(--fs-small);
 }
