@@ -1,0 +1,14 @@
+[
+  {
+    "id": "MC1",
+    "label": "Mixes up the charge of a particle or where it is found in the atom"
+  },
+  {
+    "id": "MC2",
+    "label": "Uses the wrong number to count a particle, for example the mass number for the protons"
+  },
+  {
+    "id": "MC3",
+    "label": "Uses the atomic number as the group, or swaps group and period"
+  }
+]

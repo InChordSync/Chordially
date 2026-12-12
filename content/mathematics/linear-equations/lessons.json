@@ -1,0 +1,108 @@
+[
+  {
+    "id": "LE1",
+    "objectiveId": "LE1",
+    "title": "Undoing operations",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can solve equations such as $x+7=15$ and $2x-5=9$ and check your answer."
+      },
+      {
+        "title": "Big idea",
+        "body": "An equation is a balance. Whatever you do to one side you must do to the other, so the two sides stay equal. To solve for $x$, **undo** what has been done to it, one operation at a time, in the reverse order."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Look at what is done to $x$: for $2x-5=9$, $x$ is multiplied by 2, then 5 is taken away.\n2. Undo in reverse order: add 5 to both sides, then divide both sides by 2.\n3. Check by putting your answer back into the original equation."
+      },
+      {
+        "title": "Summary",
+        "body": "Do the same to both sides. Undo the last operation first. Always check."
+      }
+    ],
+    "workedExampleIds": [
+      "WL1.1",
+      "WL1.2"
+    ],
+    "checkItemIds": [
+      "L1.1",
+      "L1.2",
+      "L1.3"
+    ],
+    "watchOutFor": [
+      "ML1",
+      "ML5"
+    ]
+  },
+  {
+    "id": "LE2",
+    "objectiveId": "LE2",
+    "title": "Brackets and unknowns on both sides",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can solve equations like $3(x-2)=12$ and $5x+2=3x+10$."
+      },
+      {
+        "title": "Big idea",
+        "body": "When $x$ appears on both sides, collect the $x$ terms on one side and the numbers on the other. When there are brackets, expand them first, multiplying **every** term inside."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Expand any brackets: $3(x-2)=3x-6$.\n2. Move the $x$ terms to one side by adding or subtracting the same thing from both sides.\n3. Move the plain numbers to the other side.\n4. Divide by the coefficient of $x$, then check."
+      },
+      {
+        "title": "Summary",
+        "body": "Expand brackets fully, collect like terms, then solve. Moving a term across the equals sign changes its sign."
+      }
+    ],
+    "workedExampleIds": [
+      "WL2.1",
+      "WL2.2"
+    ],
+    "checkItemIds": [
+      "L2.1",
+      "L2.2",
+      "L2.3"
+    ],
+    "watchOutFor": [
+      "ML2",
+      "ML3"
+    ]
+  },
+  {
+    "id": "LE3",
+    "objectiveId": "LE3",
+    "title": "From a situation to an equation",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can write an equation for a word problem, solve it, and say what the answer means."
+      },
+      {
+        "title": "Big idea",
+        "body": "Choose a letter for the thing you do not know, write what the problem says as an equation, solve it, and then answer the question that was asked, with its units."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Say what the letter stands for, for example $k$ = number of kilometres.\n2. Turn each sentence into part of the equation. A fixed charge is added once; a rate is multiplied by the amount.\n3. Solve the equation.\n4. Check that the answer makes sense in the situation."
+      },
+      {
+        "title": "Summary",
+        "body": "Define the unknown, form the equation, solve, then answer in words."
+      }
+    ],
+    "workedExampleIds": [
+      "WL3.1"
+    ],
+    "checkItemIds": [
+      "L3.1",
+      "L3.2",
+      "L3.3"
+    ],
+    "watchOutFor": [
+      "ML4"
+    ]
+  }
+]

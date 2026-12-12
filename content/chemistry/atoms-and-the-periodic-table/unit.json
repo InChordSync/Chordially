@@ -1,0 +1,33 @@
+{
+  "id": "chemistry.atoms-and-the-periodic-table",
+  "subject": {
+    "id": "chemistry",
+    "name": "Chemistry"
+  },
+  "title": "Atoms and the periodic table",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Items are machine-checked and await human review. Exam-board mappings have not been made.",
+  "objectives": [
+    {
+      "id": "CH1",
+      "title": "Describe the structure of an atom and the charge and place of its three particles",
+      "evidenceTier": "unmapped",
+      "extension": false
+    },
+    {
+      "id": "CH2",
+      "title": "Use atomic number and mass number to find the numbers of protons, neutrons and electrons",
+      "evidenceTier": "unmapped",
+      "extension": false
+    },
+    {
+      "id": "CH3",
+      "title": "Use an electron arrangement to place an element in its group and period",
+      "evidenceTier": "unmapped",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "1.0.0-draft.1"
+}

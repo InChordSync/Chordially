@@ -1,0 +1,389 @@
+[
+  {
+    "id": "C1.1",
+    "objectiveId": "CH1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which particle in an atom has a negative charge?",
+    "solution": "Electrons carry a charge of $-1$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Proton",
+        "correct": false,
+        "why": "A proton carries a charge of $+1$.",
+        "misconceptionId": "MC1"
+      },
+      {
+        "id": "b",
+        "text": "Neutron",
+        "correct": false,
+        "why": "A neutron has no charge.",
+        "misconceptionId": "MC1"
+      },
+      {
+        "id": "c",
+        "text": "Electron",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "Nucleus",
+        "correct": false,
+        "why": "The nucleus is not a particle. It is the centre of the atom and is positive overall.",
+        "misconceptionId": "MC1"
+      }
+    ]
+  },
+  {
+    "id": "C1.2",
+    "objectiveId": "CH1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Where are the protons and neutrons found in an atom?",
+    "solution": "Protons and neutrons make up the nucleus at the centre of the atom.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Spread evenly through the whole atom",
+        "correct": false,
+        "why": "They are packed together in a small nucleus, not spread out.",
+        "misconceptionId": "MC1"
+      },
+      {
+        "id": "b",
+        "text": "Moving around the nucleus in shells",
+        "correct": false,
+        "why": "The particles that move in shells are electrons.",
+        "misconceptionId": "MC1"
+      },
+      {
+        "id": "c",
+        "text": "In the nucleus",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "Only in the outer shell",
+        "correct": false,
+        "why": "Shells hold electrons. Protons and neutrons are in the nucleus.",
+        "misconceptionId": "MC1"
+      }
+    ]
+  },
+  {
+    "id": "C1.3",
+    "objectiveId": "CH1",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Why does a neutral atom have no overall charge?",
+    "solution": "Each proton ($+1$) is balanced by an electron ($-1$), so the total charge is zero.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "It contains no charged particles.",
+        "correct": false,
+        "why": "It does contain charged particles: protons and electrons. Their charges cancel.",
+        "misconceptionId": "MC1"
+      },
+      {
+        "id": "b",
+        "text": "Neutrons cancel the charge of the protons.",
+        "correct": false,
+        "why": "Neutrons have no charge. It is the electrons that cancel the protons.",
+        "misconceptionId": "MC1"
+      },
+      {
+        "id": "c",
+        "text": "It has equal numbers of protons and electrons.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "It has more electrons than protons.",
+        "correct": false,
+        "why": "Extra electrons would make the atom negative overall.",
+        "misconceptionId": "MC1"
+      }
+    ]
+  },
+  {
+    "id": "C2.1",
+    "objectiveId": "CH2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "An atom of sodium has atomic number 11 and mass number 23. How many neutrons does it have?",
+    "solution": "Neutrons = $23 - 11 = 12$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "11",
+        "correct": false,
+        "why": "11 is the number of protons. Neutrons = mass number − atomic number.",
+        "misconceptionId": "MC2"
+      },
+      {
+        "id": "b",
+        "text": "12",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "23",
+        "correct": false,
+        "why": "23 is the number of protons plus neutrons together.",
+        "misconceptionId": "MC2"
+      },
+      {
+        "id": "d",
+        "text": "34",
+        "correct": false,
+        "why": "Adding the two numbers is the wrong way round. Subtract: $23 - 11$.",
+        "misconceptionId": "MC2"
+      }
+    ]
+  },
+  {
+    "id": "C2.2",
+    "objectiveId": "CH2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A neutral chlorine atom has atomic number 17 and mass number 35. How many electrons does it have?",
+    "solution": "In a neutral atom the electrons equal the protons, which equal the atomic number: 17.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "17",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "35",
+        "correct": false,
+        "why": "35 is the mass number (protons plus neutrons). A neutral atom has as many electrons as protons.",
+        "misconceptionId": "MC2"
+      },
+      {
+        "id": "c",
+        "text": "18",
+        "correct": false,
+        "why": "18 is the number of neutrons ($35 - 17$). The electrons equal the protons.",
+        "misconceptionId": "MC2"
+      },
+      {
+        "id": "d",
+        "text": "52",
+        "correct": false,
+        "why": "Adding the two numbers does not give any particle count.",
+        "misconceptionId": "MC2"
+      }
+    ]
+  },
+  {
+    "id": "C2.3",
+    "objectiveId": "CH2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A carbon atom has 6 protons and 6 neutrons. What is its mass number?",
+    "solution": "Mass number = protons + neutrons = $6 + 6 = 12$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "6",
+        "correct": false,
+        "why": "6 is the atomic number. The mass number adds the neutrons.",
+        "misconceptionId": "MC2"
+      },
+      {
+        "id": "b",
+        "text": "12",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "18",
+        "correct": false,
+        "why": "This also counts the 6 electrons. The mass number counts only protons and neutrons.",
+        "misconceptionId": "MC2"
+      },
+      {
+        "id": "d",
+        "text": "0",
+        "correct": false,
+        "why": "Mass number is the total of protons and neutrons, not their difference.",
+        "misconceptionId": "MC2"
+      }
+    ]
+  },
+  {
+    "id": "C3.1",
+    "objectiveId": "CH3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Sodium has the electron arrangement 2,8,1. Which group is it in?",
+    "solution": "The group number is the number of outer electrons: 1.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Group 1",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Group 3",
+        "correct": false,
+        "why": "Three is the number of shells, which gives the period.",
+        "misconceptionId": "MC3"
+      },
+      {
+        "id": "c",
+        "text": "Group 8",
+        "correct": false,
+        "why": "Group 8 would mean eight outer electrons. Sodium has one.",
+        "misconceptionId": "MC3"
+      },
+      {
+        "id": "d",
+        "text": "Group 11",
+        "correct": false,
+        "why": "11 is the atomic number, not the group.",
+        "misconceptionId": "MC3"
+      }
+    ]
+  },
+  {
+    "id": "C3.2",
+    "objectiveId": "CH3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Sodium has the electron arrangement 2,8,1. Which period is it in?",
+    "solution": "Three occupied shells (2, 8 and 1) gives period 3.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Period 1",
+        "correct": false,
+        "why": "Period 1 would mean one shell. Sodium has three.",
+        "misconceptionId": "MC3"
+      },
+      {
+        "id": "b",
+        "text": "Period 2",
+        "correct": false,
+        "why": "Period 2 would mean two shells.",
+        "misconceptionId": "MC3"
+      },
+      {
+        "id": "c",
+        "text": "Period 3",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "Period 11",
+        "correct": false,
+        "why": "11 is the atomic number. The period is the number of shells.",
+        "misconceptionId": "MC3"
+      }
+    ]
+  },
+  {
+    "id": "C3.3",
+    "objectiveId": "CH3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "Carbon has atomic number 6. Which group and period is it in?",
+    "solution": "Carbon is 2,4: two shells so period 2, four outer electrons so group 4.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Group 6, period 2",
+        "correct": false,
+        "why": "6 is the atomic number. Its arrangement is 2,4, so the outer shell has 4 electrons.",
+        "misconceptionId": "MC3"
+      },
+      {
+        "id": "b",
+        "text": "Group 4, period 2",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "Group 2, period 4",
+        "correct": false,
+        "why": "The group and period are swapped. Two shells give the period; four outer electrons give the group.",
+        "misconceptionId": "MC3"
+      },
+      {
+        "id": "d",
+        "text": "Group 4, period 6",
+        "correct": false,
+        "why": "6 is the atomic number, not the number of shells. Carbon has two.",
+        "misconceptionId": "MC3"
+      }
+    ]
+  }
+]

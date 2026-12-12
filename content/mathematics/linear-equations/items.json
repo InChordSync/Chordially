@@ -1,0 +1,389 @@
+[
+  {
+    "id": "L1.1",
+    "objectiveId": "LE1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $x + 7 = 15$.",
+    "solution": "Subtract 7 from both sides: $x = 15 - 7 = 8$. Check: $8 + 7 = 15$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 22$",
+        "correct": false,
+        "why": "Adding 7 to both sides makes the 7 bigger. To undo \"+ 7\" you subtract 7.",
+        "misconceptionId": "ML1"
+      },
+      {
+        "id": "b",
+        "text": "$x = 8$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$x = -8$",
+        "correct": false,
+        "why": "Subtracting 7 from 15 gives a positive 8. Check: $-8 + 7 = -1$, not 15.",
+        "misconceptionId": "ML2"
+      },
+      {
+        "id": "d",
+        "text": "$x = 105$",
+        "correct": false,
+        "why": "Multiplying undoes dividing, not adding. Undo \"+ 7\" by subtracting 7.",
+        "misconceptionId": "ML1"
+      }
+    ]
+  },
+  {
+    "id": "L1.2",
+    "objectiveId": "LE1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $3x = 21$.",
+    "solution": "Divide both sides by 3: $x = 21 \\div 3 = 7$. Check: $3 \\times 7 = 21$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 63$",
+        "correct": false,
+        "why": "$3x$ means 3 multiplied by $x$. To undo multiplying you divide, so $x = 21 \\div 3$.",
+        "misconceptionId": "ML1"
+      },
+      {
+        "id": "b",
+        "text": "$x = 18$",
+        "correct": false,
+        "why": "Taking 3 away is the inverse of adding 3. Here 3 multiplies $x$, so divide by 3.",
+        "misconceptionId": "ML1"
+      },
+      {
+        "id": "c",
+        "text": "$x = 7$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "d",
+        "text": "$x = 24$",
+        "correct": false,
+        "why": "Adding 3 does not undo multiplying by 3. Divide both sides by 3.",
+        "misconceptionId": "ML1"
+      }
+    ]
+  },
+  {
+    "id": "L1.3",
+    "objectiveId": "LE1",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $2x - 5 = 9$.",
+    "solution": "Add 5 to both sides: $2x = 14$. Divide both sides by 2: $x = 7$. Check: $2(7) - 5 = 9$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 2$",
+        "correct": false,
+        "why": "You subtracted 5 from 9, but \"$- 5$\" is undone by adding 5. $2x = 14$, so $x = 7$.",
+        "misconceptionId": "ML1"
+      },
+      {
+        "id": "b",
+        "text": "$x = 7$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$x = 14$",
+        "correct": false,
+        "why": "$2x = 14$ is correct, but that is $2x$, not $x$. Divide both sides by 2.",
+        "misconceptionId": "ML5"
+      },
+      {
+        "id": "d",
+        "text": "$x = 9.5$",
+        "correct": false,
+        "why": "You divided only one term by 2. Add 5 first: $2x = 14$, then divide the whole side by 2.",
+        "misconceptionId": "ML5"
+      }
+    ]
+  },
+  {
+    "id": "L2.1",
+    "objectiveId": "LE2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $5x + 2 = 3x + 10$.",
+    "solution": "Subtract $3x$ from both sides: $2x + 2 = 10$. Subtract 2: $2x = 8$. Divide by 2: $x = 4$. Check: $22 = 22$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 1$",
+        "correct": false,
+        "why": "Subtracting $3x$ from the right moves it to the left as $-3x$, not $+3x$. $5x - 3x = 10 - 2$.",
+        "misconceptionId": "ML2"
+      },
+      {
+        "id": "b",
+        "text": "$x = 4$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$x = 6$",
+        "correct": false,
+        "why": "Moving $+2$ across the equals sign makes it $-2$. $2x = 10 - 2 = 8$, not $12$.",
+        "misconceptionId": "ML2"
+      },
+      {
+        "id": "d",
+        "text": "$x = -4$",
+        "correct": false,
+        "why": "The signs have been mixed up. Check: $5(-4) + 2 = -18$, but $3(-4) + 10 = -2$.",
+        "misconceptionId": "ML2"
+      }
+    ]
+  },
+  {
+    "id": "L2.2",
+    "objectiveId": "LE2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $3(x - 2) = 12$.",
+    "solution": "Divide both sides by 3: $x - 2 = 4$, so $x = 6$. Check: $3(6 - 2) = 12$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 6$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$x = 2$",
+        "correct": false,
+        "why": "Dividing by 3 gives $x - 2 = 4$. Then add 2 (not subtract): $x = 6$.",
+        "misconceptionId": "ML1"
+      },
+      {
+        "id": "c",
+        "text": "$x = \\dfrac{14}{3}$",
+        "correct": false,
+        "why": "Expanding gives $3x - 6$, not $3x - 2$. The 3 multiplies **both** terms in the bracket.",
+        "misconceptionId": "ML3"
+      },
+      {
+        "id": "d",
+        "text": "$x = 10$",
+        "correct": false,
+        "why": "You added 12 and $-2$. First deal with the bracket: expand it or divide both sides by 3.",
+        "misconceptionId": "ML1"
+      }
+    ]
+  },
+  {
+    "id": "L2.3",
+    "objectiveId": "LE2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Solve $2(x + 3) = x + 11$.",
+    "solution": "Expand: $2x + 6 = x + 11$. Subtract $x$: $x + 6 = 11$. Subtract 6: $x = 5$. Check: $2(8) = 16 = 5 + 11$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$x = 8$",
+        "correct": false,
+        "why": "Expanding gives $2x + 6$, not $2x + 3$. The 2 multiplies **both** terms in the bracket.",
+        "misconceptionId": "ML3"
+      },
+      {
+        "id": "b",
+        "text": "$x = 5$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "$x = 17$",
+        "correct": false,
+        "why": "$2x - x = 11 - 6$, not $11 + 6$. Moving $+6$ across the equals sign changes its sign.",
+        "misconceptionId": "ML2"
+      },
+      {
+        "id": "d",
+        "text": "$x = -5$",
+        "correct": false,
+        "why": "Check: $2(-5 + 3) = -4$, but $-5 + 11 = 6$. Re-collect the terms.",
+        "misconceptionId": "ML2"
+      }
+    ]
+  },
+  {
+    "id": "L3.1",
+    "objectiveId": "LE3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "I think of a number, multiply it by 4 and add 3. The answer is 27. Which equation describes this?",
+    "solution": "\"Multiply by 4\" gives $4x$. \"Add 3\" gives $4x + 3$. \"The answer is 27\" gives $4x + 3 = 27$, so $x = 6$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "$4x + 3 = 27$",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "$4(x + 3) = 27$",
+        "correct": false,
+        "why": "This adds 3 first and then multiplies. The 3 is added **after** multiplying.",
+        "misconceptionId": "ML4"
+      },
+      {
+        "id": "c",
+        "text": "$4x - 3 = 27$",
+        "correct": false,
+        "why": "The problem says add 3, not take away 3.",
+        "misconceptionId": "ML4"
+      },
+      {
+        "id": "d",
+        "text": "$x + 4 + 3 = 27$",
+        "correct": false,
+        "why": "The number is multiplied by 4, not added to 4.",
+        "misconceptionId": "ML4"
+      }
+    ]
+  },
+  {
+    "id": "L3.2",
+    "objectiveId": "LE3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "A taxi charges ₦500 plus ₦150 for each kilometre. A trip costs ₦2 000. How many kilometres was the trip?",
+    "solution": "Let $k$ be the distance. $500 + 150k = 2\\,000$, so $150k = 1\\,500$ and $k = 10$ km.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "About 13.3 km",
+        "correct": false,
+        "why": "$2\\,000 \\div 150$ ignores the fixed ₦500. Subtract it first: $2\\,000 - 500 = 1\\,500$.",
+        "misconceptionId": "ML4"
+      },
+      {
+        "id": "b",
+        "text": "10 km",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "c",
+        "text": "About 16.7 km",
+        "correct": false,
+        "why": "The ₦500 is part of the ₦2 000, so it must be taken away, not added.",
+        "misconceptionId": "ML4"
+      },
+      {
+        "id": "d",
+        "text": "3 km",
+        "correct": false,
+        "why": "$1\\,500 \\div 500$ divides by the fixed charge. Divide by ₦150 per kilometre.",
+        "misconceptionId": "ML4"
+      }
+    ]
+  },
+  {
+    "id": "L3.3",
+    "objectiveId": "LE3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "Ade is 3 times as old as his sister. In 4 years the sum of their ages will be 32. How old is his sister now?",
+    "solution": "Let the sister be $s$ now. Ade is $3s$. In 4 years: $(s + 4) + (3s + 4) = 32$, so $4s + 8 = 32$, $s = 6$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "6 years old",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "8 years old",
+        "correct": false,
+        "why": "This forgets that **both** ages grow by 4, so 8 is added to the total, not 4.",
+        "misconceptionId": "ML4"
+      },
+      {
+        "id": "c",
+        "text": "7 years old",
+        "correct": false,
+        "why": "Only one of the two ages was increased by 4. Both people are 4 years older.",
+        "misconceptionId": "ML4"
+      },
+      {
+        "id": "d",
+        "text": "18 years old",
+        "correct": false,
+        "why": "18 is Ade's age ($3 \\times 6$). The question asks about his sister.",
+        "misconceptionId": "ML4"
+      }
+    ]
+  }
+]

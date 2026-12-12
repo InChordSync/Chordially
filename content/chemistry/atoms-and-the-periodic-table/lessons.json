@@ -1,0 +1,104 @@
+[
+  {
+    "id": "CH1",
+    "objectiveId": "CH1",
+    "title": "Inside an atom",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can name the three particles in an atom, say what charge each carries and where it is found."
+      },
+      {
+        "title": "The idea",
+        "body": "An atom has a small, dense **nucleus** at its centre, made of **protons** and **neutrons**. **Electrons** move around the nucleus in shells. Protons carry a charge of $+1$, electrons $-1$, and neutrons are neutral."
+      },
+      {
+        "title": "A closer look",
+        "body": "A neutral atom has the same number of protons as electrons, so the positive and negative charges cancel. Protons and neutrons each have a relative mass of 1. An electron is so light (about $\\frac{1}{1840}$) that its mass is taken as negligible."
+      },
+      {
+        "title": "Summary",
+        "body": "Nucleus: protons (+1) and neutrons (0). Shells: electrons (−1). In a neutral atom, protons = electrons."
+      }
+    ],
+    "workedExampleIds": [
+      "WC1.1"
+    ],
+    "checkItemIds": [
+      "C1.1",
+      "C1.2",
+      "C1.3"
+    ],
+    "watchOutFor": [
+      "MC1"
+    ]
+  },
+  {
+    "id": "CH2",
+    "objectiveId": "CH2",
+    "title": "Counting particles",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can work out how many protons, neutrons and electrons an atom has from two numbers."
+      },
+      {
+        "title": "The idea",
+        "body": "The **atomic number** is the number of protons. It is the same for every atom of an element. The **mass number** is the number of protons plus neutrons. So **neutrons = mass number − atomic number**, and in a neutral atom **electrons = protons**."
+      },
+      {
+        "title": "A closer look",
+        "body": "Sodium has atomic number 11 and mass number 23. It has 11 protons, $23 - 11 = 12$ neutrons and 11 electrons. The mass number counts only the particles in the nucleus; electrons are too light to count."
+      },
+      {
+        "title": "Summary",
+        "body": "Protons = atomic number. Neutrons = mass number − atomic number. Electrons = protons (neutral atom)."
+      }
+    ],
+    "workedExampleIds": [
+      "WC2.1"
+    ],
+    "checkItemIds": [
+      "C2.1",
+      "C2.2",
+      "C2.3"
+    ],
+    "watchOutFor": [
+      "MC2"
+    ]
+  },
+  {
+    "id": "CH3",
+    "objectiveId": "CH3",
+    "title": "Groups and periods",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can use an electron arrangement to say which group and which period an element is in."
+      },
+      {
+        "title": "The idea",
+        "body": "Electrons fill shells from the inside out: the first shell holds up to 2, the second up to 8, and the third is filled to 8 for the first 20 elements. The elements are arranged in the periodic table so that the **period** number is the number of occupied shells and the **group** number is the number of electrons in the outer shell."
+      },
+      {
+        "title": "A closer look",
+        "body": "Sodium has the arrangement 2,8,1: three shells, so period 3, and one outer electron, so group 1. Chlorine is 2,8,7: period 3, group 7. Elements in the same group have the same number of outer electrons, which is why they react in similar ways."
+      },
+      {
+        "title": "Summary",
+        "body": "Shells = period. Outer electrons = group. Same group, similar reactions."
+      }
+    ],
+    "workedExampleIds": [
+      "WC3.1"
+    ],
+    "checkItemIds": [
+      "C3.1",
+      "C3.2",
+      "C3.3"
+    ],
+    "watchOutFor": [
+      "MC3"
+    ]
+  }
+]

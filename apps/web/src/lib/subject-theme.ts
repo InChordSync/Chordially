@@ -3,7 +3,7 @@
  * depend on a subject's id), keyed by id with a generic fallback so any subject a build lists is shown consistently.
  */
 export type Hue = 'sage' | 'lav' | 'sky' | 'peach' | 'ochre';
-export type Art = 'grid' | 'cross' | 'lines' | 'cells' | 'vector' | 'mark';
+export type Art = 'grid' | 'cross' | 'lines' | 'cells' | 'vector' | 'atom' | 'mark';
 export interface SubjectTheme {
   hue: Hue;
   art: Art;
@@ -15,6 +15,7 @@ const KNOWN: Record<string, SubjectTheme> = {
   english: { hue: 'ochre', art: 'lines' },
   biology: { hue: 'sage', art: 'cells' },
   physics: { hue: 'sky', art: 'vector' },
+  chemistry: { hue: 'sage', art: 'atom' },
 };
 const FALLBACK: Hue[] = ['sage', 'lav', 'sky', 'peach', 'ochre'];
 
