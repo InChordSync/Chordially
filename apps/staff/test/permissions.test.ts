@@ -64,6 +64,15 @@ describe('studioSubjects', () => {
       ),
     ).toEqual(['a', 'mathematics']);
   });
+
+  it('lets "*" reach every subject the deployment lists, without repeating one already assigned', () => {
+    expect(
+      studioSubjects(
+        [grant('editor', '*'), grant('author', 'chemistry')],
+        ['mathematics', 'chemistry'],
+      ),
+    ).toEqual(['mathematics', 'chemistry']);
+  });
 });
 
 describe('navigation model', () => {

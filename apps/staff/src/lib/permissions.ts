@@ -67,16 +67,21 @@ export const canAny = (
   now = Date.now(),
 ) => permissions.some((p) => can(assignments, p, undefined, now));
 
-/** Subjects in which the person can read Studio content. '*' means every subject: the configured default is used. */
+/**
+ * Subjects in which the person can read Studio content. '*' means every subject: the platform has no subject catalogue
+ * yet, so it stands for the subjects this deployment lists (one default, or several).
+ */
 export function studioSubjects(
   assignments: readonly GrantedRole[],
-  fallback: string,
+  fallback: string | readonly string[],
   now = Date.now(),
 ): string[] {
   const out = new Set<string>();
   for (const a of assignments) {
     if (!live(a, now) || !(ROLE_PERMISSIONS[a.role] ?? []).includes('content.read')) continue;
-    out.add(a.subjectId === '*' ? fallback : a.subjectId);
+    if (a.subjectId === '*')
+      for (const f of typeof fallback === 'string' ? [fallback] : fallback) out.add(f);
+    else out.add(a.subjectId);
   }
   return [...out];
 }

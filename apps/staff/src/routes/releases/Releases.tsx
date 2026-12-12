@@ -15,7 +15,7 @@ import { useAsync } from '../../lib/useAsync';
 import { EmptyState, ErrorState, LoadingRows } from '../../ui/States';
 import { VersionBadge } from '../../ui/VersionBadge';
 import { when } from '../console/ReasonDialog';
-import { DEFAULT_SUBJECT } from '../StudioOverview';
+import { DEFAULT_SUBJECT, STUDIO_SUBJECTS } from '../StudioOverview';
 import {
   PromoteDialog,
   PublishDialog,
@@ -48,7 +48,7 @@ const CAUSE_LABEL: Record<PointerMove['cause'], string> = {
 export function Releases() {
   const { api, state } = useAuth();
   const me = state.status === 'authenticated' ? state.me : null;
-  const subject = studioSubjects(me?.assignments ?? [], DEFAULT_SUBJECT)[0] ?? DEFAULT_SUBJECT;
+  const subject = studioSubjects(me?.assignments ?? [], STUDIO_SUBJECTS)[0] ?? DEFAULT_SUBJECT;
   const canPublish = can(me?.assignments ?? [], 'content.publish', subject);
   const [tick, setTick] = useState(0);
   const reload = () => setTick((t) => t + 1);

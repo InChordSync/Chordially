@@ -8,7 +8,7 @@ import { subjectName, unitName } from '../../lib/unit';
 import { useAsync } from '../../lib/useAsync';
 import { EmptyState, ErrorState, LoadingRows } from '../../ui/States';
 import { CheckBadge, VersionBadge, when } from '../../ui/VersionBadge';
-import { DEFAULT_SUBJECT } from '../StudioOverview';
+import { STUDIO_SUBJECTS } from '../StudioOverview';
 
 export const REVIEW_BADGE: Record<ReviewLabel, [string, string]> = {
   not_started: ['badge', 'Not started'],
@@ -38,7 +38,7 @@ export function ReviewQueue() {
   const [filter, setFilter] = useState<Filter>('all');
   const [order, setOrder] = useState<'new' | 'old'>('new');
   const assignments = state.status === 'authenticated' ? state.me.assignments : [];
-  const subjects = studioSubjects(assignments, DEFAULT_SUBJECT);
+  const subjects = studioSubjects(assignments, STUDIO_SUBJECTS);
   const requested = params.get('subject');
   const subject = requested && subjects.includes(requested) ? requested : (subjects[0] ?? '');
   const data = useAsync(() => api.reviewQueue(subject), subject);

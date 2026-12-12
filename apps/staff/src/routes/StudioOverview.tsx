@@ -11,6 +11,14 @@ import { STATE_LABEL, VersionBadge } from '../ui/VersionBadge';
 
 /** Subject used when a role is scoped to every subject ('*'). Configurable per deployment. */
 export const DEFAULT_SUBJECT = import.meta.env['VITE_DEFAULT_SUBJECT_ID'] ?? 'mathematics';
+/** The subjects a role scoped to every subject ('*') reaches. Set `VITE_STUDIO_SUBJECTS` to a comma-separated list. */
+export const STUDIO_SUBJECTS: string[] = (() => {
+  const list = String(import.meta.env['VITE_STUDIO_SUBJECTS'] ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return list.length ? list : [DEFAULT_SUBJECT];
+})();
 
 const PIPELINE: VersionState[] = ['draft', 'in_review', 'approved', 'published'];
 const PIPELINE_NOTE: Record<string, string> = {
@@ -33,7 +41,7 @@ export function StudioOverview() {
   const { state, api } = useAuth();
   const [params, setParams] = useSearchParams();
   const assignments = state.status === 'authenticated' ? state.me.assignments : [];
-  const subjects = studioSubjects(assignments, DEFAULT_SUBJECT);
+  const subjects = studioSubjects(assignments, STUDIO_SUBJECTS);
   const requested = params.get('subject');
   const subject = requested && subjects.includes(requested) ? requested : (subjects[0] ?? '');
 
