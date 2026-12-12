@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/v1/:path*", "destination": "https://chordially-api.sandbox.name.ng/v1/:path*" },
+    {
+      "source": "/v1/:path*",
+      "destination": "https://gateway.sandbox.name.ng/chordially/v1/:path*"
+    },
     { "source": "/((?!v1/|assets/).*)", "destination": "/index.html" }
   ],
   "headers": [

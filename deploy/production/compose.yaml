@@ -11,9 +11,10 @@
 #   /srv/data/volumes/chordially/postgres   PostgreSQL data (bind mount, like the existing shared postgres stack)
 #   /srv/data/backups/chordially            pg_dump archives (backup.sh)
 #
-# Nothing here publishes a port to the network. The API is reached by the existing cloudflared container over the
-# existing external `gateway_net` (public hostname chordially-api.sandbox.name.ng), and on 127.0.0.1:3100 only
-# for operator health checks over Tailscale SSH.
+# Nothing here publishes a port to the network. The API is reached through the shared gateway
+# (https://gateway.sandbox.name.ng/chordially/...): cloudflared -> Caddy, which strips the `/chordially` prefix and
+# proxies to chordially-api:3000 over the existing external `gateway_net`. It is also on 127.0.0.1:3100 only for
+# operator health checks over Tailscale SSH.
 # PostgreSQL sits on an internal network with no route out and no host port.
 
 # Not `chordially`: that is the project name of the repository's local development docker-compose.yml, and sharing it
