@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import type {
   Environment,
@@ -48,7 +48,11 @@ const CAUSE_LABEL: Record<PointerMove['cause'], string> = {
 export function Releases() {
   const { api, state } = useAuth();
   const me = state.status === 'authenticated' ? state.me : null;
-  const subject = studioSubjects(me?.assignments ?? [], STUDIO_SUBJECTS)[0] ?? DEFAULT_SUBJECT;
+  const [params, setParams] = useSearchParams();
+  const subjects = studioSubjects(me?.assignments ?? [], STUDIO_SUBJECTS);
+  const requested = params.get('subject');
+  const subject =
+    requested && subjects.includes(requested) ? requested : (subjects[0] ?? DEFAULT_SUBJECT);
   const canPublish = can(me?.assignments ?? [], 'content.publish', subject);
   const [tick, setTick] = useState(0);
   const reload = () => setTick((t) => t + 1);
@@ -88,25 +92,49 @@ export function Releases() {
             {unit ? ` · ${unit}` : ''} · devices only ever move forward
           </p>
         </div>
-        {units.length > 1 ? (
-          <div className="field">
-            <label className="label" htmlFor="release-unit">
-              Unit
-            </label>
-            <select
-              id="release-unit"
-              className="select"
-              value={unit ?? ''}
-              onChange={(e) => setChosenUnit(e.target.value)}
-            >
-              {units.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
+        <div
+          className="row"
+          style={{ gap: 'var(--s-4)', alignItems: 'flex-end', flexWrap: 'wrap' }}
+        >
+          {subjects.length > 1 ? (
+            <div className="field" style={{ minWidth: '12rem' }}>
+              <label className="label" htmlFor="release-subject">
+                Subject
+              </label>
+              <select
+                id="release-subject"
+                className="select"
+                value={subject}
+                onChange={(e) => setParams({ subject: e.target.value })}
+              >
+                {subjects.map((s) => (
+                  <option key={s} value={s}>
+                    {subjectName(s)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          {units.length > 1 ? (
+            <div className="field">
+              <label className="label" htmlFor="release-unit">
+                Unit
+              </label>
+              <select
+                id="release-unit"
+                className="select"
+                value={unit ?? ''}
+                onChange={(e) => setChosenUnit(e.target.value)}
+              >
+                {units.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+        </div>
       </div>
       {done ? (
         <div className="alert ok" role="status" style={{ marginBottom: 'var(--s-4)' }}>
