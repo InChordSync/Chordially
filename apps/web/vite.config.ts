@@ -15,7 +15,9 @@ export default defineConfig({
         theme_color: '#3b7656',
         background_color: '#faf6ee',
         display: 'standalone',
-        start_url: '/',
+        // The id keeps the installed app's identity from when it started at "/".
+        id: '/',
+        start_url: '/app/',
         scope: '/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

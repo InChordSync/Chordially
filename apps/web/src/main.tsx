@@ -13,22 +13,27 @@ import { App } from './App';
 import { Landing } from './views/Landing';
 import { followSystemTheme } from './lib/theme';
 import { UPDATE_CHECK_MS, updateReady } from './lib/sw-update';
+import { isStandalone, resolveEntry } from './lib/entry';
 
-// A new version waits until the learner chooses to update, or until the app is next opened: never mid-question.
-const updateSW = registerSW({
-  immediate: true,
-  onNeedRefresh: () => updateReady(updateSW),
-  onRegisteredSW: (_url, registration) => {
-    if (!registration) return;
-    // Long-open tabs still learn about a new version; a failed check (offline) is simply tried again next time.
-    setInterval(() => void registration.update().catch(() => undefined), UPDATE_CHECK_MS);
-  },
-});
-followSystemTheme();
+// "/" is the public landing page (no device storage, no sign-in, no content download); the learner app is at /app/.
+const entry = resolveEntry(window.location, isStandalone());
 
-// The public landing page is a plain page at /welcome: no device storage, no sign-in, no content download.
-const onLanding = window.location.pathname.replace(/\/+$/, '') === '/welcome';
+if (entry.kind === 'redirect') {
+  window.location.replace(entry.to);
+} else {
+  // A new version waits until the learner chooses to update, or until the app is next opened: never mid-question.
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh: () => updateReady(updateSW),
+    onRegisteredSW: (_url, registration) => {
+      if (!registration) return;
+      // Long-open tabs still learn about a new version; a failed check (offline) is simply tried again next time.
+      setInterval(() => void registration.update().catch(() => undefined), UPDATE_CHECK_MS);
+    },
+  });
+  followSystemTheme();
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>{onLanding ? <Landing /> : <App />}</StrictMode>,
-);
+  createRoot(document.getElementById('root') as HTMLElement).render(
+    <StrictMode>{entry.kind === 'landing' ? <Landing /> : <App />}</StrictMode>,
+  );
+}

@@ -12,7 +12,7 @@ async function answer(page: Page, scope = page.locator('main')) {
 }
 
 async function practise(page: Page, questions: number) {
-  await page.goto('/#/practise/QE2');
+  await page.goto('/app/#/practise/QE2');
   await page.getByRole('button', { name: 'Start session' }).click();
   for (let i = 0; i < questions; i += 1) {
     await answer(page);
@@ -26,7 +26,7 @@ test.describe('learner journeys on the real API', () => {
   test('Learn: open the unit, read a lesson with rendered maths, and continue it from the dashboard', async ({
     page,
   }) => {
-    await page.goto('/#/learn');
+    await page.goto('/app/#/learn');
     await expect(page.getByRole('heading', { level: 1, name: 'Mathematics' })).toBeVisible({
       timeout: 30_000,
     });
@@ -37,16 +37,16 @@ test.describe('learner journeys on the real API', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Quadratic Equations' }),
     ).toBeVisible();
-    await page.goto('/#/learn/QE1');
+    await page.goto('/app/#/learn/QE1');
     await expect(page.locator('.katex').first()).toBeVisible();
-    await page.goto('/#/');
+    await page.goto('/app/#/');
     await expect(page.getByRole('region', { name: 'Continue learning' })).toBeVisible();
   });
 
   test('Subjects: the subject is shown, the switcher lists it, and Explore opens it', async ({
     page,
   }) => {
-    await page.goto('/#/');
+    await page.goto('/app/#/');
     await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
@@ -57,7 +57,7 @@ test.describe('learner journeys on the real API', () => {
     );
     await page.keyboard.press('Escape');
     await expect(page.locator('.switcher-menu')).toHaveCount(0);
-    await page.goto('/#/subjects');
+    await page.goto('/app/#/subjects');
     await expect(page.getByRole('heading', { level: 1, name: 'Subjects' })).toBeVisible();
     await page.getByRole('button', { name: /Open/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Mathematics' })).toBeVisible();
@@ -66,12 +66,12 @@ test.describe('learner journeys on the real API', () => {
   test('Practise: a session gives server-verified progress that the dashboard and Progress page show', async ({
     page,
   }) => {
-    await page.goto('/#/');
+    await page.goto('/app/#/');
     await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
     await practise(page, 2);
-    await page.goto('/#/progress');
+    await page.goto('/app/#/progress');
     const row = page.locator('.tbl-row', { hasText: 'QE2' });
     await expect(row).toContainText(/2 verified/, { timeout: 30_000 });
   });
@@ -79,7 +79,7 @@ test.describe('learner journeys on the real API', () => {
   test('Exam: a paper has no feedback while running, survives a refresh, and shows results after submission', async ({
     page,
   }) => {
-    await page.goto('/#/exam');
+    await page.goto('/app/#/exam');
     await page.getByRole('button', { name: 'Start mock paper' }).click();
     await expect(page.getByRole('timer')).toBeVisible();
     await answer(page);
@@ -99,11 +99,11 @@ test.describe('learner journeys on the real API', () => {
     page,
     context,
   }) => {
-    await page.goto('/#/');
+    await page.goto('/app/#/');
     await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
       timeout: 30_000,
     });
-    await page.goto('/#/practise/QE3');
+    await page.goto('/app/#/practise/QE3');
     await page.getByRole('button', { name: 'Start session' }).click();
     await expect(page.getByRole('button', { name: 'Check answer' })).toBeVisible();
     await context.setOffline(true);
@@ -129,7 +129,7 @@ test.describe('responsive layouts', () => {
     }) => {
       await page.setViewportSize({ width, height });
       for (const hash of ['#/', '#/learn', '#/practise', '#/exam', '#/progress', '#/learn/QE1']) {
-        await page.goto(`/${hash}`);
+        await page.goto(`/app/${hash}`);
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({
           timeout: 30_000,
         });
@@ -138,7 +138,7 @@ test.describe('responsive layouts', () => {
         );
         expect(overflow, `${hash} overflows at ${width}px`).toBeLessThanOrEqual(1);
       }
-      await page.goto('/#/exam');
+      await page.goto('/app/#/exam');
       await page.getByRole('button', { name: 'Start mock paper' }).click();
       await expect(page.getByRole('timer')).toBeVisible();
       expect(

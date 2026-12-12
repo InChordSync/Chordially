@@ -8,7 +8,7 @@ describe('Landing page', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const start = screen.getAllByRole('link', { name: /Start learning/ });
     expect(start.length).toBeGreaterThanOrEqual(2);
-    for (const a of start) expect(a).toHaveAttribute('href', '/#/');
+    for (const a of start) expect(a).toHaveAttribute('href', '/app/#/');
     expect(screen.getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how');
     for (const h of [
       'Everything here is in the app today',

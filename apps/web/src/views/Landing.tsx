@@ -3,8 +3,8 @@ import { LogoMark, Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icon-paths';
 
 /** Where "open the app" goes. The app lives at the root of this site, on its own hash routes. */
-const APP = '/#/';
-const SUBJECTS = '/#/subjects';
+const APP = '/app/#/';
+const SUBJECTS = '/app/#/subjects';
 
 const FEATURES: { icon: IconName; tone: string; title: string; text: string }[] = [
   {
@@ -134,7 +134,7 @@ export function Landing() {
       </a>
       <header className="lp-head">
         <div className="container lp-head-in">
-          <a className="logo" href="/welcome" aria-label="Chordially home">
+          <a className="logo" href="/" aria-label="Chordially home">
             <LogoMark />
             <span>Chordially</span>
           </a>
@@ -312,7 +312,7 @@ export function Landing() {
 
       <footer className="lp-foot">
         <div className="container lp-foot-in">
-          <a className="logo" href="/welcome" aria-label="Chordially home">
+          <a className="logo" href="/" aria-label="Chordially home">
             <LogoMark />
             <span>Chordially</span>
           </a>

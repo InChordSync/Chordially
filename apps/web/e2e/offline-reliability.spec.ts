@@ -11,7 +11,7 @@ import { readEvidence } from './helpers';
 const BUILD = 'http://localhost:4176';
 const SW = fileURLToPath(new URL('../dist/e2e/sw.js', import.meta.url));
 
-async function home(page: Page, url = '/#/') {
+async function home(page: Page, url = '/app/#/') {
   await page.goto(url);
   await expect(page.getByRole('heading', { level: 1, name: 'Your learning' })).toBeVisible({
     timeout: 30_000,
