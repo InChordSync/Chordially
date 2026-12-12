@@ -397,6 +397,32 @@ export class StaffService implements OnModuleInit {
     });
   }
 
+  /**
+   * Resumes a session from the token a browser kept in its HttpOnly cookie. Refused like any other bad token when the
+   * session is missing, expired, revoked or its account is disabled. The session, its expiry and its MFA state are
+   * exactly as they were, so a resume can never skip a step the session had not completed.
+   */
+  async resume(token: string | undefined) {
+    const ctx = token ? await this.resolve(token) : null;
+    if (!ctx || !token) throw new UnauthorizedException('Invalid or expired session');
+    await this.audit.record({
+      actorType: 'staff',
+      actorId: ctx.staff.id,
+      action: 'staff.session.resumed',
+      targetType: 'session',
+      targetId: ctx.session.id,
+    });
+    return {
+      sessionToken: token,
+      expiresAt: ctx.session.expiresAt.toISOString(),
+      mfa: ctx.session.mfaVerified
+        ? ('verified' as const)
+        : ctx.staff.mfaEnrolledAt
+          ? ('verify_required' as const)
+          : ('enrol_required' as const),
+    };
+  }
+
   async logout(ctx: StaffContext) {
     await this.store.updateSession(ctx.session.id, { revokedAt: this.clock.now() });
     await this.audit.record({
