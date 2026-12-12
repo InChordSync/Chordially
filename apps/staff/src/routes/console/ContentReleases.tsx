@@ -7,7 +7,7 @@ import { subjectName } from '../../lib/unit';
 import { useAsync } from '../../lib/useAsync';
 import { ErrorState, LoadingRows } from '../../ui/States';
 import { VersionBadge } from '../../ui/VersionBadge';
-import { DEFAULT_SUBJECT } from '../StudioOverview';
+import { DEFAULT_SUBJECT, STUDIO_SUBJECTS } from '../StudioOverview';
 import { when } from './ReasonDialog';
 
 /**
@@ -17,7 +17,7 @@ import { when } from './ReasonDialog';
 export function ContentReleases() {
   const { api, state } = useAuth();
   const mine = state.status === 'authenticated' ? state.me.assignments : [];
-  const subject = studioSubjects(mine, DEFAULT_SUBJECT)[0] ?? DEFAULT_SUBJECT;
+  const subject = studioSubjects(mine, STUDIO_SUBJECTS)[0] ?? DEFAULT_SUBJECT;
   const data = useAsync(async () => {
     const [v, r] = await Promise.all([api.versions(subject), api.releases(subject)]);
     return { versions: v.versions, ...r };

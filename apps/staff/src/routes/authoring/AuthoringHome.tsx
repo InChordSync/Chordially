@@ -12,7 +12,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { EmptyState, ErrorState, LoadingRows } from '../../ui/States';
 import { CheckBadge, VersionBadge, when } from '../../ui/VersionBadge';
-import { DEFAULT_SUBJECT } from '../StudioOverview';
+import { STUDIO_SUBJECTS } from '../StudioOverview';
 
 interface UnitGroup {
   unitId: string;
@@ -40,7 +40,7 @@ export function AuthoringHome() {
   const [dialog, setDialog] = useState<'copy' | 'import' | null>(null);
   const assignments = state.status === 'authenticated' ? state.me.assignments : [];
   const me = state.status === 'authenticated' ? state.me.id : '';
-  const subjects = studioSubjects(assignments, DEFAULT_SUBJECT);
+  const subjects = studioSubjects(assignments, STUDIO_SUBJECTS);
   const requested = params.get('subject');
   const subject = requested && subjects.includes(requested) ? requested : (subjects[0] ?? '');
   const data = useAsync(() => api.versions(subject), subject);
