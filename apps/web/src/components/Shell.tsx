@@ -92,9 +92,13 @@ export function Shell({
           <LogoMark />
         </a>
         {crumbs.length > 1 && crumbs[crumbs.length - 2]?.to && (
-          <a className="topbar-back" href={crumbs[crumbs.length - 2]?.to}>
+          <a
+            className="topbar-back"
+            href={crumbs[crumbs.length - 2]?.to}
+            aria-label={`Back to ${crumbs[crumbs.length - 2]?.label}`}
+          >
             <Icon name="back" size="sm" />
-            <span>{crumbs[crumbs.length - 2]?.label}</span>
+            <span aria-hidden="true">{crumbs[crumbs.length - 2]?.label}</span>
           </a>
         )}
         <div className="topbar-switch">

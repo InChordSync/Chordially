@@ -113,9 +113,20 @@
   .topbar .crumbs {
     display: none;
   }
-  .topbar-back + .topbar-switch,
-  .topbar-back ~ .topbar-switch {
-    display: none;
+  /* Back is an icon on a phone so the subject switcher stays reachable on every screen. */
+  .topbar-back {
+    width: var(--tap);
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .topbar-back span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 @media (min-width: 960px) {
@@ -253,7 +264,7 @@
   display: none;
 }
 @media (max-width: 959px) {
-  .switcher.top .switcher-menu {
+  .switcher-menu.top {
     position: fixed;
     left: 0;
     right: 0;
@@ -266,7 +277,7 @@
     overflow: auto;
     animation: sheet-in var(--dur-2) var(--ease);
   }
-  .switcher.top .switcher-scrim {
+  .switcher-scrim {
     display: block;
     position: fixed;
     inset: 0;
