@@ -59,7 +59,10 @@ test.describe('learner journeys on the real API', () => {
     await expect(page.locator('.switcher-menu')).toHaveCount(0);
     await page.goto('/app/#/subjects');
     await expect(page.getByRole('heading', { level: 1, name: 'Subjects' })).toBeVisible();
-    await page.getByRole('link', { name: /Mathematics/ }).first().click();
+    await page
+      .getByRole('link', { name: /Mathematics/ })
+      .first()
+      .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Mathematics' })).toBeVisible();
   });
 
