@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import type { CSSProperties } from 'react';
 import { Html } from '../components/Html';
 import { StateBadge } from '../components/StateBadge';
 import { formatClock, remainingMs } from '../lib/exam';
@@ -11,8 +10,8 @@ import type { ObjectiveView } from '../lib/view';
 import { useApp } from '../state';
 import { Icon } from '../ui/Icon';
 import { ContinueCard } from './Learn';
-import { subjectTone } from '../lib/subjects';
-import type { Suggestion } from '../lib/recommend';
+import { groupSubjects } from '../lib/subjects';
+import { themeFor } from '../lib/subject-theme';
 import { SessionRow } from './Practise';
 
 /** How many objectives sit in each broad state. Counts, never an averaged percentage. */
@@ -28,22 +27,6 @@ export function stateCounts(views: Map<string, ObjectiveView>) {
     else building += 1;
   }
   return { firm, building, review, fresh, total: views.size };
-}
-
-/** A suggestion's title with its objective's mathematics set properly, not as plain text. */
-function Rich({
-  s,
-  unit,
-}: {
-  s: Suggestion;
-  unit: { objectives: { id: string; title: string; titleHtml: string }[] };
-}) {
-  const o = s.objectiveId ? unit.objectives.find((x) => x.id === s.objectiveId) : undefined;
-  return o && s.title.includes(o.title) ? (
-    <Html as="span" html={s.title.replace(o.title, o.titleHtml)} />
-  ) : (
-    <>{s.title}</>
-  );
 }
 
 export function Dashboard() {
@@ -82,11 +65,11 @@ export function Dashboard() {
   const started = lessonsDone > 0 || evidence.length > 0 || !!learner.lastLesson;
 
   return (
-    <div className="stack-lg">
-      <div className="greet">
+    <div className="page">
+      <div className="pagehead">
         <p className="eyebrow">{hello}</p>
         <h1>Your learning</h1>
-        <p className="t2">
+        <p className="lede">
           {started
             ? `You are learning ${unit.subject.name}. Pick up where you left off.`
             : `Start with one short lesson in ${unit.subject.name}. Your progress is saved as you go.`}
@@ -94,57 +77,52 @@ export function Dashboard() {
       </div>
 
       {exam ? (
-        <section className="focus-panel" aria-label="Resume your exam">
-          <div className="stack">
-            <p className="kind">An exam is in progress</p>
+        <section className="band" aria-label="Resume your exam">
+          <div className="band-main">
+            <p className="eyebrow">An exam is in progress</p>
             <h2>{exam.title}</h2>
-            <p className="t2">
+            <p className="band-sub">
               {formatClock(Math.ceil(remainingMs(exam) / 1000))} left. The clock keeps running until
               you submit.
             </p>
-            <div className="row">
-              <a className="btn btn-primary btn-lg" href={href.exam()}>
-                Resume your exam <Icon name="arrow" size="sm" />
-              </a>
-            </div>
           </div>
+          <a className="btn btn-primary btn-lg" href={href.exam()}>
+            Resume your exam <Icon name="arrow" size="sm" />
+          </a>
         </section>
       ) : practice ? (
-        <section className="focus-panel" aria-label="Resume practice">
-          <div className="stack">
-            <p className="kind">A practice session is in progress</p>
+        <section className="band" aria-label="Resume practice">
+          <div className="band-main">
+            <p className="eyebrow">A practice session is in progress</p>
             <h2>
               {practice.objectiveIds.length === 1
                 ? `Practise ${practice.objectiveIds[0]}`
                 : 'Mixed practice'}
             </h2>
-            <p className="t2">
+            <p className="band-sub">
               {practice.answers.filter((a) => a.attempt === 1).length} of {practice.size} answered.
             </p>
-            <div className="row">
-              <a className="btn btn-primary btn-lg" href={href.practise()}>
-                Resume practice <Icon name="arrow" size="sm" />
-              </a>
-            </div>
           </div>
+          <a className="btn btn-primary btn-lg" href={href.practise()}>
+            Resume practice <Icon name="arrow" size="sm" />
+          </a>
         </section>
       ) : lesson ? (
         <ContinueCard objectiveId={lesson} />
       ) : (
-        <section className="focus-panel hero-card" aria-label="Start here">
-          <div className="stack">
-            <p className="kind">{first ? 'Suggested next' : 'Start here'}</p>
-            <h2>{first ? <Rich s={first} unit={unit} /> : unit.title}</h2>
-            <p className="t2">
+        <section className="band" aria-label="Start here">
+          <div className="band-main">
+            <p className="eyebrow">{first ? 'Suggested next' : 'Start here'}</p>
+            <h2>{first ? first.title : unit.title}</h2>
+            <p className="band-sub">
               {first?.reason ??
                 'Learn an idea, practise it, then sit a timed paper. Each works on its own.'}
             </p>
-            <div className="row">
-              <a className="btn btn-primary btn-lg" href={first?.href ?? href.unit(unit.id)}>
-                {first?.kind === 'learn' ? 'Start the lesson' : first ? 'Go' : 'Start learning'}
-              </a>
-            </div>
           </div>
+          <a className="btn btn-primary btn-lg" href={first?.href ?? href.unit(unit.id)}>
+            {first?.kind === 'learn' ? 'Start the lesson' : first ? 'Go' : 'Start learning'}{' '}
+            <Icon name="arrow" size="sm" />
+          </a>
         </section>
       )}
 
@@ -158,45 +136,44 @@ export function Dashboard() {
         </p>
       )}
 
-      <ul className="stat-tiles" aria-label="Your progress at a glance">
-        <li className="card pad-sm">
-          <span className="ring" style={{ '--p': lessonPct } as CSSProperties} aria-hidden="true">
-            <span>
-              {lessonsDone}/{unit.lessons.length}
-            </span>
+      <ul className="glance" aria-label="Your progress at a glance">
+        <li>
+          <b>
+            {lessonsDone}
+            <small> of {unit.lessons.length}</small>
+          </b>
+          <span>lessons finished</span>
+          <span
+            className="meter"
+            role="img"
+            aria-label={`${lessonsDone} of ${unit.lessons.length} lessons finished`}
+          >
+            <span style={{ width: `${lessonPct}%` }} />
           </span>
-          <div className="fact">
-            <b>
-              {lessonsDone} of {unit.lessons.length}
-            </b>
-            <span>lessons finished</span>
-          </div>
         </li>
-        <li className="card pad-sm">
-          <span className="stat-ico tone-sage" aria-hidden="true">
-            <Icon name="check2" />
+        <li>
+          <b>
+            {counts.firm}
+            <small> of {counts.total}</small>
+          </b>
+          <span>objectives mastered</span>
+          <span
+            className="meter"
+            role="img"
+            aria-label={`${counts.firm} of ${counts.total} objectives mastered`}
+          >
+            <span style={{ width: `${counts.total ? (counts.firm / counts.total) * 100 : 0}%` }} />
           </span>
-          <div className="fact">
-            <b>
-              {counts.firm} of {counts.total}
-            </b>
-            <span>objectives mastered</span>
-          </div>
         </li>
-        <li className="card pad-sm">
-          <span className="stat-ico tone-sky" aria-hidden="true">
-            <Icon name="practise" />
-          </span>
-          <div className="fact">
-            <b>{counted}</b>
-            <span>answers counted</span>
-          </div>
+        <li>
+          <b>{counted}</b>
+          <span>answers counted</span>
         </li>
       </ul>
 
-      <div className="cols-main">
-        <div className="stack-lg">
-          <section aria-labelledby="ov-h" className="card session-card">
+      <div className="cols">
+        <div className="col-main stack-lg">
+          <section aria-labelledby="ov-h" className="panel">
             <div className="section-head">
               <h2 id="ov-h">Overall progress</h2>
               <a className="btn btn-sm btn-ghost" href={href.progress()}>
@@ -270,9 +247,7 @@ export function Dashboard() {
                       />
                     </span>
                     <div>
-                      <b>
-                        <Rich s={s} unit={unit} />
-                      </b>
+                      <b>{s.title}</b>
                       <div className="small t3">{s.reason}</div>
                     </div>
                     {s.kind === 'review' ? (
@@ -394,37 +369,42 @@ export function Dashboard() {
           </div>
         </div>
 
-        <aside className="stack">
-          <section className="card pad subjects-snap" aria-labelledby="sj-h">
+        <aside className="col-side stack" aria-label="Your subjects and unit">
+          <section aria-labelledby="sj-h">
             <div className="section-head">
               <h2 id="sj-h">Your subjects</h2>
               <a className="btn btn-sm btn-ghost" href={href.subjects()}>
                 Explore
               </a>
             </div>
-            <ul className="subject-list">
-              {subjects.map((s) => (
-                <li key={s.subjectId} className={s.subjectId === subjectId ? 'cur' : ''}>
-                  <span
-                    className={`subj-mark tone-${subjectTone(subjects, s.subjectId)}`}
-                    aria-hidden="true"
-                  >
-                    {(s.name ?? s.subjectId).slice(0, 1).toUpperCase()}
-                  </span>
-                  <div>
-                    <b>{s.name ?? s.subjectId}</b>
-                    <div className="small t3">
-                      {s.available
-                        ? `${s.lessonsDone} of ${s.lessons} lessons finished`
-                        : 'Not downloaded yet'}
-                    </div>
-                  </div>
-                  {s.subjectId === subjectId && <span className="pill sage">Current</span>}
-                </li>
-              ))}
+            <ul className="subject-rows">
+              {groupSubjects(subjects).map((g) => {
+                const hue = themeFor(g.subjectId, groupSubjects(subjects).indexOf(g)).hue;
+                return (
+                  <li key={g.subjectId} className={g.subjectId === subjectId ? 'cur' : ''}>
+                    <a href={href.subject(g.subjectId)} className={`tone-${hue}`}>
+                      <span className="subj-mark" aria-hidden="true">
+                        {g.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="subject-rows-text">
+                        <b>
+                          {g.name}
+                          {g.demo && <span className="demo-tag">Demo</span>}
+                        </b>
+                        <small>
+                          {g.available
+                            ? `${g.lessonsDone} of ${g.lessons} lessons finished`
+                            : 'Not downloaded yet'}
+                        </small>
+                      </span>
+                      {g.subjectId === subjectId && <span className="pill sage">Open now</span>}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </section>
-          <section className="card unit-snap" aria-labelledby="un-h">
+          <section className="panel unit-snap" aria-labelledby="un-h">
             <div className="stack-sm">
               <p className="overline">{unit.subject.name}</p>
               <h3 id="un-h">{unit.title}</h3>

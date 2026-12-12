@@ -1,0 +1,389 @@
+[
+  {
+    "id": "B1.1",
+    "objectiveId": "CB1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which part of a cell releases energy from glucose in respiration?",
+    "solution": "Respiration releases energy in the mitochondria.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Mitochondria",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Nucleus",
+        "correct": false,
+        "why": "The nucleus holds the genetic material.",
+        "misconceptionId": "MB1"
+      },
+      {
+        "id": "c",
+        "text": "Ribosomes",
+        "correct": false,
+        "why": "Ribosomes make proteins.",
+        "misconceptionId": "MB1"
+      },
+      {
+        "id": "d",
+        "text": "Cell membrane",
+        "correct": false,
+        "why": "The membrane controls what enters and leaves.",
+        "misconceptionId": "MB1"
+      }
+    ]
+  },
+  {
+    "id": "B1.2",
+    "objectiveId": "CB1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Where in a cell are proteins made?",
+    "solution": "Ribosomes make proteins from the instructions carried from the nucleus.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Ribosomes",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Mitochondria",
+        "correct": false,
+        "why": "Mitochondria release energy; they do not build proteins.",
+        "misconceptionId": "MB1"
+      },
+      {
+        "id": "c",
+        "text": "Nucleus",
+        "correct": false,
+        "why": "The nucleus holds the instructions but does not assemble proteins.",
+        "misconceptionId": "MB1"
+      },
+      {
+        "id": "d",
+        "text": "Cell membrane",
+        "correct": false,
+        "why": "The cell membrane controls movement in and out.",
+        "misconceptionId": "MB1"
+      }
+    ]
+  },
+  {
+    "id": "B1.3",
+    "objectiveId": "CB1",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "What is the main job of the nucleus?",
+    "solution": "The nucleus holds the DNA and controls what the cell does.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "It contains the genetic material and controls the cell's activities.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "It releases energy from food.",
+        "correct": false,
+        "why": "That is the job of the mitochondria.",
+        "misconceptionId": "MB1"
+      },
+      {
+        "id": "c",
+        "text": "It absorbs light.",
+        "correct": false,
+        "why": "Absorbing light is done by chloroplasts, found in some plant cells.",
+        "misconceptionId": "MB1"
+      },
+      {
+        "id": "d",
+        "text": "It controls what enters the cell.",
+        "correct": false,
+        "why": "That is the cell membrane.",
+        "misconceptionId": "MB1"
+      }
+    ]
+  },
+  {
+    "id": "B2.1",
+    "objectiveId": "CB2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which structure is found in plant cells but not in animal cells?",
+    "solution": "Only plant cells have a cellulose cell wall.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Cell wall",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Cell membrane",
+        "correct": false,
+        "why": "Both plant and animal cells have a cell membrane.",
+        "misconceptionId": "MB2"
+      },
+      {
+        "id": "c",
+        "text": "Mitochondria",
+        "correct": false,
+        "why": "Both kinds of cell respire, so both have mitochondria.",
+        "misconceptionId": "MB2"
+      },
+      {
+        "id": "d",
+        "text": "Cytoplasm",
+        "correct": false,
+        "why": "Both have cytoplasm.",
+        "misconceptionId": "MB2"
+      }
+    ]
+  },
+  {
+    "id": "B2.2",
+    "objectiveId": "CB2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "What do chloroplasts do?",
+    "solution": "Chloroplasts contain chlorophyll, which absorbs light for photosynthesis.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "They absorb light for photosynthesis.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "They release energy by respiration.",
+        "correct": false,
+        "why": "That is the mitochondria's job.",
+        "misconceptionId": "MB2"
+      },
+      {
+        "id": "c",
+        "text": "They store genetic material.",
+        "correct": false,
+        "why": "The nucleus does that.",
+        "misconceptionId": "MB2"
+      },
+      {
+        "id": "d",
+        "text": "They control what enters the cell.",
+        "correct": false,
+        "why": "The membrane does that.",
+        "misconceptionId": "MB2"
+      }
+    ]
+  },
+  {
+    "id": "B2.3",
+    "objectiveId": "CB2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "Root cells of a plant have no chloroplasts. Why?",
+    "solution": "Photosynthesis needs light, so cells underground do not have chloroplasts.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "They are underground, where there is no light for photosynthesis.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Chloroplasts are found only in animal cells.",
+        "correct": false,
+        "why": "Chloroplasts are found in plant cells, never animal cells.",
+        "misconceptionId": "MB2"
+      },
+      {
+        "id": "c",
+        "text": "Root cells do not need any energy.",
+        "correct": false,
+        "why": "Root cells respire, but their energy comes from sugars made elsewhere in the plant.",
+        "misconceptionId": "MB2"
+      },
+      {
+        "id": "d",
+        "text": "Root cells have no nucleus.",
+        "correct": false,
+        "why": "Root cells have a nucleus like other plant cells.",
+        "misconceptionId": "MB2"
+      }
+    ]
+  },
+  {
+    "id": "B3.1",
+    "objectiveId": "CB3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Diffusion is the net movement of particles from:",
+    "solution": "Particles spread from where they are more concentrated to where they are less concentrated.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "A region of higher concentration to a region of lower concentration.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "A region of lower concentration to a region of higher concentration.",
+        "correct": false,
+        "why": "This is the reverse. It would need energy, as in active transport.",
+        "misconceptionId": "MB3"
+      },
+      {
+        "id": "c",
+        "text": "Cold regions to hot regions.",
+        "correct": false,
+        "why": "Diffusion depends on concentration, not temperature.",
+        "misconceptionId": "MB3"
+      },
+      {
+        "id": "d",
+        "text": "Inside the cell to outside the cell only.",
+        "correct": false,
+        "why": "It can go either way, whichever way concentration falls.",
+        "misconceptionId": "MB3"
+      }
+    ]
+  },
+  {
+    "id": "B3.2",
+    "objectiveId": "CB3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Osmosis is the movement of:",
+    "solution": "Osmosis is diffusion of water across a partially permeable membrane, towards the more concentrated solution.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Water through a partially permeable membrane from a dilute solution to a more concentrated one.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Any particles from low to high concentration.",
+        "correct": false,
+        "why": "Osmosis is about water and moves it from the more dilute to the more concentrated solution.",
+        "misconceptionId": "MB3"
+      },
+      {
+        "id": "c",
+        "text": "Water from a concentrated solution to a dilute one.",
+        "correct": false,
+        "why": "This is the wrong way round.",
+        "misconceptionId": "MB3"
+      },
+      {
+        "id": "d",
+        "text": "Sugar through a membrane to make it sweeter.",
+        "correct": false,
+        "why": "Osmosis is about water movement.",
+        "misconceptionId": "MB3"
+      }
+    ]
+  },
+  {
+    "id": "B3.3",
+    "objectiveId": "CB3",
+    "prerequisites": [],
+    "difficulty": "challenging",
+    "kind": "application",
+    "bank": "main",
+    "stem": "A potato chip is placed in a concentrated sugar solution for an hour. It becomes:",
+    "solution": "The solution outside is more concentrated than the cell contents, so water moves out and the chip shrinks and softens.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Softer and smaller, because water leaves it by osmosis.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Firmer and larger, because water enters it.",
+        "correct": false,
+        "why": "This would happen in pure water. Here the solution outside is more concentrated, so water leaves.",
+        "misconceptionId": "MB3"
+      },
+      {
+        "id": "c",
+        "text": "Unchanged, because the sugar is too big to pass.",
+        "correct": false,
+        "why": "The sugar may not pass, but water does, and that changes the chip.",
+        "misconceptionId": "MB3"
+      },
+      {
+        "id": "d",
+        "text": "Sweeter, because sugar diffuses in quickly.",
+        "correct": false,
+        "why": "The main change is water leaving, not sugar entering.",
+        "misconceptionId": "MB3"
+      }
+    ]
+  }
+]

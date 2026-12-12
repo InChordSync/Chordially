@@ -51,7 +51,9 @@ describe('L7 Dashboard: a new learner', () => {
       await screen.findByRole('heading', { level: 1, name: 'Your learning' }),
     ).toBeInTheDocument();
     const panel = screen.getByRole('region', { name: 'Start here' });
-    expect(within(panel).getByRole('heading', { name: /Learn QE1/ })).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('heading', { name: /Learn: What is a quadratic equation\?/ }),
+    ).toBeInTheDocument();
     expect(within(panel).getByText('You have not started this one yet.')).toBeInTheDocument();
     const overall = screen.getByRole('heading', { name: 'Overall progress' }).closest('section')!;
     expect(within(overall).getByText(/0 of 7/)).toBeInTheDocument();
@@ -87,7 +89,7 @@ describe('L7 Dashboard: verified progress from the server', () => {
     expect(within(attention).getByText(/Reason for QE4/)).toBeInTheDocument();
     expect(within(attention).getByText(/Repeated slip/)).toBeInTheDocument();
     const recs = screen.getByRole('heading', { name: 'Recommended for you' }).closest('section')!;
-    expect(within(recs).getAllByRole('link')[0]).toHaveTextContent('Review QE4');
+    expect(within(recs).getAllByRole('link')[0]).toHaveTextContent('Review: ');
     expect(
       screen.getByLabelText('2 mastered, 2 building, 1 need review, 2 not started'),
     ).toBeInTheDocument();
@@ -100,7 +102,7 @@ describe('L7 Dashboard: verified progress from the server', () => {
     const rowOf = (code: string) =>
       screen
         .getAllByText(code, { selector: '.code' })
-        .map((el) => el.closest('.topic-row, .tbl-row, .obj-line'))
+        .map((el) => el.closest('.unit-lesson, .tbl-row, .obj-line'))
         .find(Boolean) as HTMLElement;
     await waitFor(() => expect(within(rowOf('QE4')).getByText('Needs review')).toBeInTheDocument());
     expect(within(rowOf('QE2')).getByText('Mastered')).toBeInTheDocument();

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "WP1.1",
+    "objectiveId": "FM1",
+    "faded": false,
+    "prompt": "A cyclist rides 300 m in 60 s.\n1. $v = s/t = 300/60$.\n2. The average speed is 5 m/s.",
+    "answered": "A cyclist rides 300 m in 60 s.\n1. $v = s/t = 300/60$.\n2. The average speed is 5 m/s."
+  },
+  {
+    "id": "WP2.1",
+    "objectiveId": "FM2",
+    "faded": false,
+    "prompt": "A 1500 kg car is pushed forward by a resultant force of 3000 N.\n1. $a = F/m = 3000/1500$.\n2. The acceleration is 2 m/s².",
+    "answered": "A 1500 kg car is pushed forward by a resultant force of 3000 N.\n1. $a = F/m = 3000/1500$.\n2. The acceleration is 2 m/s²."
+  },
+  {
+    "id": "WP3.1",
+    "objectiveId": "FM3",
+    "faded": false,
+    "prompt": "A 3 kg bag is held on Earth ($g = 10$ N/kg).\n1. $W = mg = 3 \\times 10$.\n2. The weight is 30 N; the mass is 3 kg.",
+    "answered": "A 3 kg bag is held on Earth ($g = 10$ N/kg).\n1. $W = mg = 3 \\times 10$.\n2. The weight is 30 N; the mass is 3 kg."
+  }
+]

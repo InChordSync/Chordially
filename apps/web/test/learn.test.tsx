@@ -17,7 +17,7 @@ describe('L4 Learn: browsing', () => {
     const user = userEvent.setup();
     await mount(newState(), '#/learn');
     expect(await screen.findByRole('heading', { name: 'Mathematics' })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: /Quadratic Equations/ }));
+    await user.click(screen.getByRole('link', { name: 'Quadratic Equations' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Quadratic Equations' }),
     ).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('L4 Learn: checkpoints, completion and resume', () => {
     expect(heading).toHaveTextContent('Intuition');
     window.location.hash = '#/learn';
     const card = await screen.findByRole('region', { name: 'Continue learning' });
-    expect(within(card).getByText(/You were on step 4 of/)).toBeInTheDocument();
+    expect(within(card).getByText(/step 4 of/)).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: /Continue lesson/ })).toHaveAttribute(
       'href',
       '#/learn/QE3',

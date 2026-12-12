@@ -11,8 +11,9 @@ describe('Landing page', () => {
     for (const a of start) expect(a).toHaveAttribute('href', '/app/#/');
     expect(screen.getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how');
     for (const h of [
+      'Built for any subject, not only mathematics',
+      'Subject, unit, lesson, questions',
       'Everything here is in the app today',
-      'Three steps, at your pace',
       'Good to know',
     ])
       expect(screen.getByRole('heading', { name: h })).toBeInTheDocument();
@@ -20,14 +21,19 @@ describe('Landing page', () => {
     expect(document.title).toMatch(/Chordially/);
   });
 
-  it('describes only what exists: every screenshot has text for it and nothing promises other subjects', () => {
+  it('describes only what exists: every screenshot has text, other subjects are labelled demonstration, nothing is invented', () => {
     render(<Landing />);
     for (const img of screen.getAllByRole('img')) {
       expect(img.getAttribute('alt')?.length).toBeGreaterThan(10);
       expect(img.getAttribute('src')).toMatch(/^\/landing\/.+\.jpg$/);
     }
-    expect(screen.getAllByText(/More subjects/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/pricing|free forever|AI tutor/i)).not.toBeInTheDocument();
+    const subjects = within(screen.getByRole('list', { name: 'Subjects' }));
+    expect(subjects.getAllByRole('listitem')).toHaveLength(5);
+    expect(subjects.getAllByText('Demonstration')).toHaveLength(4);
+    expect(subjects.getAllByText('Available now')).toHaveLength(1);
+    expect(
+      screen.queryByText(/pricing|free forever|AI tutor|testimonial|trusted by/i),
+    ).not.toBeInTheDocument();
   });
 
   it('answers the questions in disclosures that work without scripts', () => {

@@ -1,0 +1,389 @@
+[
+  {
+    "id": "P1.1",
+    "objectiveId": "FM1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A runner covers 400 m in 50 s. What is the average speed?",
+    "solution": "$v = s/t = 400/50 = 8$ m/s.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "8 m/s",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "0.125 m/s",
+        "correct": false,
+        "why": "This is time ÷ distance. Speed is distance ÷ time.",
+        "misconceptionId": "MP1"
+      },
+      {
+        "id": "c",
+        "text": "450 m/s",
+        "correct": false,
+        "why": "The distance and time were added. They should be divided.",
+        "misconceptionId": "MP1"
+      },
+      {
+        "id": "d",
+        "text": "20 000 m/s",
+        "correct": false,
+        "why": "The distance and time were multiplied. They should be divided.",
+        "misconceptionId": "MP1"
+      }
+    ]
+  },
+  {
+    "id": "P1.2",
+    "objectiveId": "FM1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which of these is a velocity?",
+    "solution": "Velocity needs both a size and a direction.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "20 m/s north",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "20 m/s",
+        "correct": false,
+        "why": "This has size but no direction, so it is a speed.",
+        "misconceptionId": "MP1"
+      },
+      {
+        "id": "c",
+        "text": "20 m",
+        "correct": false,
+        "why": "This is a distance (or a displacement without direction), not a rate.",
+        "misconceptionId": "MP1"
+      },
+      {
+        "id": "d",
+        "text": "20 s",
+        "correct": false,
+        "why": "This is a time.",
+        "misconceptionId": "MP1"
+      }
+    ]
+  },
+  {
+    "id": "P1.3",
+    "objectiveId": "FM1",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A car travels 120 km in 1.5 hours. What is its average speed?",
+    "solution": "$v = 120 / 1.5 = 80$ km/h.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "80 km/h",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "180 km/h",
+        "correct": false,
+        "why": "The distance and time were added or multiplied. They should be divided.",
+        "misconceptionId": "MP1"
+      },
+      {
+        "id": "c",
+        "text": "120 km/h",
+        "correct": false,
+        "why": "This is the distance, not the speed.",
+        "misconceptionId": "MP1"
+      },
+      {
+        "id": "d",
+        "text": "0.0125 km/h",
+        "correct": false,
+        "why": "The division was the wrong way round.",
+        "misconceptionId": "MP1"
+      }
+    ]
+  },
+  {
+    "id": "P2.1",
+    "objectiveId": "FM2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A 4 kg trolley is pushed by a resultant force of 12 N. What is its acceleration?",
+    "solution": "$a = F/m = 12/4 = 3$ m/s².",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "3 m/s²",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "48 m/s²",
+        "correct": false,
+        "why": "This multiplies force and mass. Acceleration is force ÷ mass.",
+        "misconceptionId": "MP2"
+      },
+      {
+        "id": "c",
+        "text": "0.33 m/s²",
+        "correct": false,
+        "why": "This divides mass by force. It should be force ÷ mass.",
+        "misconceptionId": "MP2"
+      },
+      {
+        "id": "d",
+        "text": "8 m/s²",
+        "correct": false,
+        "why": "This subtracts the mass from the force. Use $a = F/m$.",
+        "misconceptionId": "MP2"
+      }
+    ]
+  },
+  {
+    "id": "P2.2",
+    "objectiveId": "FM2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "The resultant force on an object is doubled and its mass stays the same. Its acceleration:",
+    "solution": "With mass fixed, $a = F/m$ is proportional to $F$.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Doubles.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Halves.",
+        "correct": false,
+        "why": "Acceleration is proportional to force, so doubling the force doubles it.",
+        "misconceptionId": "MP2"
+      },
+      {
+        "id": "c",
+        "text": "Stays the same.",
+        "correct": false,
+        "why": "Force and acceleration are linked by $F = ma$.",
+        "misconceptionId": "MP2"
+      },
+      {
+        "id": "d",
+        "text": "Quadruples.",
+        "correct": false,
+        "why": "The relationship is direct, not squared.",
+        "misconceptionId": "MP2"
+      }
+    ]
+  },
+  {
+    "id": "P2.3",
+    "objectiveId": "FM2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A 2 kg object accelerates at 5 m/s². What resultant force acts on it?",
+    "solution": "$F = ma = 2 \\times 5 = 10$ N.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "10 N",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "2.5 N",
+        "correct": false,
+        "why": "This divides mass by acceleration. Use $F = ma$.",
+        "misconceptionId": "MP2"
+      },
+      {
+        "id": "c",
+        "text": "7 N",
+        "correct": false,
+        "why": "This adds mass and acceleration.",
+        "misconceptionId": "MP2"
+      },
+      {
+        "id": "d",
+        "text": "0.4 N",
+        "correct": false,
+        "why": "This divides acceleration by mass.",
+        "misconceptionId": "MP2"
+      }
+    ]
+  },
+  {
+    "id": "P3.1",
+    "objectiveId": "FM3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "A student of mass 50 kg stands on Earth, where $g = 10$ N/kg. What is the student's weight?",
+    "solution": "$W = mg = 50 \\times 10 = 500$ N.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "500 N",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "50 N",
+        "correct": false,
+        "why": "This is the mass number without multiplying by $g$.",
+        "misconceptionId": "MP3"
+      },
+      {
+        "id": "c",
+        "text": "5 N",
+        "correct": false,
+        "why": "The mass was divided by $g$ instead of multiplied.",
+        "misconceptionId": "MP3"
+      },
+      {
+        "id": "d",
+        "text": "50 kg",
+        "correct": false,
+        "why": "Weight is a force in newtons, not a mass in kilograms.",
+        "misconceptionId": "MP3"
+      }
+    ]
+  },
+  {
+    "id": "P3.2",
+    "objectiveId": "FM3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "The same student goes to the Moon, where $g$ is about 1.6 N/kg. What is the student's mass there?",
+    "solution": "Mass is the amount of matter and does not depend on where the object is.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "50 kg: mass does not change.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "8 kg",
+        "correct": false,
+        "why": "This confuses mass with weight. The weight changes, the mass does not.",
+        "misconceptionId": "MP3"
+      },
+      {
+        "id": "c",
+        "text": "80 kg",
+        "correct": false,
+        "why": "80 N is about the new weight; the mass is unchanged.",
+        "misconceptionId": "MP3"
+      },
+      {
+        "id": "d",
+        "text": "500 kg",
+        "correct": false,
+        "why": "This confuses the Earth weight in newtons with a mass.",
+        "misconceptionId": "MP3"
+      }
+    ]
+  },
+  {
+    "id": "P3.3",
+    "objectiveId": "FM3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "A book rests on a table. Which statement about the forces on it is correct?",
+    "solution": "Equal and opposite forces give a resultant of zero, so the book stays at rest.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Its weight acting down is balanced by the table pushing up, so the resultant force is zero.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Only gravity acts on it, so it should accelerate downward.",
+        "correct": false,
+        "why": "The table also pushes up on it, which balances gravity.",
+        "misconceptionId": "MP3"
+      },
+      {
+        "id": "c",
+        "text": "There are no forces on it because it is not moving.",
+        "correct": false,
+        "why": "Forces are acting; they balance, which is why it does not move.",
+        "misconceptionId": "MP3"
+      },
+      {
+        "id": "d",
+        "text": "The table pushes up harder than the weight, so it rises.",
+        "correct": false,
+        "why": "The forces are equal, so the book stays at rest.",
+        "misconceptionId": "MP3"
+      }
+    ]
+  }
+]

@@ -1,5 +1,7 @@
 /** Icon paths from the approved prototype: one 1.6px rounded line family on a 24px grid. */
 export const ICON_PATHS = {
+  menu: '<path d="M4 7.5h16M4 12h16M4 16.5h16"/>',
+  sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/>',
   home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   learn:

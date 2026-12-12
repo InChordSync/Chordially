@@ -1,0 +1,104 @@
+[
+  {
+    "id": "FM1",
+    "objectiveId": "FM1",
+    "title": "Speed and velocity",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can calculate average speed and say why velocity needs a direction."
+      },
+      {
+        "title": "The idea",
+        "body": "Average speed is the total distance travelled divided by the time taken: $v = \\dfrac{s}{t}$. **Velocity** is speed in a stated direction, so it is a vector. 20 m/s is a speed; 20 m/s north is a velocity."
+      },
+      {
+        "title": "A closer look",
+        "body": "Keep the units together. 400 m in 50 s gives $\\dfrac{400}{50} = 8$ m/s. If the distance is in kilometres and the time in hours, the speed comes out in km/h."
+      },
+      {
+        "title": "Summary",
+        "body": "Speed = distance ÷ time. Velocity is speed with a direction."
+      }
+    ],
+    "workedExampleIds": [
+      "WP1.1"
+    ],
+    "checkItemIds": [
+      "P1.1",
+      "P1.2",
+      "P1.3"
+    ],
+    "watchOutFor": [
+      "MP1"
+    ]
+  },
+  {
+    "id": "FM2",
+    "objectiveId": "FM2",
+    "title": "Force, mass and acceleration",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can use $F = ma$ to find any one of the three quantities from the other two."
+      },
+      {
+        "title": "The idea",
+        "body": "The **resultant force** on an object equals its mass times its acceleration: $F = ma$. A larger force gives a larger acceleration; a larger mass gives a smaller one for the same force."
+      },
+      {
+        "title": "A closer look",
+        "body": "Units: force in newtons (N), mass in kilograms (kg), acceleration in m/s². A 4 kg trolley pushed by a resultant force of 12 N accelerates at $a = \\dfrac{F}{m} = \\dfrac{12}{4} = 3$ m/s²."
+      },
+      {
+        "title": "Summary",
+        "body": "$F = ma$. Use the resultant force, mass in kilograms, acceleration in m/s²."
+      }
+    ],
+    "workedExampleIds": [
+      "WP2.1"
+    ],
+    "checkItemIds": [
+      "P2.1",
+      "P2.2",
+      "P2.3"
+    ],
+    "watchOutFor": [
+      "MP2"
+    ]
+  },
+  {
+    "id": "FM3",
+    "objectiveId": "FM3",
+    "title": "Mass, weight and balance",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can distinguish mass from weight and say when the forces on an object are balanced."
+      },
+      {
+        "title": "The idea",
+        "body": "**Mass** is the amount of matter in an object, in kilograms; it does not change with place. **Weight** is the force of gravity on it, in newtons: $W = mg$, where $g$ is the gravitational field strength (about 10 N/kg on Earth)."
+      },
+      {
+        "title": "A closer look",
+        "body": "A 50 kg student weighs $50 \\times 10 = 500$ N on Earth. On the Moon, where $g$ is about 1.6 N/kg, the mass is still 50 kg but the weight is about 80 N. When the forces on an object balance, the resultant force is zero and its motion does not change."
+      },
+      {
+        "title": "Summary",
+        "body": "Mass stays the same; weight depends on $g$. Balanced forces: no resultant force, no change in motion."
+      }
+    ],
+    "workedExampleIds": [
+      "WP3.1"
+    ],
+    "checkItemIds": [
+      "P3.1",
+      "P3.2",
+      "P3.3"
+    ],
+    "watchOutFor": [
+      "MP3"
+    ]
+  }
+]

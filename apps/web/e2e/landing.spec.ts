@@ -5,7 +5,7 @@ test.describe('public landing page', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn it');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn one subject');
     await expect(page.getByRole('heading', { name: 'Good to know' })).toBeVisible();
     // Every screenshot loads (none is a broken image).
     await page.evaluate(() => {
@@ -31,7 +31,7 @@ test.describe('public landing page', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
     await page.goto('/welcome');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn it');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn one subject');
   });
 
   test('has no sideways scrolling on a phone and an FAQ answer opens by keyboard', async ({

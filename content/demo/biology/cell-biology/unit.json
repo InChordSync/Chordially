@@ -1,0 +1,33 @@
+{
+  "id": "biology.cell-biology",
+  "subject": {
+    "id": "biology",
+    "name": "Biology"
+  },
+  "title": "Cell biology",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Demonstration content, written to show how Chordially presents this subject. It is not reviewed, not part of any released curriculum and is never served to learners as available content.",
+  "objectives": [
+    {
+      "id": "CB1",
+      "title": "Name the main parts of an animal cell and say what each one does",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "CB2",
+      "title": "Compare plant and animal cells",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "CB3",
+      "title": "Explain how substances move into and out of cells by diffusion and osmosis",
+      "evidenceTier": "demonstration",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "0.0.1-demo"
+}

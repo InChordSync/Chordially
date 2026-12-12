@@ -1,0 +1,389 @@
+[
+  {
+    "id": "R1.1",
+    "objectiveId": "RC1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhat was the boy doing?",
+    "solution": "The text says the boy was \"sweeping fish scales into the gutter\".",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Sweeping fish scales into the gutter.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Folding tarpaulins.",
+        "correct": false,
+        "why": "The passage does not say who folded the tarpaulins. The boy is the one sweeping.",
+        "misconceptionId": "MR1"
+      },
+      {
+        "id": "c",
+        "text": "Stacking crates.",
+        "correct": false,
+        "why": "The crates are mentioned as stacked, but not as the boy's task.",
+        "misconceptionId": "MR1"
+      },
+      {
+        "id": "d",
+        "text": "Lowering a lamp.",
+        "correct": false,
+        "why": "That is the old woman.",
+        "misconceptionId": "MR1"
+      }
+    ]
+  },
+  {
+    "id": "R1.2",
+    "objectiveId": "RC1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhich quotation shows that the ferry was behind time?",
+    "solution": "Only \"The ferry docked late\" states that the ferry was behind time.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "\"The ferry docked late\"",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "\"the last to step onto the jetty\"",
+        "correct": false,
+        "why": "This says when Amara got off, not that the ferry was late.",
+        "misconceptionId": "MR1"
+      },
+      {
+        "id": "c",
+        "text": "\"a boy sweeping fish scales into the gutter\"",
+        "correct": false,
+        "why": "This describes the market, not the ferry.",
+        "misconceptionId": "MR1"
+      },
+      {
+        "id": "d",
+        "text": "\"counted the coins in her pocket twice\"",
+        "correct": false,
+        "why": "This is about Amara, not the ferry.",
+        "misconceptionId": "MR1"
+      }
+    ]
+  },
+  {
+    "id": "R1.3",
+    "objectiveId": "RC1",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "procedural",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nHow many times did Amara count her coins?",
+    "solution": "The passage says she \"counted the coins in her pocket twice\".",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Twice.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Once.",
+        "correct": false,
+        "why": "Re-read the sentence: she counted them twice.",
+        "misconceptionId": "MR1"
+      },
+      {
+        "id": "c",
+        "text": "Three times.",
+        "correct": false,
+        "why": "The passage says twice.",
+        "misconceptionId": "MR1"
+      },
+      {
+        "id": "d",
+        "text": "The passage does not say.",
+        "correct": false,
+        "why": "It does: \"counted the coins in her pocket twice\".",
+        "misconceptionId": "MR1"
+      }
+    ]
+  },
+  {
+    "id": "R2.1",
+    "objectiveId": "RC2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhat can you infer from \"She counted the coins in her pocket twice\"?",
+    "solution": "Counting a small amount twice suggests doubt that it will be enough.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "She is worried she may not have enough money.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "She is a shopkeeper.",
+        "correct": false,
+        "why": "Nothing in the passage suggests she sells anything; she is walking towards a stall.",
+        "misconceptionId": "MR2"
+      },
+      {
+        "id": "c",
+        "text": "She has just won some money.",
+        "correct": false,
+        "why": "Counting twice suggests care and doubt, not celebration.",
+        "misconceptionId": "MR2"
+      },
+      {
+        "id": "d",
+        "text": "She dislikes coins.",
+        "correct": false,
+        "why": "There is no evidence for this.",
+        "misconceptionId": "MR2"
+      }
+    ]
+  },
+  {
+    "id": "R2.2",
+    "objectiveId": "RC2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhy might the writer mention that the market was \"already packing up\"?",
+    "solution": "A closing market, together with Amara's late arrival and her coins, suggests she may find little left to buy.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "To suggest Amara may find little left to buy.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "To show the market is dangerous.",
+        "correct": false,
+        "why": "Nothing in the passage suggests danger.",
+        "misconceptionId": "MR2"
+      },
+      {
+        "id": "c",
+        "text": "To show the old woman is unkind.",
+        "correct": false,
+        "why": "The old woman is described as gentle.",
+        "misconceptionId": "MR2"
+      },
+      {
+        "id": "d",
+        "text": "To show the boy is lazy.",
+        "correct": false,
+        "why": "The boy is working: sweeping.",
+        "misconceptionId": "MR2"
+      }
+    ]
+  },
+  {
+    "id": "R2.3",
+    "objectiveId": "RC2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhat does it suggest that one stall is \"still lit\"?",
+    "solution": "A lit stall in a closing market suggests that one seller is still open.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Someone there is still willing to serve customers.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "The market has closed for the night.",
+        "correct": false,
+        "why": "A lit stall suggests the opposite: it is still open.",
+        "misconceptionId": "MR2"
+      },
+      {
+        "id": "c",
+        "text": "Electricity is cheap here.",
+        "correct": false,
+        "why": "The passage gives no evidence about cost.",
+        "misconceptionId": "MR2"
+      },
+      {
+        "id": "d",
+        "text": "Amara owns the stall.",
+        "correct": false,
+        "why": "She walks towards it as a customer.",
+        "misconceptionId": "MR2"
+      }
+    ]
+  },
+  {
+    "id": "R3.1",
+    "objectiveId": "RC3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhat is the effect of \"lowering a lamp as though it were a sleeping child\"?",
+    "solution": "Comparing the lamp to a sleeping child suggests she handles it gently and with care.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "It shows the old woman's gentleness and care.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "It shows she is angry.",
+        "correct": false,
+        "why": "Nothing in the comparison suggests anger; a sleeping child is handled softly.",
+        "misconceptionId": "MR3"
+      },
+      {
+        "id": "c",
+        "text": "It shows the lamp is heavy.",
+        "correct": false,
+        "why": "The simile is about how she holds it, not its weight.",
+        "misconceptionId": "MR3"
+      },
+      {
+        "id": "d",
+        "text": "It shows she is bored.",
+        "correct": false,
+        "why": "Tender handling suggests care, not boredom.",
+        "misconceptionId": "MR3"
+      }
+    ]
+  },
+  {
+    "id": "R3.2",
+    "objectiveId": "RC3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhich phrase most strongly creates a sense of the day ending?",
+    "solution": "Folded tarpaulins and stacked crates are what traders do at the end of the day.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "\"tarpaulins folded, crates stacked\"",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "\"step onto the jetty\"",
+        "correct": false,
+        "why": "This describes arriving, not closing.",
+        "misconceptionId": "MR3"
+      },
+      {
+        "id": "c",
+        "text": "\"counted the coins\"",
+        "correct": false,
+        "why": "This is about Amara's money.",
+        "misconceptionId": "MR3"
+      },
+      {
+        "id": "d",
+        "text": "\"walked toward the one stall\"",
+        "correct": false,
+        "why": "This describes movement towards something that is still open.",
+        "misconceptionId": "MR3"
+      }
+    ]
+  },
+  {
+    "id": "R3.3",
+    "objectiveId": "RC3",
+    "prerequisites": [],
+    "difficulty": "challenging",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Read the passage.\n\n*The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nWhy might the writer say \"the one stall still lit\" rather than \"a stall\"?",
+    "solution": "\"One\" shows how few remain and \"still\" that it has not yet closed, so the stall feels like a small hope.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "\"One\" and \"still\" stress that it is the only place left open, which gives the moment some hope.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "\"One\" is only there to give a number.",
+        "correct": false,
+        "why": "The number matters because it shows how few are left.",
+        "misconceptionId": "MR3"
+      },
+      {
+        "id": "c",
+        "text": "\"Still\" means the stall does not move.",
+        "correct": false,
+        "why": "Here \"still\" means \"even now\", which stresses that it has not yet closed.",
+        "misconceptionId": "MR3"
+      },
+      {
+        "id": "d",
+        "text": "To show there are many lit stalls.",
+        "correct": false,
+        "why": "\"One\" says the opposite.",
+        "misconceptionId": "MR3"
+      }
+    ]
+  }
+]

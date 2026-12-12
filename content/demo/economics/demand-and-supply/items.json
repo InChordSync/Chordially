@@ -1,0 +1,389 @@
+[
+  {
+    "id": "D1.1",
+    "objectiveId": "DS1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "A café raises the price of a cold drink from ₦400 to ₦600 and sells fewer drinks. Which statement describes this?",
+    "solution": "The price of the good itself changed, so buyers moved along their demand curve to a smaller quantity.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "Quantity demanded fell because the price rose.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Demand fell because the café's costs went up.",
+        "correct": false,
+        "why": "Costs belong to the supply side. The buyers' response to a higher price is a fall in quantity demanded.",
+        "misconceptionId": "MD4"
+      },
+      {
+        "id": "c",
+        "text": "Supply decreased because fewer drinks were sold.",
+        "correct": false,
+        "why": "Fewer sales here are the buyers' response to price, not a change in what the café is willing to supply.",
+        "misconceptionId": "MD4"
+      },
+      {
+        "id": "d",
+        "text": "The demand curve shifted to the left.",
+        "correct": false,
+        "why": "A change in the good's own price moves buyers along the curve. The curve itself does not move.",
+        "misconceptionId": "MD1"
+      }
+    ]
+  },
+  {
+    "id": "D1.2",
+    "objectiveId": "DS1",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which is the best reason a demand curve slopes downward?",
+    "solution": "Lower price: more buyers can afford it and some switch from substitutes, so a larger quantity is demanded.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "At lower prices more people can afford the good and some switch to it from dearer substitutes.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "At lower prices producers want to supply more.",
+        "correct": false,
+        "why": "That is a reason a supply curve slopes upward. The demand curve describes buyers.",
+        "misconceptionId": "MD4"
+      },
+      {
+        "id": "c",
+        "text": "Cheaper goods are always of lower quality.",
+        "correct": false,
+        "why": "Quality is not what the curve shows. Other things, including quality, are held equal.",
+        "misconceptionId": "MD2"
+      },
+      {
+        "id": "d",
+        "text": "Buyers always spend the same total amount.",
+        "correct": false,
+        "why": "Total spending can rise or fall as price changes. The curve shows quantity, not spending.",
+        "misconceptionId": "MD2"
+      }
+    ]
+  },
+  {
+    "id": "D1.3",
+    "objectiveId": "DS1",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "A demand curve is drawn \"ceteris paribus\". What does that mean?",
+    "solution": "Ceteris paribus means other things equal: income, tastes, other prices and so on do not change.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "All the other influences on demand are held constant.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "The price is held constant.",
+        "correct": false,
+        "why": "The price is what changes along the curve. It is the one thing allowed to vary.",
+        "misconceptionId": "MD2"
+      },
+      {
+        "id": "c",
+        "text": "There are no substitutes for the good.",
+        "correct": false,
+        "why": "Substitutes may exist; their prices are simply held constant.",
+        "misconceptionId": "MD1"
+      },
+      {
+        "id": "d",
+        "text": "Supply is held constant.",
+        "correct": false,
+        "why": "Supply is not part of the demand curve. What is held constant are other influences on buyers.",
+        "misconceptionId": "MD4"
+      }
+    ]
+  },
+  {
+    "id": "D2.1",
+    "objectiveId": "DS2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Incomes rise and more bread is bought at every price (bread is a normal good). On the demand diagram this is:",
+    "solution": "More is wanted at every price, so the whole demand curve shifts right.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "A shift of the demand curve to the right.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "A movement down along the demand curve.",
+        "correct": false,
+        "why": "The bread price did not change. More is wanted at every price, so the whole curve moves.",
+        "misconceptionId": "MD1"
+      },
+      {
+        "id": "c",
+        "text": "A shift of the supply curve.",
+        "correct": false,
+        "why": "Buyers' incomes affect demand, not supply.",
+        "misconceptionId": "MD4"
+      },
+      {
+        "id": "d",
+        "text": "A movement up along the demand curve.",
+        "correct": false,
+        "why": "Moving up the curve would mean a higher price, which is not what happened.",
+        "misconceptionId": "MD1"
+      }
+    ]
+  },
+  {
+    "id": "D2.2",
+    "objectiveId": "DS2",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "Which change causes a movement along the demand curve for tomatoes?",
+    "solution": "Only the good's own price moves buyers along its demand curve.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "A change in the price of tomatoes.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "A rise in consumers' incomes.",
+        "correct": false,
+        "why": "Income shifts the curve; it does not move buyers along it.",
+        "misconceptionId": "MD1"
+      },
+      {
+        "id": "c",
+        "text": "A change in tastes towards tomatoes.",
+        "correct": false,
+        "why": "Tastes shift the curve.",
+        "misconceptionId": "MD1"
+      },
+      {
+        "id": "d",
+        "text": "A fall in the price of a substitute.",
+        "correct": false,
+        "why": "A change in another good's price shifts this curve.",
+        "misconceptionId": "MD1"
+      }
+    ]
+  },
+  {
+    "id": "D2.3",
+    "objectiveId": "DS2",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "application",
+    "bank": "main",
+    "stem": "The price of tea rises. What is the likely effect on the demand for coffee, a substitute?",
+    "solution": "Buyers switch to the substitute, so more coffee is wanted at every price: a rightward shift.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "The demand curve for coffee shifts right.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "The demand curve for coffee shifts left.",
+        "correct": false,
+        "why": "Tea is dearer, so some drinkers switch to coffee. More coffee is wanted, not less.",
+        "misconceptionId": "MD1"
+      },
+      {
+        "id": "c",
+        "text": "There is a movement down the demand curve for coffee.",
+        "correct": false,
+        "why": "Coffee's own price has not changed, so there is no movement along its curve.",
+        "misconceptionId": "MD2"
+      },
+      {
+        "id": "d",
+        "text": "Nothing changes.",
+        "correct": false,
+        "why": "Substitutes are linked: a dearer tea makes coffee more attractive.",
+        "misconceptionId": "MD1"
+      }
+    ]
+  },
+  {
+    "id": "D3.1",
+    "objectiveId": "DS3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "application",
+    "bank": "main",
+    "stem": "At ₦200 the quantity demanded is 600 and the quantity supplied is 900. The market is:",
+    "solution": "Supply (900) exceeds demand (600) by 300: a surplus. Sellers cut prices.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "In surplus, so the price will tend to fall.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "In shortage, so the price will tend to rise.",
+        "correct": false,
+        "why": "A shortage needs demand to exceed supply. Here supply is larger.",
+        "misconceptionId": "MD3"
+      },
+      {
+        "id": "c",
+        "text": "In equilibrium.",
+        "correct": false,
+        "why": "Equilibrium needs the two quantities to be equal.",
+        "misconceptionId": "MD3"
+      },
+      {
+        "id": "d",
+        "text": "In surplus, so the price will tend to rise.",
+        "correct": false,
+        "why": "The surplus is read correctly, but sellers with unsold goods lower their price.",
+        "misconceptionId": "MD3"
+      }
+    ]
+  },
+  {
+    "id": "D3.2",
+    "objectiveId": "DS3",
+    "prerequisites": [],
+    "difficulty": "easy",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "The equilibrium price is the price at which:",
+    "solution": "At the equilibrium price the two quantities are equal and there is no surplus or shortage.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "The quantity demanded equals the quantity supplied.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "Producers earn their highest possible profit.",
+        "correct": false,
+        "why": "Equilibrium is about balance in the market, not about any one seller's profit.",
+        "misconceptionId": "MD3"
+      },
+      {
+        "id": "c",
+        "text": "The price is as low as it can be.",
+        "correct": false,
+        "why": "Equilibrium is a balance, not a minimum.",
+        "misconceptionId": "MD3"
+      },
+      {
+        "id": "d",
+        "text": "Buyers get everything they want for free.",
+        "correct": false,
+        "why": "At equilibrium buyers still pay the price; they can buy what they want at that price.",
+        "misconceptionId": "MD3"
+      }
+    ]
+  },
+  {
+    "id": "D3.3",
+    "objectiveId": "DS3",
+    "prerequisites": [],
+    "difficulty": "intermediate",
+    "kind": "conceptual",
+    "bank": "main",
+    "stem": "At the current price there is a shortage. What usually happens next?",
+    "solution": "A shortage pushes the price up; as it rises demand falls and supply rises until balanced.",
+    "followUp": null,
+    "status": "draft",
+    "responseType": "multiple_choice",
+    "choices": [
+      {
+        "id": "a",
+        "text": "The price rises, so the quantity demanded falls and the quantity supplied rises until they match.",
+        "correct": true,
+        "why": null,
+        "misconceptionId": null
+      },
+      {
+        "id": "b",
+        "text": "The price falls until the shortage is gone.",
+        "correct": false,
+        "why": "A shortage means buyers want more than is offered, which pushes the price up.",
+        "misconceptionId": "MD3"
+      },
+      {
+        "id": "c",
+        "text": "Nothing: markets do not adjust.",
+        "correct": false,
+        "why": "Competing buyers bid the price up, which is how the market adjusts.",
+        "misconceptionId": "MD3"
+      },
+      {
+        "id": "d",
+        "text": "The supply curve shifts permanently to the left.",
+        "correct": false,
+        "why": "The adjustment is a movement along both curves, not a shift of either.",
+        "misconceptionId": "MD1"
+      }
+    ]
+  }
+]

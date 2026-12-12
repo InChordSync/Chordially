@@ -1,99 +1,105 @@
 import { useEffect } from 'react';
-import { LogoMark, Icon } from '../ui/Icon';
-import type { IconName } from '../ui/icon-paths';
+import { Icon, Wordmark } from '../ui/Icon';
+import { SubjectArt } from '../ui/SubjectArt';
+import { themeFor } from '../lib/subject-theme';
 
 /** Where "open the app" goes. The app lives at the root of this site, on its own hash routes. */
 const APP = '/app/#/';
 const SUBJECTS = '/app/#/subjects';
 
-const FEATURES: { icon: IconName; tone: string; title: string; text: string }[] = [
-  {
-    icon: 'learn',
-    tone: 'sage',
-    title: 'Short lessons that show the thinking',
-    text: 'Each lesson is a handful of steps: the idea, worked examples you reveal one step at a time, a “your turn” you try first, and quick checks. Your place is saved.',
-  },
-  {
-    icon: 'practise',
-    tone: 'sky',
-    title: 'Practice that explains itself',
-    text: 'Answer, then see why a choice does not work, the common slip behind it and a worked solution. Take a hint or a second try and it is saved, but honestly marked as assisted.',
-  },
-  {
-    icon: 'exam',
-    tone: 'peach',
-    title: 'Timed mock papers',
-    text: 'Sit a paper with a running clock and no feedback until you submit, then see your result by objective and what to revisit.',
-  },
-  {
-    icon: 'check2',
-    tone: 'lav',
-    title: 'Mastery you can trust',
-    text: 'Progress comes from answers you gave without hints or guesses, shown as clear states rather than a percentage, and always says whether it is confirmed or still waiting to sync.',
-  },
-  {
-    icon: 'wifioff',
-    tone: 'sky',
-    title: 'Works offline',
-    text: 'Install it on your phone or computer. Lessons and practice keep working without a connection, and your answers are saved on the device until they can sync.',
-  },
-  {
-    icon: 'user',
-    tone: 'sage',
-    title: 'No account needed to start',
-    text: 'Begin as a guest straight away. Create an account later to keep your progress if you lose a device or want to continue on another.',
-  },
+/**
+ * The subjects shown here are the ones the app can show today. Mathematics is the published subject.
+ * The others are demonstration units, written to show how a subject looks, and the page says so.
+ */
+const SUBJECT_LIST = [
+  { id: 'mathematics', name: 'Mathematics', unit: 'Quadratic Equations', lessons: 7, demo: false },
+  { id: 'economics', name: 'Economics', unit: 'Demand and supply', lessons: 3, demo: true },
+  { id: 'english', name: 'English', unit: 'Reading comprehension', lessons: 3, demo: true },
+  { id: 'biology', name: 'Biology', unit: 'Cell biology', lessons: 3, demo: true },
+  { id: 'physics', name: 'Physics', unit: 'Forces and motion', lessons: 3, demo: true },
 ];
 
-const STEPS = [
-  {
-    n: '1',
-    title: 'Choose a subject',
-    text: 'Open the subject you want. Each subject keeps its own lessons, practice and progress, and you can switch from anywhere in the app.',
-  },
-  {
-    n: '2',
-    title: 'Learn a little, then practise',
-    text: 'Work through one short lesson, then practise the objective with feedback until it feels solid.',
-  },
-  {
-    n: '3',
-    title: 'Check what you can do',
-    text: 'Sit a timed paper when you are ready. Your progress page shows where each objective stands today.',
-  },
-];
+const LEVELS = [
+  ['Subject', 'Mathematics', 'The thing you are learning. Progress is kept separately in each.'],
+  ['Unit', 'Quadratic Equations', 'A coherent block of a subject, with its own objectives.'],
+  ['Lesson', 'Completing the square', 'One idea, taught in steps you can pace yourself.'],
+  [
+    'Questions',
+    'Check, then practise',
+    'Every wrong answer says why it fails and what it usually means.',
+  ],
+] as const;
 
-const SHOTS = [
-  {
-    src: 'home-desktop',
-    alt: 'The Chordially home screen with a prominent button to resume practice, lessons finished, objectives mastered and the subject switcher.',
-    title: 'Pick up exactly where you left off',
-    text: 'Home leads with one clear next step, then your progress at a glance and your subjects.',
-  },
-  {
-    src: 'unit-desktop',
-    alt: 'A unit shown as a path of lessons, each with its progress and a Start or Continue button.',
-    title: 'A unit is a path, not a list',
-    text: 'See which lessons are done, which is next, and practise any objective directly.',
-  },
+const SCREENS = [
   {
     src: 'lesson-desktop',
-    alt: 'A lesson with a steps list on the left and a worked example revealing its steps one at a time.',
-    title: 'Lessons that reveal one step at a time',
-    text: 'Maths is typeset properly, and you control the pace.',
+    tone: 'lav',
+    kicker: 'Mathematics',
+    title: 'A worked example you reveal one step at a time',
+    text: 'The notation is typeset properly and you set the pace. The outline on the left shows where you are in the lesson.',
+    alt: 'A Mathematics lesson, Completing the square, showing a worked example with its first step revealed and the lesson outline beside it.',
   },
   {
-    src: 'practice-desktop',
-    alt: 'A practice question with the correct answer marked, the reason a wrong choice fails and a worked solution.',
-    title: 'Feedback that teaches',
-    text: 'Every answer comes with why, not just whether.',
+    src: 'question-desktop',
+    tone: 'lav',
+    kicker: 'Mathematics',
+    title: 'Questions inside the lesson, kept apart from mastery',
+    text: 'Checks help you learn. They do not count towards Mastered; practice does.',
+    alt: 'A multiple-choice check question inside a lesson with four options.',
+  },
+  {
+    src: 'economics-lesson-desktop',
+    tone: 'peach',
+    kicker: 'Economics · demonstration unit',
+    title: 'The same lesson structure, set for another subject',
+    text: 'Economics reads as prose with a worked example and checks. The screen takes its colour and drawings from the subject.',
+    alt: 'An Economics lesson on why demand slopes downward, with the lesson outline and a paragraph of explanation.',
+  },
+  {
+    src: 'english-lesson-desktop',
+    tone: 'ochre',
+    kicker: 'English · demonstration unit',
+    title: 'Reading comprehension, with the text in front of you',
+    text: 'A short original passage and questions about it, set in a face made for reading.',
+    alt: 'An English reading comprehension lesson with a short passage.',
+  },
+  {
+    src: 'progress-desktop',
+    tone: 'sage',
+    kicker: 'Progress',
+    title: 'Progress that says what it is built from',
+    text: 'States such as Practising, Mastered and Needs review, each with the answers behind it, and a plain note when something is still waiting to sync.',
+    alt: 'The Progress screen listing objectives with their states.',
   },
 ];
+
+const PRINCIPLES = [
+  [
+    'Lessons that show the thinking',
+    'The idea, then worked examples you reveal step by step, a “your turn” you try first, and short checks. Your place is saved.',
+  ],
+  [
+    'Practice that explains itself',
+    'Answer, then see why a choice fails and the common slip behind it. A hint or a second try is saved, and marked as assisted.',
+  ],
+  [
+    'Timed papers',
+    'Sit a paper with a running clock and no feedback until you submit, then see the result by objective.',
+  ],
+  [
+    'Progress you can trust',
+    'Mastery comes from answers given without hints or guesses. It is shown as a state, not a score, and says whether it is confirmed.',
+  ],
+  [
+    'Offline, and no account to start',
+    'Install it on a phone or computer. Answers are kept on the device until they can sync. Create an account only if you want to keep progress across devices.',
+  ],
+] as const;
 
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'What can I learn on Chordially today?',
-    a: 'Mathematics, starting with Quadratic Equations: seven lessons with practice questions and mock papers. More subjects will appear in the app as they are published; nothing is listed before then.',
+    a: 'Mathematics, starting with Quadratic Equations: seven lessons with practice questions and mock papers. Economics, English, Biology and Physics appear in the app as demonstration units only, written to show how those subjects look. They are labelled, they are not reviewed curriculum, and they are not part of the released app.',
   },
   {
     q: 'Do I need an account?',
@@ -112,18 +118,43 @@ const FAQ: { q: string; a: string }[] = [
     a: 'The current questions are machine-checked and await human review, and the app tells you so on screen while that is the case.',
   },
   {
+    q: 'Who writes and releases the content?',
+    a: 'Chordially Studio is the workspace where staff write lessons and questions, a second person reviews them, and a release is published. It is for staff, not learners.',
+  },
+  {
     q: 'Which devices does it run on?',
     a: 'Any modern browser on a phone, tablet or computer. You can install it from your browser so it opens like an app.',
   },
 ];
 
+function SubjectCard({ s, position }: { s: (typeof SUBJECT_LIST)[number]; position: number }) {
+  const t = themeFor(s.id, position);
+  return (
+    <li className={`lp-subject tone-${t.hue}`}>
+      <div className="lp-subject-art" aria-hidden="true">
+        <SubjectArt art={t.art} />
+      </div>
+      <h3>{s.name}</h3>
+      <p className="t2">{s.unit}</p>
+      <p className="lp-subject-meta">
+        {s.demo ? (
+          <span className="demo-tag">Demonstration</span>
+        ) : (
+          <span className="pill sage">Available now</span>
+        )}
+        <span className="small t3">{s.lessons} lessons</span>
+      </p>
+    </li>
+  );
+}
+
 export function Landing() {
   useEffect(() => {
-    document.title = 'Chordially: learn, practise and prove it';
+    document.title = 'Chordially: learn one subject properly';
     const meta = document.querySelector('meta[name="description"]');
     meta?.setAttribute(
       'content',
-      'Short lessons, practice that explains itself and timed mock papers, with progress you can trust. Works offline. Start without an account.',
+      'Short lessons, questions that explain themselves and progress that only counts what you did on your own. Works offline. Start without an account.',
     );
   }, []);
 
@@ -134,13 +165,11 @@ export function Landing() {
       </a>
       <header className="lp-head">
         <div className="container lp-head-in">
-          <a className="logo" href="/" aria-label="Chordially home">
-            <LogoMark />
-            <span>Chordially</span>
-          </a>
+          <Wordmark href="/" label="Chordially home" />
           <nav aria-label="Page" className="lp-nav">
-            <a href="#features">Features</a>
+            <a href="#subjects">Subjects</a>
             <a href="#how">How it works</a>
+            <a href="#studio">Studio</a>
             <a href="#faq">FAQ</a>
           </nav>
           <a className="btn btn-primary" href={APP}>
@@ -153,11 +182,11 @@ export function Landing() {
         <section className="lp-hero" aria-labelledby="hero-h">
           <div className="container lp-hero-in">
             <div className="lp-hero-copy">
-              <p className="pill sage">Works offline · No account needed</p>
-              <h1 id="hero-h">Learn it. Practise it. Know you have got it.</h1>
+              <p className="lp-eyebrow">Lessons, practice and papers</p>
+              <h1 id="hero-h">Learn one subject, one clear step at a time.</h1>
               <p className="lp-lead">
-                Short lessons, practice that explains itself and timed mock papers, with progress
-                you can trust. Calm, clear and yours to pace.
+                Short lessons, questions that explain their answers, and progress that counts only
+                what you did on your own. It works offline and you can start without an account.
               </p>
               <div className="lp-cta">
                 <a className="btn btn-primary btn-lg" href={APP}>
@@ -168,17 +197,17 @@ export function Landing() {
                 </a>
               </div>
               <p className="small t3">
-                Available now: Mathematics, Quadratic Equations. More subjects when they are
-                published.
+                Mathematics is available now. Other subjects in the app are demonstration units,
+                labelled as such.
               </p>
             </div>
-            <div className="lp-hero-art" aria-hidden="false">
+            <div className="lp-hero-art">
               <img
                 className="lp-shot-desk"
-                src="/landing/home-desktop.jpg"
+                src="/landing/explore-desktop.jpg"
                 width="1280"
                 height="800"
-                alt="The Chordially home screen on a computer."
+                alt="The Chordially Subjects page: cards for Mathematics, Economics, English and Biology, each with its own colour and drawing."
                 fetchPriority="high"
               />
               <img
@@ -186,55 +215,78 @@ export function Landing() {
                 src="/landing/home-mobile.jpg"
                 width="780"
                 height="1688"
-                alt="The Chordially home screen on a phone."
+                alt="The Chordially home screen on a phone, with a suggested next lesson."
               />
             </div>
           </div>
         </section>
 
-        <section id="features" className="lp-section" aria-labelledby="features-h">
+        <section id="subjects" className="lp-section" aria-labelledby="subjects-h">
           <div className="container">
-            <p className="eyebrow">What you get</p>
-            <h2 id="features-h">Everything here is in the app today</h2>
-            <ul className="lp-features">
-              {FEATURES.map((f) => (
-                <li key={f.title} className="card pad">
-                  <span className={`lp-ico tone-${f.tone}`} aria-hidden="true">
-                    <Icon name={f.icon} />
-                  </span>
-                  <h3>{f.title}</h3>
-                  <p className="t2">{f.text}</p>
-                </li>
+            <p className="lp-eyebrow">Subjects</p>
+            <h2 id="subjects-h">Built for any subject, not only mathematics</h2>
+            <p className="lp-lead">
+              Every subject has the same shape, and takes its own colour and drawings so you always
+              know where you are. One subject is published today; the rest show how others will
+              look.
+            </p>
+            <ul className="lp-subjects" aria-label="Subjects">
+              {SUBJECT_LIST.map((s, i) => (
+                <SubjectCard key={s.id} s={s} position={i} />
               ))}
             </ul>
           </div>
         </section>
 
         <section id="how" className="lp-section lp-alt" aria-labelledby="how-h">
-          <div className="container">
-            <p className="eyebrow">How it works</p>
-            <h2 id="how-h">Three steps, at your pace</h2>
-            <ol className="lp-steps">
-              {STEPS.map((s) => (
-                <li key={s.n}>
-                  <span className="lp-step-n" aria-hidden="true">
-                    {s.n}
-                  </span>
-                  <h3>{s.title}</h3>
-                  <p className="t2">{s.text}</p>
-                </li>
-              ))}
-            </ol>
+          <div className="container lp-how">
+            <div>
+              <p className="lp-eyebrow">How it works</p>
+              <h2 id="how-h">Subject, unit, lesson, questions</h2>
+              <p className="lp-lead">
+                You always know which subject you are in, which unit, and which lesson. The path at
+                the top of every screen shows it.
+              </p>
+              <ol className="lp-levels">
+                {LEVELS.map(([level, example, text], i) => (
+                  <li key={level}>
+                    <span className="lp-level-n" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <h3>
+                        {level} <span className="lp-example">{example}</span>
+                      </h3>
+                      <p className="t2">{text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p className="lp-path" aria-hidden="true">
+                Subjects / Mathematics / Quadratic Equations / Completing the square
+              </p>
+            </div>
+            <img
+              src="/landing/unit-desktop.jpg"
+              width="1280"
+              height="800"
+              loading="lazy"
+              alt="A unit page: Quadratic Equations, with its lessons listed in order, the next lesson marked, and a Start learning button."
+            />
           </div>
         </section>
 
         <section className="lp-section" aria-labelledby="see-h">
           <div className="container">
-            <p className="eyebrow">See it</p>
-            <h2 id="see-h">Real screens from the app</h2>
+            <p className="lp-eyebrow">Inside the app</p>
+            <h2 id="see-h">Real screens, from the app itself</h2>
+            <p className="lp-lead">
+              These are screenshots of the running app. Screens marked as demonstration come from
+              units written to show a subject, not from released curriculum.
+            </p>
             <div className="lp-gallery">
-              {SHOTS.map((s, i) => (
-                <figure key={s.src} className={i % 2 ? 'rev' : ''}>
+              {SCREENS.map((s, i) => (
+                <figure key={s.src} className={`tone-${s.tone}${i % 2 ? ' rev' : ''}`}>
                   <img
                     src={`/landing/${s.src}.jpg`}
                     width="1280"
@@ -243,42 +295,64 @@ export function Landing() {
                     loading="lazy"
                   />
                   <figcaption>
+                    <p className="lp-kicker">{s.kicker}</p>
                     <h3>{s.title}</h3>
                     <p className="t2">{s.text}</p>
                   </figcaption>
                 </figure>
               ))}
             </div>
-            <figure className="lp-phones">
-              <img
-                src="/landing/unit-mobile.jpg"
-                width="780"
-                height="1688"
-                alt="A unit's lessons on a phone."
-                loading="lazy"
-              />
-              <img
-                src="/landing/switcher-mobile.jpg"
-                width="780"
-                height="1688"
-                alt="The subject switcher open as a sheet on a phone."
-                loading="lazy"
-              />
-              <figcaption>
-                <h3>Made for a phone first</h3>
-                <p className="t2">
-                  Big tap targets, a clear way back, and a subject switcher that is one tap away on
-                  every screen.
-                </p>
-              </figcaption>
-            </figure>
+          </div>
+        </section>
+
+        <section id="principles" className="lp-section lp-alt" aria-labelledby="princ-h">
+          <div className="container lp-princ">
+            <div>
+              <p className="lp-eyebrow">What you get</p>
+              <h2 id="princ-h">Everything here is in the app today</h2>
+            </div>
+            <ul>
+              {PRINCIPLES.map(([t, text]) => (
+                <li key={t}>
+                  <h3>{t}</h3>
+                  <p className="t2">{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="studio" className="lp-section" aria-labelledby="studio-h">
+          <div className="container lp-studio">
+            <div>
+              <p className="lp-eyebrow">For the people who write it</p>
+              <h2 id="studio-h">Chordially Studio</h2>
+              <p className="lp-lead">
+                Content is written in Studio, checked by a second person and released on purpose.
+                The overview shows how many versions are drafting, in review, approved and
+                published, and which release is live. The console shows service health, release
+                status, staff access and recent audited events, each with the period it covers.
+              </p>
+              <p className="small t3">
+                Studio is for staff and needs a staff account with two-step verification. Learner
+                numbers and progress reports are not in Studio yet, and it says so rather than
+                showing figures it cannot back.
+              </p>
+            </div>
+            <img
+              src="/landing/studio-desktop.jpg"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="The Studio overview: counts of draft, in review, approved and published versions, the list of versions and which release is live."
+            />
           </div>
         </section>
 
         <section id="faq" className="lp-section lp-alt" aria-labelledby="faq-h">
           <div className="container lp-faq">
             <div>
-              <p className="eyebrow">Questions</p>
+              <p className="lp-eyebrow">Questions</p>
               <h2 id="faq-h">Good to know</h2>
             </div>
             <div className="lp-faq-list">
@@ -294,7 +368,7 @@ export function Landing() {
 
         <section className="lp-section" aria-labelledby="final-h">
           <div className="container">
-            <div className="hero-card lp-final">
+            <div className="lp-final">
               <h2 id="final-h">Ready for your first lesson?</h2>
               <p className="lp-lead">It takes a minute to start, and you do not need an account.</p>
               <div className="lp-cta lp-cta-c">
@@ -312,14 +386,11 @@ export function Landing() {
 
       <footer className="lp-foot">
         <div className="container lp-foot-in">
-          <a className="logo" href="/" aria-label="Chordially home">
-            <LogoMark />
-            <span>Chordially</span>
-          </a>
+          <Wordmark href="/" label="Chordially home" />
           <nav aria-label="Footer">
             <a href={APP}>Open the app</a>
             <a href={SUBJECTS}>Subjects</a>
-            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
             <a href="#faq">FAQ</a>
           </nav>
           <p className="small t3">© Chordially. Learn, practise and prepare for exams.</p>

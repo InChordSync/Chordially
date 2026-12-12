@@ -1,0 +1,104 @@
+[
+  {
+    "id": "CB1",
+    "objectiveId": "CB1",
+    "title": "Inside an animal cell",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can name the main parts of an animal cell and say what each does."
+      },
+      {
+        "title": "The idea",
+        "body": "The **nucleus** holds the genetic material and controls the cell's activities. The **cytoplasm** is the jelly-like fluid where most reactions happen. The **cell membrane** controls what enters and leaves. **Mitochondria** release energy from glucose in respiration, and **ribosomes** make proteins."
+      },
+      {
+        "title": "A closer look",
+        "body": "Link each part to a job, not just a name. A muscle cell works hard and has many mitochondria; a cell that makes a lot of protein has many ribosomes. Structure follows function."
+      },
+      {
+        "title": "Summary",
+        "body": "Nucleus controls; membrane controls entry; mitochondria release energy; ribosomes make protein."
+      }
+    ],
+    "workedExampleIds": [
+      "WB1.1"
+    ],
+    "checkItemIds": [
+      "B1.1",
+      "B1.2",
+      "B1.3"
+    ],
+    "watchOutFor": [
+      "MB1"
+    ]
+  },
+  {
+    "id": "CB2",
+    "objectiveId": "CB2",
+    "title": "Plant cells and animal cells",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can say which parts plant and animal cells share and which only plant cells have."
+      },
+      {
+        "title": "The idea",
+        "body": "Both have a nucleus, cytoplasm, cell membrane, mitochondria and ribosomes. Plant cells also have a **cell wall** (made of cellulose, for support), a large **permanent vacuole** containing cell sap, and often **chloroplasts**, where photosynthesis takes place."
+      },
+      {
+        "title": "A closer look",
+        "body": "Not every plant cell has chloroplasts. Root cells are underground, with no light, and have none. The cell wall and vacuole are in almost all plant cells."
+      },
+      {
+        "title": "Summary",
+        "body": "Plant cells add a cell wall, a permanent vacuole and (where there is light) chloroplasts."
+      }
+    ],
+    "workedExampleIds": [
+      "WB2.1"
+    ],
+    "checkItemIds": [
+      "B2.1",
+      "B2.2",
+      "B2.3"
+    ],
+    "watchOutFor": [
+      "MB2"
+    ]
+  },
+  {
+    "id": "CB3",
+    "objectiveId": "CB3",
+    "title": "How things get in and out",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can describe diffusion and osmosis and predict which way water or a substance will move."
+      },
+      {
+        "title": "The idea",
+        "body": "**Diffusion** is the net movement of particles from a region of higher concentration to a region of lower concentration. **Osmosis** is the diffusion of water through a partially permeable membrane, from a dilute solution to a more concentrated one."
+      },
+      {
+        "title": "A closer look",
+        "body": "Water moves towards the stronger solution. A potato chip in concentrated sugar solution loses water to the solution, so it becomes softer and smaller. In pure water it gains water and becomes firmer and larger."
+      },
+      {
+        "title": "Summary",
+        "body": "Diffusion: high to low concentration. Osmosis: water, through a membrane, from dilute to concentrated."
+      }
+    ],
+    "workedExampleIds": [
+      "WB3.1"
+    ],
+    "checkItemIds": [
+      "B3.1",
+      "B3.2",
+      "B3.3"
+    ],
+    "watchOutFor": [
+      "MB3"
+    ]
+  }
+]

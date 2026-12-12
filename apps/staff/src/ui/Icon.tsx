@@ -23,15 +23,12 @@ export function Icon({
 }
 
 export const LogoMark = () => (
-  <svg viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" fill="#3B7656" />
+  <svg viewBox="2 2 60 60" aria-hidden="true">
+    <path d="M3.14 29.11L54.31 13.47A29.0 29.0 0 0 0 3.14 29.11Z" fill="var(--brand-1)" />
     <path
-      d="M7.5 8.5C10 26 22 26 24.5 8.5"
-      fill="none"
-      stroke="#fff"
-      strokeWidth="2.8"
-      strokeLinecap="round"
+      d="M3.00 32.50L56.32 16.20A29.0 29.0 0 0 1 61.00 31.50L7.68 47.80A29.0 29.0 0 0 1 3.00 32.50Z"
+      fill="var(--brand-2)"
     />
-    <path d="M11 16.2h10" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" opacity=".7" />
+    <path d="M9.69 50.53L60.86 34.89A29.0 29.0 0 0 1 9.69 50.53Z" fill="var(--brand-3)" />
   </svg>
 );

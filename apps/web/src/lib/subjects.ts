@@ -6,7 +6,7 @@ import { isFirm, objectiveViews } from './view';
 import type { ProgressResponse } from '@chordially/contracts';
 
 /**
- * Subject switching, on the model the platform has today. A subject here is one published unit the learner app is
+ * Subject switching, on the model the platform has today. A subject holds one or more published units; each unit is a content pack the learner app is
  * built to open: the platform serves content by subject and unit, and a learner's lesson record, practice sessions and
  * papers belong to the unit they were done in. The list comes from the build (`VITE_SUBJECTS`, a JSON array of
  * `{ "subjectId", "unitId" }`) and defaults to the one unit this deployment serves. Nothing is invented: a subject
@@ -35,8 +35,8 @@ export function configuredSubjects(
     const out: SubjectEntry[] = [];
     for (const e of list as Partial<SubjectEntry>[]) {
       if (typeof e?.subjectId !== 'string' || typeof e.unitId !== 'string') continue;
-      if (seen.has(e.subjectId)) continue;
-      seen.add(e.subjectId);
+      if (seen.has(e.unitId)) continue;
+      seen.add(e.unitId);
       out.push({ subjectId: e.subjectId, unitId: e.unitId });
     }
     return out.length ? out : [primary];
@@ -64,11 +64,16 @@ export interface SubjectSummary {
   lessonsDone: number;
   objectives: number;
   mastered: number;
+  /** Authored as demonstration content (never released curriculum): always labelled as such. */
+  demo: boolean;
   /** The learner has done something here: a lesson visit, a practice session or a paper. */
   started: boolean;
   current: boolean;
   available: boolean;
 }
+
+export const isDemonstration = (pack: LoadedPack) =>
+  pack.unit.statusNote.startsWith('Demonstration content');
 
 export function summarise(
   entry: SubjectEntry,
@@ -85,6 +90,7 @@ export function summarise(
       lessonsDone: 0,
       objectives: 0,
       mastered: 0,
+      demo: false,
       started: false,
       current,
       available: false,
@@ -101,6 +107,7 @@ export function summarise(
     lessonsDone,
     objectives: pack.unit.objectives.length,
     mastered: [...views.values()].filter(isFirm).length,
+    demo: isDemonstration(pack),
     started:
       Object.keys(learner.lessons).length > 0 ||
       learner.practice.length > 0 ||
@@ -119,3 +126,52 @@ export const subjectTone = (subjects: { subjectId: string }[], id: string) =>
       subjects.findIndex((s) => s.subjectId === id),
     ) % TONES.length
   ];
+
+export interface SubjectGroup {
+  subjectId: string;
+  /** From a content pack; falls back to a readable form of the id until one has been downloaded. */
+  name: string;
+  units: SubjectSummary[];
+  lessons: number;
+  lessonsDone: number;
+  objectives: number;
+  mastered: number;
+  demo: boolean;
+  started: boolean;
+  current: boolean;
+  available: boolean;
+}
+
+const readable = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replace(/[-_.]/g, ' ');
+
+/** Units grouped under their subject, in the order the build lists them. Totals are sums of real per-unit counts. */
+export function groupSubjects(summaries: SubjectSummary[]): SubjectGroup[] {
+  const groups = new Map<string, SubjectGroup>();
+  for (const u of summaries) {
+    const g = groups.get(u.subjectId) ?? {
+      subjectId: u.subjectId,
+      name: readable(u.subjectId),
+      units: [],
+      lessons: 0,
+      lessonsDone: 0,
+      objectives: 0,
+      mastered: 0,
+      demo: false,
+      started: false,
+      current: false,
+      available: false,
+    };
+    g.units.push(u);
+    if (u.name) g.name = u.name;
+    g.lessons += u.lessons;
+    g.lessonsDone += u.lessonsDone;
+    g.objectives += u.objectives;
+    g.mastered += u.mastered;
+    g.demo ||= u.demo;
+    g.started ||= u.started;
+    g.current ||= u.current;
+    g.available ||= u.available;
+    groups.set(u.subjectId, g);
+  }
+  return [...groups.values()];
+}

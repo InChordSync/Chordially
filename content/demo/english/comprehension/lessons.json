@@ -1,0 +1,104 @@
+[
+  {
+    "id": "RC1",
+    "objectiveId": "RC1",
+    "title": "Finding what the text says",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can locate a fact in a passage and back it up with the exact words."
+      },
+      {
+        "title": "The idea",
+        "body": "Some questions have an answer written plainly in the text. Read the question, find the line it points to, and use the writer's own words. A good quotation is short: only the words that prove your point."
+      },
+      {
+        "title": "A closer look",
+        "body": "Take the passage: *The ferry docked late, and Amara was the last to step onto the jetty. The market behind it was already packing up: tarpaulins folded, crates stacked, a boy sweeping fish scales into the gutter. She counted the coins in her pocket twice. Then she walked toward the one stall still lit, where an old woman was lowering a lamp as though it were a sleeping child.*\n\nThe question \"What was the boy doing?\" is answered by one phrase: \"sweeping fish scales into the gutter\". Naming the stall-holder or the ferry would be accurate about the passage, yet not about the question."
+      },
+      {
+        "title": "Summary",
+        "body": "Answer the question that was asked, using the text's own words, and keep the quotation short."
+      }
+    ],
+    "workedExampleIds": [
+      "WR1.1"
+    ],
+    "checkItemIds": [
+      "R1.1",
+      "R1.2",
+      "R1.3"
+    ],
+    "watchOutFor": [
+      "MR1"
+    ]
+  },
+  {
+    "id": "RC2",
+    "objectiveId": "RC2",
+    "title": "Reading between the lines",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can explain what a passage suggests and show where in the text the suggestion comes from."
+      },
+      {
+        "title": "The idea",
+        "body": "Writers often show rather than tell. An **inference** is a conclusion you reach from clues: it goes beyond what is stated but must be supported by it. \"Amara counted her coins twice\" tells you what she did; it suggests she is worried about whether she has enough."
+      },
+      {
+        "title": "A closer look",
+        "body": "Test an inference by asking: which words made me think that? If you cannot point to any, it is a guess, not an inference. In the passage the clues are small: late arrival, a market closing, coins counted twice."
+      },
+      {
+        "title": "Summary",
+        "body": "Say what the text suggests, then quote the clue that suggests it."
+      }
+    ],
+    "workedExampleIds": [
+      "WR2.1"
+    ],
+    "checkItemIds": [
+      "R2.1",
+      "R2.2",
+      "R2.3"
+    ],
+    "watchOutFor": [
+      "MR2"
+    ]
+  },
+  {
+    "id": "RC3",
+    "objectiveId": "RC3",
+    "title": "What a word does",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can explain how a particular word or phrase shapes the way a reader feels about a scene."
+      },
+      {
+        "title": "The idea",
+        "body": "Writers choose words for their **effect**, not only their meaning. \"Lowering a lamp as though it were a sleeping child\" compares an ordinary action to something tender, so the reader feels the old woman's gentleness before she speaks."
+      },
+      {
+        "title": "A closer look",
+        "body": "Name the word or phrase, say what it suggests, then say how that makes the reader feel or what it makes them understand. Three parts: choice, meaning, effect."
+      },
+      {
+        "title": "Summary",
+        "body": "Quote the words, say what they suggest, and explain the effect on the reader."
+      }
+    ],
+    "workedExampleIds": [
+      "WR3.1"
+    ],
+    "checkItemIds": [
+      "R3.1",
+      "R3.2",
+      "R3.3"
+    ],
+    "watchOutFor": [
+      "MR3"
+    ]
+  }
+]

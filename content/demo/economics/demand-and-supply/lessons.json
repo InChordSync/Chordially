@@ -1,0 +1,106 @@
+[
+  {
+    "id": "DS1",
+    "objectiveId": "DS1",
+    "title": "Why demand slopes downward",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can explain why people buy less of a good when its price rises, and read that pattern from a demand curve."
+      },
+      {
+        "title": "The idea",
+        "body": "**Quantity demanded** is how much buyers want at one particular price. A **demand curve** joins those quantities for every price, holding everything else equal. It slopes downward because a higher price gives buyers a reason to buy less: some switch to a cheaper substitute, some can no longer afford the good, and some simply decide it is not worth it."
+      },
+      {
+        "title": "A closer look",
+        "body": "Economists say *ceteris paribus*, \"other things equal\". The curve answers one question only: if the price of this good changed and nothing else did, how much would be bought? Income, tastes and the prices of other goods are held still so that the effect of price can be seen on its own."
+      },
+      {
+        "title": "Summary",
+        "body": "Higher price, smaller quantity demanded; lower price, larger. The curve is a picture of that relationship with everything else held constant."
+      }
+    ],
+    "workedExampleIds": [
+      "WD1.1"
+    ],
+    "checkItemIds": [
+      "D1.1",
+      "D1.2",
+      "D1.3"
+    ],
+    "watchOutFor": [
+      "MD1",
+      "MD4"
+    ]
+  },
+  {
+    "id": "DS2",
+    "objectiveId": "DS2",
+    "title": "Moving along the curve, or moving the curve",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can decide whether a change moves buyers along their demand curve or shifts the whole curve."
+      },
+      {
+        "title": "The idea",
+        "body": "Only a change in the good's **own price** moves buyers *along* the curve: demand has not changed, the quantity demanded has. Anything else that affects buying (income, tastes, the price of a substitute or a complement, the number of buyers) changes how much is wanted at **every** price, so the whole curve **shifts**."
+      },
+      {
+        "title": "A closer look",
+        "body": "If tea becomes dearer, some tea drinkers switch to coffee. Nothing about coffee's price changed, yet more coffee is wanted at each price, so the demand curve for coffee shifts right. The cause was outside the coffee market."
+      },
+      {
+        "title": "Summary",
+        "body": "Own price changes the point on the curve. Everything else changes the curve."
+      }
+    ],
+    "workedExampleIds": [
+      "WD2.1"
+    ],
+    "checkItemIds": [
+      "D2.1",
+      "D2.2",
+      "D2.3"
+    ],
+    "watchOutFor": [
+      "MD1",
+      "MD2"
+    ]
+  },
+  {
+    "id": "DS3",
+    "objectiveId": "DS3",
+    "title": "Where the market settles",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can find the price at which a market balances, and say which way the price will move when it does not."
+      },
+      {
+        "title": "The idea",
+        "body": "At the **equilibrium price**, the quantity buyers want equals the quantity sellers offer. Above it, sellers offer more than buyers want, so there is a **surplus** and sellers cut prices. Below it, buyers want more than is offered, so there is a **shortage** and prices rise."
+      },
+      {
+        "title": "A closer look",
+        "body": "Read the gap, then the direction. At a price where supply is 900 and demand is 600, supply is larger by 300: a surplus, so the price is pushed down towards equilibrium."
+      },
+      {
+        "title": "Summary",
+        "body": "Surplus pushes the price down. Shortage pushes it up. Equilibrium is where the push stops."
+      }
+    ],
+    "workedExampleIds": [
+      "WD3.1"
+    ],
+    "checkItemIds": [
+      "D3.1",
+      "D3.2",
+      "D3.3"
+    ],
+    "watchOutFor": [
+      "MD3"
+    ]
+  }
+]

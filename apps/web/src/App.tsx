@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Shell } from './components/Shell';
+import type { Crumb } from './components/Crumbs';
 import { StatusBar } from './components/StatusBar';
 import { AppProvider, useApp } from './state';
 import type { Deps } from './state';
@@ -9,7 +10,7 @@ import { href } from './lib/route';
 import type { Route } from './lib/route';
 import { useRoute } from './lib/useRoute';
 import { Harness } from './views/Harness';
-import { Lesson, NotFound, UnitView } from './views/Learn';
+import { Lesson, NotFound, UnitRoute } from './views/Learn';
 import { SubjectHome, SubjectRoute, Subjects } from './views/Subjects';
 import { Dashboard } from './views/Dashboard';
 import { ExamPrep } from './views/ExamPrep';
@@ -17,29 +18,28 @@ import { Practise } from './views/Practise';
 import { Account } from './views/Account';
 import { Progress } from './views/Progress';
 
-function crumbsFor(route: Route, subject: string, unitTitle?: string, unitId?: string) {
-  const home = { label: 'Home', to: href.dashboard() };
+function crumbsFor(route: Route, subject: string, unitTitle?: string): Crumb[] {
+  const subjects = { label: 'Subjects', to: href.subjects() };
   switch (route.name) {
     case 'dashboard':
       return [{ label: 'Home' }];
     case 'subjects':
-      return [home, { label: 'Subjects' }];
+      return [{ label: 'Subjects' }];
     case 'subject':
     case 'learn':
-      return [home, { label: subject }];
+      return [subjects, { label: subject }];
     case 'unit':
-      return [home, { label: subject, to: href.learn() }, { label: unitTitle ?? 'Unit' }];
+      return [subjects, { label: subject, to: href.learn() }, { label: unitTitle ?? 'Unit' }];
     case 'practise':
-      return [home, { label: 'Practise' }];
+      return [{ label: 'Home', to: href.dashboard() }, { label: 'Practise' }];
     case 'exam':
-      return [home, { label: 'Exam prep' }];
+      return [{ label: 'Home', to: href.dashboard() }, { label: 'Exam prep' }];
     case 'progress':
-      return [home, { label: 'Progress' }];
+      return [{ label: 'Home', to: href.dashboard() }, { label: 'Progress' }];
     case 'account':
-      return [home, { label: 'Account' }];
+      return [{ label: 'Home', to: href.dashboard() }, { label: 'Account' }];
     default:
-      void unitId;
-      return [home];
+      return [{ label: 'Home', to: href.dashboard() }];
   }
 }
 
@@ -54,7 +54,7 @@ function Screens({ route }: { route: Route }) {
     case 'learn':
       return <SubjectHome />;
     case 'unit':
-      return <UnitView unitId={route.unitId} />;
+      return <UnitRoute unitId={route.unitId} />;
     case 'lesson':
       return <Lesson key={route.objectiveId} objectiveId={route.objectiveId} />;
     case 'practise':
@@ -86,7 +86,7 @@ function Root() {
       (route.name === 'practise' && !route.resultId && !!activePractice(learner)) ||
       (route.name === 'exam' && !route.resultId && !!activeExam(learner)));
   const crumbs = useMemo(
-    () => crumbsFor(route, pack?.unit.subject.name ?? 'Learn', pack?.unit.title, pack?.unit.id),
+    () => crumbsFor(route, pack?.unit.subject.name ?? 'Learn', pack?.unit.title),
     [route, pack],
   );
   return (
