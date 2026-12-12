@@ -156,7 +156,7 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* App shell (layer 2) */
-  --side-w: 232px;
+  --side-w: 216px;
   --rail-w: 64px;
   --topbar-h: 56px;
   --canvas: 1120px;
