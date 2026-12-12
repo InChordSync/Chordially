@@ -21,11 +21,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const DEPLOY = join(here, '..', 'deploy.sh');
 const OLD = 'chordially-api:old';
 const NEW = 'chordially-api:new';
-const SHA_OLD = 'a'.repeat(40);
-const SHA_NEW = 'b'.repeat(40);
 const GHCR = 'ghcr.io/inchordsync/chordially-api';
-const G_OLD = `${GHCR}:${SHA_OLD}`;
-const G_NEW = `${GHCR}:${SHA_NEW}`;
+const G_OLD = `${GHCR}@sha256:${'a'.repeat(64)}`;
+const G_NEW = `${GHCR}@sha256:${'b'.repeat(64)}`;
+const G_OLD_TAG = `${GHCR}:${'a'.repeat(40)}`; // how the first deployment was configured: a rollback target in any form
 
 // The fake records every call. The running image starts as OLD (the API in service before the deployment).
 const FAKE_DOCKER = `#!/usr/bin/env bash
@@ -33,8 +32,15 @@ S="$FAKE_STATE"
 echo "$*" >> "$S/calls"
 env_image() { sed -n 's/^CHORDIALLY_API_IMAGE=//p' "$FAKE_STACK/.env"; }
 case "$1" in
-  image) grep -qxF "$3" "$S/images" ;;
-  pull) grep -qxF "$2" "$S/pullable" 2>/dev/null || { echo "pull access denied: $2" >&2; exit 1; }; echo "$2" >> "$S/images" ;;
+  image)
+    if [ "$3" = --format ]; then
+      grep -qxF "$5" "$S/images" || exit 1
+      if [ -f "$S/repodigests" ]; then cat "$S/repodigests"; else echo "$5"; fi
+    else grep -qxF "$3" "$S/images"; fi ;;
+  pull)
+    echo "$DOCKER_CONFIG" > "$S/pull_config"
+    grep -qxF "$2" "$S/pullable" 2>/dev/null || { echo "pull access denied: $2" >&2; exit 1; }
+    grep -qxF "$2" "$S/images" || echo "$2" >> "$S/images" ;;
   compose)
     case "$2" in
       run)
@@ -110,9 +116,11 @@ function fixture({
     DEPLOY_HEALTH_TIMEOUT: '2',
     DEPLOY_HEALTH_INTERVAL: '0.2',
   };
+  delete env.DOCKER_CONFIG; // each test says which registry login the pull uses
   const read = (f) => (existsSync(join(fake, f)) ? readFileSync(join(fake, f), 'utf8') : '');
   return {
     stack,
+    state: fake,
     env,
     args: (...a) => [join(stack, 'deploy.sh'), ...a],
     configured: () =>
@@ -356,23 +364,35 @@ describe('deploy.sh', () => {
 });
 
 describe('deploy.sh with images from GHCR', () => {
-  it('pulls the immutable image first, then deploys it through the usual steps', () => {
+  it('pulls the digest first, then deploys it through the usual steps', () => {
     const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [G_NEW], migrate_applies: 1 });
     const r = run(f, G_NEW, '--apply-migrations');
     assert.equal(r.code, 0, r.err);
     assert.equal(r.result, `deployed image=${G_NEW}`);
     const calls = f.calls();
-    assert.ok(calls.indexOf(`pull ${G_NEW}`) >= 0);
+    const pull = calls.indexOf(`pull ${G_NEW}`);
+    assert.ok(pull >= 0);
+    assert.ok(pull < calls.indexOf('compose run --rm migrate'), 'pulled before the migration');
     assert.ok(
-      calls.indexOf(`pull ${G_NEW}`) < calls.indexOf('compose run --rm migrate'),
-      'pulled before the migration',
-    );
-    assert.ok(
-      calls.indexOf(`pull ${G_NEW}`) < calls.indexOf('compose up -d --no-deps chordially-api'),
+      pull < calls.indexOf('compose up -d --no-deps chordially-api'),
+      'pulled before the API is replaced',
     );
     assert.equal(f.configured(), G_NEW);
     assert.equal(f.running(), G_NEW);
     assertDatabaseUntouched(f);
+  });
+
+  it('pulls with its own registry login in ./docker-config by default, and honours a deliberate override', () => {
+    const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [G_NEW] });
+    assert.equal(run(f, G_NEW).code, 0);
+    assert.equal(
+      readFileSync(join(f.state, 'pull_config'), 'utf8').trim(),
+      join(f.stack, 'docker-config'),
+    );
+    const g = fixture({ previous: G_OLD, images: [G_OLD], pullable: [G_NEW] });
+    g.env.DOCKER_CONFIG = '/somewhere/else';
+    assert.equal(run(g, G_NEW).code, 0);
+    assert.equal(readFileSync(join(g.state, 'pull_config'), 'utf8').trim(), '/somewhere/else');
   });
 
   it('refuses without changing anything when the image cannot be pulled', () => {
@@ -389,12 +409,39 @@ describe('deploy.sh with images from GHCR', () => {
     assertDatabaseUntouched(f);
   });
 
+  it('refuses a pulled image that does not report the requested digest', () => {
+    const f = fixture({
+      previous: G_OLD,
+      images: [G_OLD],
+      pullable: [G_NEW],
+      repodigests: [`${GHCR}@sha256:${'e'.repeat(64)}`],
+    });
+    const r = run(f, G_NEW);
+    assert.equal(r.code, 2);
+    assert.match(r.err, /does not report the digest/);
+    assert.equal(f.configured(), G_OLD);
+    assert.deepEqual(f.backups(), []);
+    assert.deepEqual(f.ups(), []);
+    assertDatabaseUntouched(f);
+  });
+
   for (const [what, ref] of [
     ['latest', `${GHCR}:latest`],
-    ['no tag', GHCR],
-    ['a short commit SHA', `${GHCR}:${SHA_NEW.slice(0, 7)}`],
+    ['no tag or digest', GHCR],
+    ['the full commit SHA tag (tags can be moved)', `${GHCR}:${'b'.repeat(40)}`],
+    ['a short commit SHA tag', `${GHCR}:${'b'.repeat(7)}`],
     ['a branch tag', `${GHCR}:develop`],
-    ['another repository', `ghcr.io/other/chordially-api:${SHA_NEW}`],
+    ['a tag together with a digest', `${GHCR}:${'b'.repeat(40)}@sha256:${'b'.repeat(64)}`],
+    ['another repository by digest', `ghcr.io/other/chordially-api@sha256:${'b'.repeat(64)}`],
+    [
+      'another registry by digest of the same name',
+      `docker.io/inchordsync/chordially-api@sha256:${'b'.repeat(64)}`,
+    ],
+    ['a digest that is too short', `${GHCR}@sha256:${'b'.repeat(63)}`],
+    ['a digest that is too long', `${GHCR}@sha256:${'b'.repeat(65)}`],
+    ['an upper-case digest', `${GHCR}@sha256:${'B'.repeat(64)}`],
+    ['a non-hex digest', `${GHCR}@sha256:${'g'.repeat(64)}`],
+    ['another digest algorithm', `${GHCR}@sha512:${'b'.repeat(64)}`],
     ['a local name without a tag', 'chordially-api'],
     ['a local latest', 'chordially-api:latest'],
   ]) {
@@ -409,15 +456,22 @@ describe('deploy.sh with images from GHCR', () => {
     });
   }
 
-  it('accepts a digest reference', () => {
-    const ref = `${GHCR}@sha256:${'c'.repeat(64)}`;
-    const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [ref] });
-    const r = run(f, ref);
-    assert.equal(r.code, 0, r.err);
-    assert.equal(f.configured(), ref);
+  it('rolls back to the previous image, recorded as a tag, when the new digest is unhealthy', () => {
+    const f = fixture({
+      previous: G_OLD_TAG,
+      images: [G_OLD_TAG],
+      pullable: [G_NEW],
+      health: { [G_NEW]: 'unhealthy' },
+    });
+    const r = run(f, G_NEW);
+    assert.equal(r.code, 125);
+    assert.equal(r.result, `unhealthy rollback=ok image=${G_OLD_TAG}`);
+    assert.equal(f.configured(), G_OLD_TAG);
+    assert.equal(f.running(), G_OLD_TAG);
+    assertDatabaseUntouched(f);
   });
 
-  it('rolls back to the previous GHCR image when the new one is unhealthy', () => {
+  it('rolls back to the previous digest when the new one is unhealthy', () => {
     const f = fixture({
       previous: G_OLD,
       images: [G_OLD],
@@ -426,13 +480,11 @@ describe('deploy.sh with images from GHCR', () => {
     });
     const r = run(f, G_NEW);
     assert.equal(r.code, 125);
-    assert.equal(r.result, `unhealthy rollback=ok image=${G_OLD}`);
     assert.equal(f.configured(), G_OLD);
     assert.equal(f.running(), G_OLD);
-    assertDatabaseUntouched(f);
   });
 
-  it('keeps the previous GHCR image configured and running when its migration fails', () => {
+  it('keeps the previous image configured and running when the migration of the new digest fails', () => {
     const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [G_NEW], migrate_exit: 3 });
     const r = run(f, G_NEW, '--apply-migrations');
     assert.equal(r.code, 3);
@@ -440,5 +492,14 @@ describe('deploy.sh with images from GHCR', () => {
     assert.equal(f.running(), G_OLD);
     assert.deepEqual(f.ups(), []);
     assertDatabaseUntouched(f);
+  });
+
+  it('refuses when the previous image is no longer on the host, even though the new digest pulled', () => {
+    const f = fixture({ previous: G_OLD_TAG, images: [], pullable: [G_NEW] });
+    const r = run(f, G_NEW);
+    assert.equal(r.code, 2);
+    assert.match(r.err, /previous image .* is not on this host/);
+    assert.equal(f.configured(), G_OLD_TAG);
+    assert.deepEqual(f.ups(), []);
   });
 });

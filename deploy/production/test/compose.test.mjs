@@ -101,11 +101,11 @@ describe('production compose.yaml', { skip }, () => {
     assert.doesNotMatch(readFileSync(join(dir, 'compose.yaml'), 'utf8'), /^\s*build:/m);
   });
 
-  it('documents the GHCR image pinned by full commit SHA, never latest', () => {
+  it('documents the GHCR image pinned by digest, never a tag or latest', () => {
     const example = /^CHORDIALLY_API_IMAGE=(.*)$/m.exec(
       readFileSync(join(dir, 'compose.env.example'), 'utf8'),
     )[1];
-    assert.match(example, /^ghcr\.io\/inchordsync\/chordially-api:<full-40-character-commit-sha>$/);
+    assert.match(example, /^ghcr\.io\/inchordsync\/chordially-api@sha256:<64-hex-digit-digest>$/);
     assert.doesNotMatch(example, /latest/);
   });
 

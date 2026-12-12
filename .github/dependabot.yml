@@ -1,0 +1,25 @@
+# Keeps the pinned references reviewable: every update arrives as a pull request that goes through CI.
+version: 2
+updates:
+  # GitHub Actions are pinned to full commit SHAs (with the version in a comment); Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(ci)'
+    groups:
+      actions:
+        patterns: ['*']
+  # The Node base image of the API image is pinned by digest. Major Node versions are changed deliberately, not by bot.
+  # (The `# syntax=docker/dockerfile` frontend digest at the top of the Dockerfile is not tracked by Dependabot:
+  # update it by hand when a new frontend release is needed.)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(docker)'
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
