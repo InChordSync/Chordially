@@ -1,0 +1,18 @@
+[
+  {
+    "id": "MD1",
+    "label": "Treats a change in price as a shift of the demand curve, or a shift as a movement along it"
+  },
+  {
+    "id": "MD2",
+    "label": "Confuses demand (the whole curve) with quantity demanded (one point on it)"
+  },
+  {
+    "id": "MD3",
+    "label": "Reverses surplus and shortage, or the direction the price moves"
+  },
+  {
+    "id": "MD4",
+    "label": "Gives a supply-side reason for a demand-side effect"
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "id": "english.comprehension",
+  "subject": {
+    "id": "english",
+    "name": "English"
+  },
+  "title": "Reading comprehension",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Demonstration content, written to show how Chordially presents this subject. It is not reviewed, not part of any released curriculum and is never served to learners as available content.",
+  "objectives": [
+    {
+      "id": "RC1",
+      "title": "Find information a text states directly and support it with an accurate quotation",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "RC2",
+      "title": "Work out what a writer suggests without stating it, and point to the evidence",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "RC3",
+      "title": "Explain the effect of a writer's choice of words",
+      "evidenceTier": "demonstration",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "0.0.1-demo"
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "WR1.1",
+    "objectiveId": "RC1",
+    "faded": false,
+    "prompt": "Question: \"What was the boy doing?\"\n1. Find the line about the boy.\n2. Quote only the words that answer: \"sweeping fish scales into the gutter\".",
+    "answered": "Question: \"What was the boy doing?\"\n1. Find the line about the boy.\n2. Quote only the words that answer: \"sweeping fish scales into the gutter\"."
+  },
+  {
+    "id": "WR2.1",
+    "objectiveId": "RC2",
+    "faded": false,
+    "prompt": "Question: \"What does the writer suggest about Amara?\"\n1. Clue: \"She counted the coins in her pocket twice.\"\n2. Inference: she may not have enough money. The clue is the evidence.",
+    "answered": "Question: \"What does the writer suggest about Amara?\"\n1. Clue: \"She counted the coins in her pocket twice.\"\n2. Inference: she may not have enough money. The clue is the evidence."
+  },
+  {
+    "id": "WR3.1",
+    "objectiveId": "RC3",
+    "faded": false,
+    "prompt": "Question: \"What is the effect of the simile?\"\n1. Choice: \"as though it were a sleeping child\".\n2. Meaning: the lamp is treated with great tenderness.\n3. Effect: the reader feels the old woman's kindness.",
+    "answered": "Question: \"What is the effect of the simile?\"\n1. Choice: \"as though it were a sleeping child\".\n2. Meaning: the lamp is treated with great tenderness.\n3. Effect: the reader feels the old woman's kindness."
+  }
+]

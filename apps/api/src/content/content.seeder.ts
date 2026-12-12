@@ -15,9 +15,10 @@ export class ContentSeeder implements OnModuleInit {
   async onModuleInit() {
     if (!this.config.CONTENT_SEED_DIR) return;
     const at = this.config.CONTENT_SEED_PUBLISHED_AT;
-    await this.lifecycle.seed(
-      loadUnitSource(this.config.CONTENT_SEED_DIR),
-      at ? new Date(at) : undefined,
-    );
+    // One directory, or several separated by commas (development only: lets a local database hold several units).
+    for (const dir of this.config.CONTENT_SEED_DIR.split(',')
+      .map((d) => d.trim())
+      .filter(Boolean))
+      await this.lifecycle.seed(loadUnitSource(dir), at ? new Date(at) : undefined);
   }
 }

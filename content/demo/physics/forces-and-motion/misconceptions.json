@@ -1,0 +1,14 @@
+[
+  {
+    "id": "MP1",
+    "label": "Multiplies, adds or inverts instead of dividing distance by time"
+  },
+  {
+    "id": "MP2",
+    "label": "Rearranges $F = ma$ incorrectly or mixes up the quantities"
+  },
+  {
+    "id": "MP3",
+    "label": "Confuses mass (kg) with weight (N), or thinks no motion means no forces"
+  }
+]

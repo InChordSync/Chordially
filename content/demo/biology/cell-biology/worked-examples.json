@@ -1,0 +1,23 @@
+[
+  {
+    "id": "WB1.1",
+    "objectiveId": "CB1",
+    "faded": false,
+    "prompt": "A muscle cell contracts often and needs a lot of energy.\n1. Energy is released in the **mitochondria**.\n2. So a muscle cell is expected to have many mitochondria: structure follows function.",
+    "answered": "A muscle cell contracts often and needs a lot of energy.\n1. Energy is released in the **mitochondria**.\n2. So a muscle cell is expected to have many mitochondria: structure follows function."
+  },
+  {
+    "id": "WB2.1",
+    "objectiveId": "CB2",
+    "faded": false,
+    "prompt": "Name two differences between a leaf cell and a cheek cell.\n1. The leaf cell has a **cell wall**; the cheek cell does not.\n2. The leaf cell has **chloroplasts** and a permanent **vacuole**; the cheek cell has neither.",
+    "answered": "Name two differences between a leaf cell and a cheek cell.\n1. The leaf cell has a **cell wall**; the cheek cell does not.\n2. The leaf cell has **chloroplasts** and a permanent **vacuole**; the cheek cell has neither."
+  },
+  {
+    "id": "WB3.1",
+    "objectiveId": "CB3",
+    "faded": false,
+    "prompt": "A cell is placed in a stronger solution than its contents.\n1. Water moves towards the stronger solution.\n2. Water leaves the cell by osmosis, so the cell shrinks.",
+    "answered": "A cell is placed in a stronger solution than its contents.\n1. Water moves towards the stronger solution.\n2. Water leaves the cell by osmosis, so the cell shrinks."
+  }
+]

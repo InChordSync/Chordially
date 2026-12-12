@@ -1,0 +1,33 @@
+{
+  "id": "economics.demand-and-supply",
+  "subject": {
+    "id": "economics",
+    "name": "Economics"
+  },
+  "title": "Demand and supply",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Demonstration content, written to show how Chordially presents this subject. It is not reviewed, not part of any released curriculum and is never served to learners as available content.",
+  "objectives": [
+    {
+      "id": "DS1",
+      "title": "Explain why a rise in price lowers the quantity demanded, and why a demand curve slopes downward",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "DS2",
+      "title": "Tell a movement along a demand curve from a shift of the whole curve",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "DS3",
+      "title": "Find the equilibrium price and say what happens when the price is above or below it",
+      "evidenceTier": "demonstration",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "0.0.1-demo"
+}

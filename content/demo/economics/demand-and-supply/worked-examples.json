@@ -1,0 +1,23 @@
+[
+  {
+    "id": "WD1.1",
+    "objectiveId": "DS1",
+    "faded": false,
+    "prompt": "Mama Chika sells bags of rice. When she lowers the price from ₦900 to ₦700 a bag, she sells 12 bags instead of 8.\n1. The good's own price changed, so this is a **movement along** her customers' demand curve.\n2. Quantity demanded rose from 8 to 12 as the price fell: price and quantity demanded move in opposite directions.",
+    "answered": "Mama Chika sells bags of rice. When she lowers the price from ₦900 to ₦700 a bag, she sells 12 bags instead of 8.\n1. The good's own price changed, so this is a **movement along** her customers' demand curve.\n2. Quantity demanded rose from 8 to 12 as the price fell: price and quantity demanded move in opposite directions."
+  },
+  {
+    "id": "WD2.1",
+    "objectiveId": "DS2",
+    "faded": false,
+    "prompt": "A new road makes it quicker to reach the market, and more people buy fruit there at every price.\n1. The price of fruit did not change.\n2. More is wanted at every price, so the whole demand curve **shifts right**.",
+    "answered": "A new road makes it quicker to reach the market, and more people buy fruit there at every price.\n1. The price of fruit did not change.\n2. More is wanted at every price, so the whole demand curve **shifts right**."
+  },
+  {
+    "id": "WD3.1",
+    "objectiveId": "DS3",
+    "faded": false,
+    "prompt": "At ₦50 a litre, buyers want 400 litres and sellers offer 250.\n1. Demand (400) is larger than supply (250): a **shortage** of 150 litres.\n2. Buyers compete for scarce litres, so the price rises towards equilibrium.",
+    "answered": "At ₦50 a litre, buyers want 400 litres and sellers offer 250.\n1. Demand (400) is larger than supply (250): a **shortage** of 150 litres.\n2. Buyers compete for scarce litres, so the price rises towards equilibrium."
+  }
+]

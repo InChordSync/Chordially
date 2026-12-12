@@ -1,0 +1,14 @@
+[
+  {
+    "id": "MR1",
+    "label": "Answers about the passage in general instead of the question asked"
+  },
+  {
+    "id": "MR2",
+    "label": "Guesses instead of inferring from evidence in the text"
+  },
+  {
+    "id": "MR3",
+    "label": "Names the technique or repeats the words without explaining the effect"
+  }
+]

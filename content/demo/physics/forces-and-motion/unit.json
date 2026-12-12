@@ -1,0 +1,33 @@
+{
+  "id": "physics.forces-and-motion",
+  "subject": {
+    "id": "physics",
+    "name": "Physics"
+  },
+  "title": "Forces and motion",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Demonstration content, written to show how Chordially presents this subject. It is not reviewed, not part of any released curriculum and is never served to learners as available content.",
+  "objectives": [
+    {
+      "id": "FM1",
+      "title": "Tell speed from velocity and calculate an average speed",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "FM2",
+      "title": "Use $F = ma$ to link force, mass and acceleration",
+      "evidenceTier": "demonstration",
+      "extension": false
+    },
+    {
+      "id": "FM3",
+      "title": "Tell mass from weight and recognise balanced forces",
+      "evidenceTier": "demonstration",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "0.0.1-demo"
+}
