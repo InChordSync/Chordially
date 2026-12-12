@@ -125,6 +125,8 @@ test.describe('Studio blind review', () => {
     browser,
     staff,
   }) => {
+    // Two reviews, each a blind solve of all 76 questions: on the slower WebKit runner this needs more than test.slow() gives.
+    test.setTimeout(240_000);
     await signInUi(page, await staff('author'));
     const blocked = await submitDraft(page, 'e2e: a draft with a blocking finding');
     const clean = await submitDraft(page, 'e2e: a draft that passes review');
