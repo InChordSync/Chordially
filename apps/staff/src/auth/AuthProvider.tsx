@@ -64,7 +64,18 @@ export function AuthProvider({ children, store, fetchFn, base }: AuthProviderPro
   );
 
   const load = useCallback(async () => {
-    if (!sessions.read()) return setState({ status: 'anonymous' });
+    if (!sessions.read()) {
+      // A reload or a new tab has no token in memory. The HttpOnly cookie from the last sign-in, if the session is
+      // still alive, brings it back; without one the person simply signs in.
+      setState({ status: 'loading' });
+      try {
+        const res = await api.resume();
+        sessions.write({ token: res.sessionToken, expiresAt: res.expiresAt });
+      } catch (e) {
+        const status = (e as { status?: number }).status;
+        return setState(status === undefined ? { status: 'error' } : { status: 'anonymous' });
+      }
+    }
     setState({ status: 'loading' });
     try {
       const me = await api.me();

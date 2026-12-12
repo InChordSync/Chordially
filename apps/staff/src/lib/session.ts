@@ -1,8 +1,8 @@
 /**
  * The staff session token (the API's bearer token) is held in memory only. The approved architecture keeps staff
- * access tokens out of any storage an injected script could copy from (SAD 7.7 and 18). The cost is deliberate:
- * a reload or a new tab signs the person in again, MFA included. When the API gains the architecture's
- * HttpOnly refresh cookie, a reload can resume silently; until then this is the safe behaviour.
+ * access tokens out of any storage an injected script could copy from (SAD 7.7 and 18). A reload or a new tab
+ * resumes the session through the API's HttpOnly cookie (POST /v1/staff/session/resume), which a script cannot read;
+ * if that is gone, expired or refused, the person signs in again.
  */
 export interface StoredSession {
   token: string;

@@ -371,6 +371,10 @@ export class StaffApi {
   login(email: string, password: string) {
     return this.post<LoginResponse>('/v1/staff/login', { email, password }, false);
   }
+  /** Resumes the session the browser kept in its HttpOnly cookie. A refusal is not an expired session: nobody was in. */
+  resume() {
+    return this.post<LoginResponse>('/v1/staff/session/resume', undefined, false);
+  }
   me() {
     return this.call<Me>('/v1/staff/me');
   }
