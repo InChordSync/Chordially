@@ -92,6 +92,23 @@ describe('production compose.yaml', { skip }, () => {
     assert.deepEqual(config.services.migrate.profiles, ['tools']);
   });
 
+  it('runs migrations with exactly the API image, from the one CHORDIALLY_API_IMAGE variable, never built here', () => {
+    const api = config.services['chordially-api'];
+    assert.equal(api.image, 'chordially-api:test');
+    assert.equal(config.services.migrate.image, api.image);
+    assert.equal(api.build, undefined);
+    assert.equal(config.services.migrate.build, undefined);
+    assert.doesNotMatch(readFileSync(join(dir, 'compose.yaml'), 'utf8'), /^\s*build:/m);
+  });
+
+  it('documents the GHCR image pinned by full commit SHA, never latest', () => {
+    const example = /^CHORDIALLY_API_IMAGE=(.*)$/m.exec(
+      readFileSync(join(dir, 'compose.env.example'), 'utf8'),
+    )[1];
+    assert.match(example, /^ghcr\.io\/inchordsync\/chordially-api:<full-40-character-commit-sha>$/);
+    assert.doesNotMatch(example, /latest/);
+  });
+
   it('connects the API to the database by its service name', () => {
     const line = /^DATABASE_URL=(.*)$/m.exec(apiEnvExample)[1].replace('<db-password>', 'x');
     const url = new URL(line);

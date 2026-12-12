@@ -21,6 +21,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const DEPLOY = join(here, '..', 'deploy.sh');
 const OLD = 'chordially-api:old';
 const NEW = 'chordially-api:new';
+const SHA_OLD = 'a'.repeat(40);
+const SHA_NEW = 'b'.repeat(40);
+const GHCR = 'ghcr.io/inchordsync/chordially-api';
+const G_OLD = `${GHCR}:${SHA_OLD}`;
+const G_NEW = `${GHCR}:${SHA_NEW}`;
 
 // The fake records every call. The running image starts as OLD (the API in service before the deployment).
 const FAKE_DOCKER = `#!/usr/bin/env bash
@@ -29,6 +34,7 @@ echo "$*" >> "$S/calls"
 env_image() { sed -n 's/^CHORDIALLY_API_IMAGE=//p' "$FAKE_STACK/.env"; }
 case "$1" in
   image) grep -qxF "$3" "$S/images" ;;
+  pull) grep -qxF "$2" "$S/pullable" 2>/dev/null || { echo "pull access denied: $2" >&2; exit 1; }; echo "$2" >> "$S/images" ;;
   compose)
     case "$2" in
       run)
@@ -346,5 +352,93 @@ describe('deploy.sh', () => {
     assert.equal(run(f, 'bad image;rm').code, 2);
     assert.equal(f.configured(), OLD);
     assert.deepEqual(f.calls(), []);
+  });
+});
+
+describe('deploy.sh with images from GHCR', () => {
+  it('pulls the immutable image first, then deploys it through the usual steps', () => {
+    const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [G_NEW], migrate_applies: 1 });
+    const r = run(f, G_NEW, '--apply-migrations');
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.result, `deployed image=${G_NEW}`);
+    const calls = f.calls();
+    assert.ok(calls.indexOf(`pull ${G_NEW}`) >= 0);
+    assert.ok(
+      calls.indexOf(`pull ${G_NEW}`) < calls.indexOf('compose run --rm migrate'),
+      'pulled before the migration',
+    );
+    assert.ok(
+      calls.indexOf(`pull ${G_NEW}`) < calls.indexOf('compose up -d --no-deps chordially-api'),
+    );
+    assert.equal(f.configured(), G_NEW);
+    assert.equal(f.running(), G_NEW);
+    assertDatabaseUntouched(f);
+  });
+
+  it('refuses without changing anything when the image cannot be pulled', () => {
+    const f = fixture({ previous: G_OLD, images: [G_OLD] });
+    const r = run(f, G_NEW);
+    assert.equal(r.code, 2);
+    assert.equal(r.result, 'refused');
+    assert.match(r.err, /could not pull/);
+    assert.match(r.err, /pull access denied/, 'the registry error stays visible');
+    assert.equal(f.configured(), G_OLD);
+    assert.equal(f.running(), G_OLD);
+    assert.deepEqual(f.backups(), []);
+    assert.deepEqual(f.ups(), []);
+    assertDatabaseUntouched(f);
+  });
+
+  for (const [what, ref] of [
+    ['latest', `${GHCR}:latest`],
+    ['no tag', GHCR],
+    ['a short commit SHA', `${GHCR}:${SHA_NEW.slice(0, 7)}`],
+    ['a branch tag', `${GHCR}:develop`],
+    ['another repository', `ghcr.io/other/chordially-api:${SHA_NEW}`],
+    ['a local name without a tag', 'chordially-api'],
+    ['a local latest', 'chordially-api:latest'],
+  ]) {
+    it(`refuses ${what} before touching anything`, () => {
+      const f = fixture({ previous: G_OLD, images: [G_OLD, ref], pullable: [ref] });
+      const r = run(f, ref);
+      assert.equal(r.code, 2);
+      assert.match(r.err, /not an immutable image reference/);
+      assert.equal(f.configured(), G_OLD);
+      assert.deepEqual(f.calls(), [], 'no Docker call at all');
+      assert.equal(f.locked(), false);
+    });
+  }
+
+  it('accepts a digest reference', () => {
+    const ref = `${GHCR}@sha256:${'c'.repeat(64)}`;
+    const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [ref] });
+    const r = run(f, ref);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(f.configured(), ref);
+  });
+
+  it('rolls back to the previous GHCR image when the new one is unhealthy', () => {
+    const f = fixture({
+      previous: G_OLD,
+      images: [G_OLD],
+      pullable: [G_NEW],
+      health: { [G_NEW]: 'unhealthy' },
+    });
+    const r = run(f, G_NEW);
+    assert.equal(r.code, 125);
+    assert.equal(r.result, `unhealthy rollback=ok image=${G_OLD}`);
+    assert.equal(f.configured(), G_OLD);
+    assert.equal(f.running(), G_OLD);
+    assertDatabaseUntouched(f);
+  });
+
+  it('keeps the previous GHCR image configured and running when its migration fails', () => {
+    const f = fixture({ previous: G_OLD, images: [G_OLD], pullable: [G_NEW], migrate_exit: 3 });
+    const r = run(f, G_NEW, '--apply-migrations');
+    assert.equal(r.code, 3);
+    assert.equal(f.configured(), G_OLD);
+    assert.equal(f.running(), G_OLD);
+    assert.deepEqual(f.ups(), []);
+    assertDatabaseUntouched(f);
   });
 });

@@ -2,7 +2,7 @@
 # Installed as /srv/data/stacks/chordially/compose.yaml together with the scripts in this directory.
 #
 # Files beside it on the server (never in Git):
-#   .env                       (from compose.env.example) compose variables only: CHORDIALLY_API_IMAGE=chordially-api:<git-sha>
+#   .env                       (from compose.env.example) compose variables only: CHORDIALLY_API_IMAGE=ghcr.io/inchordsync/chordially-api:<full commit SHA>, pulled, never built here
 #                              and CHORDIALLY_DATA=/srv/data (root of the volume and backup paths)
 #   api.env                    API configuration and secrets (chmod 600) — see api.env.example
 #   secrets/postgres_password  the database password, one line (chmod 600)

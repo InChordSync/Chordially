@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Installed as /srv/data/stacks/chordially/deploy.sh (from deploy/production/).
 #
-#   ./deploy.sh <image>                     e.g. ./deploy.sh chordially-api:76b4e22
+#   ./deploy.sh <image>                     e.g. ./deploy.sh ghcr.io/inchordsync/chordially-api:<40-character-commit-sha>
 #   ./deploy.sh <image> --apply-migrations  only when the release adds migrations and they are approved
+#
+# The image is built and published by GitHub Actions (.github/workflows/publish-image.yml); the BMAX never builds it.
+# The reference must be immutable: a GHCR image of this repository by its full commit SHA (or digest). `latest` and
+# references without a tag are refused. A GHCR image is pulled first; the running API is not touched until it is on this host.
 #
 # Replaces only the chordially-api container: the database container, its data and every other stack are never
 # stopped, removed or recreated. A pre-deploy backup is taken first. The configured image (CHORDIALLY_API_IMAGE in
@@ -45,6 +49,23 @@ if [[ $# -eq 2 ]]; then
 fi
 if [[ ! "$NEW_IMAGE" =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]]; then
   echo "deploy: not an image reference: $NEW_IMAGE" >&2
+  exit 2
+fi
+# Only immutable references: this repository's GHCR image by its 40-character commit SHA or by digest; any other
+# reference must carry an explicit tag that is not `latest` (images already on the host, e.g. the rollback target).
+immutable_image() {
+  local ref=$1 last=${1##*/} tag
+  if [[ "$ref" == ghcr.io/* ]]; then
+    [[ "$ref" =~ ^ghcr\.io/inchordsync/chordially-api:[0-9a-f]{40}$ || "$ref" =~ ^ghcr\.io/inchordsync/chordially-api(:[0-9a-f]{40})?@sha256:[0-9a-f]{64}$ ]]
+    return
+  fi
+  [[ "$last" == *@sha256:* ]] && return 0
+  [[ "$last" == *:* ]] || return 1
+  tag=${last##*:}
+  [[ -n "$tag" && "$tag" != latest ]]
+}
+if ! immutable_image "$NEW_IMAGE"; then
+  echo "deploy: $NEW_IMAGE is not an immutable image reference (use ghcr.io/inchordsync/chordially-api:<full commit SHA>; never latest or an untagged name)" >&2
   exit 2
 fi
 
@@ -185,6 +206,11 @@ if [[ "$(grep -c '^CHORDIALLY_API_IMAGE=' "$ENV_FILE")" != 1 ]]; then
   finish refused 2
 fi
 PREVIOUS_IMAGE=$(configured_image)
+# A registry image is pulled before anything is touched; a failed pull changes nothing.
+if [[ "$NEW_IMAGE" == ghcr.io/* ]] && ! docker pull "$NEW_IMAGE" >&2; then
+  log "could not pull $NEW_IMAGE (not published, or this host is not logged in to ghcr.io); nothing changed"
+  finish refused 2
+fi
 if ! docker image inspect "$NEW_IMAGE" > /dev/null 2>&1; then
   log "image $NEW_IMAGE is not on this host; nothing changed"
   finish refused 2
