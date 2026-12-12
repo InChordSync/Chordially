@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import type { PointerRecord, ReleaseRecord, VersionSummary } from '../../lib/api';
 import { describeError } from '../../lib/messages';
@@ -17,7 +17,11 @@ import { when } from './ReasonDialog';
 export function ContentReleases() {
   const { api, state } = useAuth();
   const mine = state.status === 'authenticated' ? state.me.assignments : [];
-  const subject = studioSubjects(mine, STUDIO_SUBJECTS)[0] ?? DEFAULT_SUBJECT;
+  const [params, setParams] = useSearchParams();
+  const subjects = studioSubjects(mine, STUDIO_SUBJECTS);
+  const requested = params.get('subject');
+  const subject =
+    requested && subjects.includes(requested) ? requested : (subjects[0] ?? DEFAULT_SUBJECT);
   const data = useAsync(async () => {
     const [v, r] = await Promise.all([api.versions(subject), api.releases(subject)]);
     return { versions: v.versions, ...r };
@@ -35,6 +39,25 @@ export function ContentReleases() {
             <Link to="/studio/releases">Studio Releases</Link>.
           </p>
         </div>
+        {subjects.length > 1 ? (
+          <div className="field" style={{ minWidth: '12rem' }}>
+            <label className="label" htmlFor="release-subject">
+              Subject
+            </label>
+            <select
+              id="release-subject"
+              className="select"
+              value={subject}
+              onChange={(e) => setParams({ subject: e.target.value })}
+            >
+              {subjects.map((s) => (
+                <option key={s} value={s}>
+                  {subjectName(s)}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
       </div>
       {data.status === 'loading' ? <LoadingRows rows={4} /> : null}
       {data.status === 'error' ? (
