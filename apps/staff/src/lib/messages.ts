@@ -109,6 +109,9 @@ export function studioMessage(e: unknown): string {
 
 /** Plain words for the Console's refusals. The server decides every one of them. */
 const CONSOLE_REASON: Record<string, string> = {
+  mfa_waiver_not_allowed:
+    'The server operator has not allowed two-step verification to be switched off. It is set in the API configuration, not here.',
+  mfa_required: 'Complete two-step verification in this session before changing this.',
   global_scope_required:
     'This change applies to the whole platform, so it needs an administrator for every subject.',
   self_assignment: 'You cannot change your own roles. Ask another administrator.',

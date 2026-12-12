@@ -44,7 +44,8 @@ export class StaffGuard implements CanActivate {
 
     const targets = [context.getHandler(), context.getClass()];
     const preMfa = this.reflector.getAllAndOverride<boolean>(PRE_MFA_KEY, targets) === true;
-    if (!preMfa && !ctx.session.mfaVerified) throw new ForbiddenException('mfa_required');
+    if (!preMfa && !ctx.session.mfaVerified && !(await this.staff.mfaWaived()))
+      throw new ForbiddenException('mfa_required');
 
     const permission = this.reflector.getAllAndOverride<Permission | undefined>(
       REQUIRES_KEY,

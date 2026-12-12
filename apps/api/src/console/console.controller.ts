@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -28,7 +29,7 @@ import { fromZod } from '../common/problem.filter';
 import { FlagsService } from '../flags/flags.service';
 import { StaffGuard } from '../staff/staff.guard';
 import type { StaffRequest } from '../staff/staff.guard';
-import { StaffService } from '../staff/staff.service';
+import { MFA_WAIVER_FLAG, StaffService } from '../staff/staff.service';
 import type { StaffContext } from '../staff/staff.service';
 
 /** Every administrative action carries a reason that lands in the audit log. */
@@ -311,6 +312,15 @@ export class ConsoleController {
   async setFlag(@Param('key') key: string, @Body() body: unknown, @Req() req: StaffRequest) {
     requireGlobal(req, 'flags.manage', this.clock.now());
     const b = parse(SetFlag, body);
-    return this.flags.set(parse(FlagKey, key), b.enabled, b.description, actor(req), b.reason);
+    const flagKey = parse(FlagKey, key);
+    // Switching staff MFA off (this flag on) is the one flag change that weakens sign-in, so it has extra
+    // conditions. Switching it back on (the flag off) is always allowed.
+    if (flagKey === MFA_WAIVER_FLAG && b.enabled) {
+      if (this.config.STAFF_MFA_WAIVER !== 'allowed')
+        throw new ConflictException('mfa_waiver_not_allowed');
+      // The person switching MFA off must have completed it themselves in this session.
+      if (!ctxOf(req).session.mfaVerified) throw new ForbiddenException('mfa_required');
+    }
+    return this.flags.set(flagKey, b.enabled, b.description, actor(req), b.reason);
   }
 }

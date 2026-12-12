@@ -136,6 +136,15 @@ export function AppShell() {
         <div className="topbar-actions" ref={setSlot} />
       </header>
       <main className="content wide" id="main" tabIndex={-1}>
+        {state.status === 'authenticated' && state.me.mfaWaived ? (
+          <div className="alert warn" role="status">
+            <div>
+              <strong>Two-step verification is switched off for all staff.</strong> Anyone with a
+              staff password can sign in without a code. An administrator can turn it back on under
+              Feature flags.
+            </div>
+          </div>
+        ) : null}
         <TopbarSlotContext.Provider value={slot}>
           <Outlet />
         </TopbarSlotContext.Provider>

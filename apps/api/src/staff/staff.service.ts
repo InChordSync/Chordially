@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Assignment, Role } from '../access/permissions';
+import { FlagsService } from '../flags/flags.service';
 import { AuditService } from '../audit/audit.service';
 import type { Clock } from '../common/clock';
 import { CLOCK, CONFIG, PLATFORM_STORE } from '../common/tokens';
@@ -29,6 +30,9 @@ import type {
 } from '../platform/platform.store';
 import { newTotpSecret, otpauthUri, verifyTotp } from '../platform/totp';
 
+/** The Console flag that waives staff MFA. Off, or never set, means MFA is required. */
+export const MFA_WAIVER_FLAG = 'staff.mfa.waived';
+
 export interface StaffContext {
   staff: StaffRecord;
   session: SessionRecord;
@@ -43,8 +47,19 @@ export class StaffService implements OnModuleInit {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(FlagsService) private readonly flags: FlagsService,
   ) {
     this.box = new SecretBox(config.TOKEN_SECRET);
+  }
+
+  /**
+   * Whether staff multi-factor authentication is switched off for everyone. Both must hold: the operator allows it in
+   * configuration and an administrator turned the `staff.mfa.waived` flag on. Anything else, including an unset flag, a
+   * flag that cannot be read, or `forbidden` configuration, keeps MFA mandatory.
+   */
+  async mfaWaived(): Promise<boolean> {
+    if (this.config.STAFF_MFA_WAIVER !== 'allowed') return false;
+    return this.flags.isEnabled(MFA_WAIVER_FLAG);
   }
 
   /** Seeds the first administrator from configuration, only when that account does not exist. */
@@ -258,12 +273,15 @@ export class StaffService implements OnModuleInit {
       revokedAt: null,
     };
     await this.store.createSession(session);
+    const waived = await this.mfaWaived();
     await this.audit.record({
       actorType: 'staff',
       actorId: staff.id,
       action: 'staff.login.succeeded',
       targetType: 'session',
       targetId: session.id,
+      // A sign-in that skipped MFA because an administrator waived it says so in the audit trail.
+      ...(waived ? { metadata: { mfaWaived: true } } : {}),
     });
     return {
       sessionToken: token,

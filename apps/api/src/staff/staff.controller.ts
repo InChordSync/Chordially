@@ -36,13 +36,16 @@ export class StaffController {
   @Get('me')
   @UseGuards(StaffGuard)
   @PreMfa()
-  me(@Req() req: StaffRequest) {
+  async me(@Req() req: StaffRequest) {
     const { staff, session, assignments } = ctxOf(req);
+    const waived = await this.staff.mfaWaived();
     return {
       id: staff.id,
       email: staff.email,
       mfaEnrolled: !!staff.mfaEnrolledAt,
-      mfaVerified: session.mfaVerified,
+      // While an administrator has waived MFA every session counts as verified, so Studio does not ask for a code.
+      mfaVerified: session.mfaVerified || waived,
+      mfaWaived: waived,
       assignments: assignments.map((a) => ({
         role: a.role,
         subjectId: a.subjectId,
