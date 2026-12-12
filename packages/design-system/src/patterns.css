@@ -1,0 +1,196 @@
+/* Chordially patterns v3: the larger building blocks shared by the learner app, the landing page and Studio.
+   Tokens only. Everything here works on cream and in dark mode. Colour is never the only signal. */
+
+.container {
+  width: 100%;
+  max-width: var(--mk-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Eyebrow: the small overline above a heading */
+.eyebrow {
+  font: 600 var(--fs-micro) / 1 var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+/* Pill: a quiet label. Tints are for subjects and categories, never for status. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  font: 500 var(--fs-small) / 1.2 var(--font);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+}
+.pill.sage {
+  background: var(--accent-soft-2);
+  color: var(--accent-text);
+}
+.pill.lav {
+  background: var(--lav-100);
+  color: var(--lav-700);
+}
+.pill.sky {
+  background: var(--sky-100);
+  color: var(--sky-700);
+}
+.pill.peach {
+  background: var(--peach-100);
+  color: var(--peach-700);
+}
+
+/* Tint panels: a soft coloured surface for a hero or highlight */
+.tint-sage {
+  background: var(--accent-soft);
+  border-color: var(--a-200);
+}
+.tint-lav {
+  background: var(--lav-100);
+  border-color: var(--lav-300);
+}
+.tint-sky {
+  background: var(--sky-100);
+  border-color: var(--sky-300);
+}
+.tint-peach {
+  background: var(--peach-100);
+  border-color: var(--peach-300);
+}
+[data-theme='dark'] .tint-sage {
+  border-color: rgba(127, 194, 154, 0.25);
+}
+[data-theme='dark'] .tint-lav,
+[data-theme='dark'] .tint-sky,
+[data-theme='dark'] .tint-peach {
+  border-color: var(--line);
+}
+
+/* Hero card: the one big call to action on a screen */
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--a-200);
+  border-radius: var(--r-xl);
+  padding: var(--s-6);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--accent-soft-2) 0%, transparent 60%),
+    var(--accent-soft);
+  box-shadow: var(--e-card);
+}
+@media (min-width: 720px) {
+  .hero-card {
+    padding: var(--s-8);
+  }
+}
+
+/* Meter: a rounded progress bar with a label row. The number is always in text beside it. */
+.meter {
+  height: 10px;
+  border-radius: var(--r-full);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--a-300), var(--accent));
+  transition: width var(--dur-2) var(--ease);
+}
+.meter.lav > span {
+  background: linear-gradient(90deg, var(--lav-300), var(--lav-500));
+}
+.meter.sm {
+  height: 6px;
+}
+
+/* Ring: circular progress drawn with a conic gradient; --p is 0 to 100 */
+.ring {
+  --p: 0;
+  --size: 64px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-sunken) 0);
+  font: 650 var(--fs-small) / 1 var(--font);
+  color: var(--text);
+  position: relative;
+}
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.ring > * {
+  position: relative;
+}
+
+/* Stat: a number with its label */
+.stat {
+  display: grid;
+  gap: 2px;
+}
+.stat b {
+  font: 650 1.5rem / 1.1 var(--font);
+  letter-spacing: var(--track-head);
+}
+.stat span {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+/* Empty / loading / error: friendly, quiet, one action */
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--s-2);
+  padding: var(--s-8) var(--s-6);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+.empty .art {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-lg);
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft-2);
+  color: var(--accent-text);
+  margin-bottom: var(--s-2);
+}
+.empty.error .art {
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+.empty h3 {
+  color: var(--text);
+}
+.empty p {
+  max-width: 36ch;
+}
+
+/* Skeleton shimmer shows only when motion is welcome */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: ds-pulse 1.4s var(--ease) infinite;
+  }
+}
+@keyframes ds-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

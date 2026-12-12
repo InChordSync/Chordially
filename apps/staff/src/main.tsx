@@ -4,8 +4,9 @@ import { App } from './App';
 import { followSystemTheme } from './lib/theme';
 import { createAppRouter } from './router';
 import 'katex/dist/katex.min.css';
-import './styles/tokens.css';
-import './styles/components.css';
+import '@chordially/design-system/tokens.css';
+import '@chordially/design-system/components.css';
+import '@chordially/design-system/patterns.css';
 import './styles/staff.css';
 
 followSystemTheme();

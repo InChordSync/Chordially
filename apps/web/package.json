@@ -17,6 +17,7 @@
     "@chordially/contracts": "workspace:*",
     "@chordially/offline-sync": "workspace:*",
     "@chordially/mastery-engine": "workspace:*",
+    "@chordially/design-system": "workspace:*",
     "idb": "^8.0.1",
     "katex": "^0.16.21",
     "react": "^19.0.0",

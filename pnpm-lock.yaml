@@ -117,6 +117,9 @@ importers:
       '@chordially/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@chordially/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
       katex:
         specifier: ^0.16.21
         version: 0.16.47
@@ -178,6 +181,9 @@ importers:
       '@chordially/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@chordially/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
       '@chordially/mastery-engine':
         specifier: workspace:*
         version: link:../../packages/mastery-engine
@@ -302,6 +308,8 @@ importers:
       vitest:
         specifier: ^3.0.2
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@25.0.1)(terser@5.51.4)
+
+  packages/design-system: {}
 
   packages/extension-fixture:
     dependencies:
