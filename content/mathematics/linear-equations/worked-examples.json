@@ -1,0 +1,37 @@
+[
+  {
+    "id": "WL1.1",
+    "objectiveId": "LE1",
+    "faded": false,
+    "prompt": "Solve $x + 7 = 15$.\n1. Undo \"+ 7\" by subtracting 7 from both sides: $x = 15 - 7$.\n2. $x = 8$. Check: $8 + 7 = 15$.",
+    "answered": "Solve $x + 7 = 15$.\n1. Undo \"+ 7\" by subtracting 7 from both sides: $x = 15 - 7$.\n2. $x = 8$. Check: $8 + 7 = 15$."
+  },
+  {
+    "id": "WL1.2",
+    "objectiveId": "LE1",
+    "faded": false,
+    "prompt": "Solve $4x + 3 = 19$.\n1. Subtract 3 from both sides: $4x = 16$.\n2. Divide both sides by 4: $x = 4$.\n3. Check: $4(4) + 3 = 19$.",
+    "answered": "Solve $4x + 3 = 19$.\n1. Subtract 3 from both sides: $4x = 16$.\n2. Divide both sides by 4: $x = 4$.\n3. Check: $4(4) + 3 = 19$."
+  },
+  {
+    "id": "WL2.1",
+    "objectiveId": "LE2",
+    "faded": false,
+    "prompt": "Solve $7x - 4 = 4x + 8$.\n1. Subtract $4x$ from both sides: $3x - 4 = 8$.\n2. Add 4 to both sides: $3x = 12$.\n3. Divide by 3: $x = 4$. Check: $7(4) - 4 = 24 = 4(4) + 8$.",
+    "answered": "Solve $7x - 4 = 4x + 8$.\n1. Subtract $4x$ from both sides: $3x - 4 = 8$.\n2. Add 4 to both sides: $3x = 12$.\n3. Divide by 3: $x = 4$. Check: $7(4) - 4 = 24 = 4(4) + 8$."
+  },
+  {
+    "id": "WL2.2",
+    "objectiveId": "LE2",
+    "faded": false,
+    "prompt": "Solve $5(x + 1) = 3x + 13$.\n1. Expand: $5x + 5 = 3x + 13$.\n2. Subtract $3x$: $2x + 5 = 13$.\n3. Subtract 5: $2x = 8$, so $x = 4$.\n4. Check: $5(5) = 25 = 3(4) + 13$.",
+    "answered": "Solve $5(x + 1) = 3x + 13$.\n1. Expand: $5x + 5 = 3x + 13$.\n2. Subtract $3x$: $2x + 5 = 13$.\n3. Subtract 5: $2x = 8$, so $x = 4$.\n4. Check: $5(5) = 25 = 3(4) + 13$."
+  },
+  {
+    "id": "WL3.1",
+    "objectiveId": "LE3",
+    "faded": false,
+    "prompt": "A phone plan costs ₦800 a month plus ₦20 for each gigabyte. A bill is ₦1 400. How many gigabytes were used?\n1. Let $g$ be the gigabytes. $800 + 20g = 1\\,400$.\n2. Subtract 800: $20g = 600$.\n3. Divide by 20: $g = 30$. The bill covers 30 gigabytes.",
+    "answered": "A phone plan costs ₦800 a month plus ₦20 for each gigabyte. A bill is ₦1 400. How many gigabytes were used?\n1. Let $g$ be the gigabytes. $800 + 20g = 1\\,400$.\n2. Subtract 800: $20g = 600$.\n3. Divide by 20: $g = 30$. The bill covers 30 gigabytes."
+  }
+]

@@ -39,6 +39,29 @@ export function SubjectArt({ art }: { art: Art }) {
           <path className="art-faint" d="M110 70c0-10 8-16 14-16M126 70c0-10 8-16 14-16" />
         </svg>
       );
+    case 'atom':
+      return (
+        <svg {...common} className="art">
+          <ellipse className="art-line" cx="80" cy="50" rx="52" ry="20" />
+          <ellipse
+            className="art-line art-alt"
+            cx="80"
+            cy="50"
+            rx="52"
+            ry="20"
+            transform="rotate(60 80 50)"
+          />
+          <ellipse
+            className="art-line"
+            cx="80"
+            cy="50"
+            rx="52"
+            ry="20"
+            transform="rotate(-60 80 50)"
+          />
+          <circle className="art-dot" cx="80" cy="50" r="7" />
+        </svg>
+      );
     case 'cells':
       return (
         <svg {...common} className="art">

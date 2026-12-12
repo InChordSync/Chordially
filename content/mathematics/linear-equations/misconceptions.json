@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ML1",
+    "label": "Uses the wrong inverse operation, or undoes the steps in the wrong order"
+  },
+  {
+    "id": "ML2",
+    "label": "Does not change the sign of a term when moving it across the equals sign"
+  },
+  {
+    "id": "ML3",
+    "label": "Multiplies only the first term inside a bracket"
+  },
+  {
+    "id": "ML4",
+    "label": "Leaves out part of the situation when forming the equation, or answers a different question"
+  },
+  {
+    "id": "ML5",
+    "label": "Divides or applies an operation to only one term of a side"
+  }
+]

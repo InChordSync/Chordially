@@ -1,0 +1,33 @@
+{
+  "id": "mathematics.linear-equations",
+  "subject": {
+    "id": "mathematics",
+    "name": "Mathematics"
+  },
+  "title": "Linear Equations",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Items are machine-checked and await human review. Exam-board mappings have not been made.",
+  "objectives": [
+    {
+      "id": "LE1",
+      "title": "Solve one-step and two-step linear equations by undoing operations",
+      "evidenceTier": "unmapped",
+      "extension": false
+    },
+    {
+      "id": "LE2",
+      "title": "Solve linear equations with brackets and with the unknown on both sides",
+      "evidenceTier": "unmapped",
+      "extension": false
+    },
+    {
+      "id": "LE3",
+      "title": "Form a linear equation from a situation and solve it",
+      "evidenceTier": "unmapped",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "1.0.0-draft.1"
+}

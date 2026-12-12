@@ -1,0 +1,23 @@
+[
+  {
+    "id": "WC1.1",
+    "objectiveId": "CH1",
+    "faded": false,
+    "prompt": "A lithium atom has 3 protons. How many electrons does it have if it is neutral?\n1. A neutral atom has equal positive and negative charge.\n2. Each proton is $+1$ and each electron $-1$, so there are 3 electrons.",
+    "answered": "A lithium atom has 3 protons. How many electrons does it have if it is neutral?\n1. A neutral atom has equal positive and negative charge.\n2. Each proton is $+1$ and each electron $-1$, so there are 3 electrons."
+  },
+  {
+    "id": "WC2.1",
+    "objectiveId": "CH2",
+    "faded": false,
+    "prompt": "Find the particles in an atom of fluorine with atomic number 9 and mass number 19.\n1. Protons = atomic number = 9.\n2. Neutrons = $19 - 9 = 10$.\n3. Electrons = protons = 9 (neutral atom).",
+    "answered": "Find the particles in an atom of fluorine with atomic number 9 and mass number 19.\n1. Protons = atomic number = 9.\n2. Neutrons = $19 - 9 = 10$.\n3. Electrons = protons = 9 (neutral atom)."
+  },
+  {
+    "id": "WC3.1",
+    "objectiveId": "CH3",
+    "faded": false,
+    "prompt": "Chlorine has atomic number 17. Place it in the periodic table.\n1. Fill the shells: 2, then 8, then 7 left over, so 2,8,7.\n2. Three shells: period 3.\n3. Seven outer electrons: group 7.",
+    "answered": "Chlorine has atomic number 17. Place it in the periodic table.\n1. Fill the shells: 2, then 8, then 7 left over, so 2,8,7.\n2. Three shells: period 3.\n3. Seven outer electrons: group 7."
+  }
+]
