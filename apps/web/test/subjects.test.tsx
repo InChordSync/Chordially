@@ -92,7 +92,7 @@ describe('Subjects: explore, switch, and progress kept per subject', () => {
       .setup()
       .click(within(list).getByRole('button', { name: /Start|Switch and continue/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Biology' })).toBeInTheDocument();
-    expect(screen.getByText(/2 of 7 lessons/)).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText(/2 of 7 lessons/)).toBeInTheDocument();
   });
 
   it('switches from the switcher, keeps each subject separate and remembers the choice', async () => {
@@ -102,13 +102,13 @@ describe('Subjects: explore, switch, and progress kept per subject', () => {
     await store.set(`learner:${B.unitId}`, done(['QE1', 'QE2']));
     await mountTwo('#/learn', store);
     await screen.findByRole('heading', { level: 1, name: 'Mathematics' });
-    expect(screen.getByText(/1 of 7 lessons/)).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText(/1 of 7 lessons/)).toBeInTheDocument();
 
     await user.click(switcher());
     expect(switcher()).toHaveAttribute('aria-expanded', 'true');
     await user.click(await screen.findByRole('menuitemradio', { name: /Biology/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Biology' })).toBeInTheDocument();
-    expect(screen.getByText(/2 of 7 lessons/)).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText(/2 of 7 lessons/)).toBeInTheDocument();
     expect(await store.get('subject')).toBe(B.subjectId);
 
     // Browsing a lesson in Biology writes to Biology's record only.
@@ -128,7 +128,7 @@ describe('Subjects: explore, switch, and progress kept per subject', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Mathematics' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/1 of 7 lessons/)).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText(/1 of 7 lessons/)).toBeInTheDocument();
     expect(await store.get('subject')).toBe(A.subjectId);
   });
 
