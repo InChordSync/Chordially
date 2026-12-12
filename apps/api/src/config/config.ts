@@ -44,6 +44,11 @@ const schema = z
     /** Bearer token that unlocks GET /metrics. Unset means the endpoint does not exist. */
     METRICS_TOKEN: z.string().min(24).optional(),
     STAFF_SESSION_HOURS: z.coerce.number().positive().default(8),
+    /**
+     * Whether an administrator may switch staff multi-factor authentication off from the Console (the
+     * `staff.mfa.waived` flag). Set by the operator, never by a request; `forbidden` keeps MFA mandatory.
+     */
+    STAFF_MFA_WAIVER: z.enum(['allowed', 'forbidden']).default('forbidden'),
     STAFF_MAX_FAILED_LOGINS: z.coerce.number().int().min(1).default(5),
     STAFF_LOCKOUT_MINUTES: z.coerce.number().positive().default(15),
     /** Seeds the first platform administrator when no staff exist. Rotate the password after first sign-in. */

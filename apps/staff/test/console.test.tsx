@@ -19,7 +19,9 @@ const json = (status: number, body: unknown) =>
   });
 
 /** The Console endpoints as the server answers them; everything else goes to the shared fake. */
-function consoleServer(over: { refuse?: { status: number; title: string } } = {}) {
+function consoleServer(
+  over: { refuse?: { status: number; title: string }; mfaWaived?: boolean; flagOn?: string } = {},
+) {
   const base = createFakeApi([admin]);
   const posted: { url: string; body: Record<string, unknown> }[] = [];
   const audits: string[] = [];
@@ -31,9 +33,25 @@ function consoleServer(over: { refuse?: { status: number; title: string } } = {}
       updatedAt: '2026-12-01T10:00:00.000Z',
       updatedBy: null,
     },
+    ...(over.flagOn
+      ? [
+          {
+            key: over.flagOn,
+            enabled: true,
+            description: '',
+            updatedAt: '2026-12-01T10:00:00.000Z',
+            updatedBy: null,
+          },
+        ]
+      : []),
   ];
   const fetchFn = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
+    if (over.mfaWaived && url === '/v1/staff/me') {
+      const res = await base.fetchFn(input, init);
+      const me = (await res.json()) as Record<string, unknown>;
+      return json(200, { ...me, mfaVerified: true, mfaWaived: true });
+    }
     if (!url.startsWith('/v1/console/')) return base.fetchFn(input, init);
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     if (init.method === 'POST') {
@@ -144,8 +162,18 @@ function consoleServer(over: { refuse?: { status: number; title: string } } = {}
     }
     if (url === '/v1/console/flags') return json(200, { flags });
     if (url.startsWith('/v1/console/flags/')) {
-      flags = flags.map((f) => ({ ...f, enabled: body['enabled'] as boolean }));
-      return json(200, flags[0]);
+      const key = url.slice('/v1/console/flags/'.length);
+      const saved = {
+        key,
+        enabled: body['enabled'] as boolean,
+        description: (body['description'] as string | undefined) ?? '',
+        updatedAt: '2026-12-10T10:00:00.000Z',
+        updatedBy: null,
+      };
+      flags = flags.some((f) => f.key === key)
+        ? flags.map((f) => (f.key === key ? { ...f, ...saved } : f))
+        : [...flags, saved];
+      return json(200, saved);
     }
     if (url.endsWith('/revoke') || url.endsWith('/disable')) return json(204, null);
     return json(404, { title: 'Not Found', status: 404 });
@@ -246,5 +274,74 @@ describe('Feature flags', () => {
       url: '/v1/console/flags/pilot',
       body: { enabled: true, reason: 'start pilot' },
     });
+  });
+});
+
+describe('Staff two-step verification switch', () => {
+  it('says verification is required, and switches it off only after a reason', async () => {
+    const { ui, server } = await enterConsole('/console/flags');
+    expect(await screen.findByText(/Required: every staff member must enter a code/)).toBeVisible();
+    await ui.click(screen.getByRole('button', { name: 'Switch two-step verification off' }));
+    const dialog = screen.getByRole('dialog', { name: 'Switch two-step verification off' });
+    expect(within(dialog).getByRole('button', { name: 'Switch it off' })).toBeDisabled();
+    await ui.type(within(dialog).getByLabelText('Reason'), 'first release setup');
+    await ui.click(within(dialog).getByRole('button', { name: 'Switch it off' }));
+    expect(await screen.findByText(/Switched off: any staff member can sign in/)).toBeVisible();
+    expect(server.posted[0]).toEqual({
+      url: '/v1/console/flags/staff.mfa.waived',
+      body: {
+        enabled: true,
+        reason: 'first release setup',
+        description: 'Switches staff two-step verification off for everyone',
+      },
+    });
+  });
+
+  it('shows the operator refusal in plain words and stays required', async () => {
+    const { ui } = await enterConsole(
+      '/console/flags',
+      consoleServer({ refuse: { status: 409, title: 'mfa_waiver_not_allowed' } }),
+    );
+    await ui.click(await screen.findByRole('button', { name: 'Switch two-step verification off' }));
+    const dialog = screen.getByRole('dialog', { name: 'Switch two-step verification off' });
+    await ui.type(within(dialog).getByLabelText('Reason'), 'first release setup');
+    await ui.click(within(dialog).getByRole('button', { name: 'Switch it off' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /has not allowed two-step verification to be switched off/,
+    );
+    expect(screen.getByText(/Required: every staff member must enter a code/)).toBeVisible();
+  });
+
+  it('turns it back on with a reason when it is off', async () => {
+    const { ui, server } = await enterConsole(
+      '/console/flags',
+      consoleServer({ flagOn: 'staff.mfa.waived' }),
+    );
+    expect(await screen.findByText(/Switched off: any staff member can sign in/)).toBeVisible();
+    await ui.click(screen.getByRole('button', { name: 'Require two-step verification' }));
+    const dialog = screen.getByRole('dialog', { name: 'Require two-step verification' });
+    await ui.type(within(dialog).getByLabelText('Reason'), 'release is done');
+    await ui.click(within(dialog).getByRole('button', { name: 'Require it' }));
+    expect(await screen.findByText(/Required: every staff member must enter a code/)).toBeVisible();
+    expect(server.posted[0]?.body).toMatchObject({ enabled: false, reason: 'release is done' });
+  });
+
+  it('warns every signed-in staff member while it is off, without asking for a code', async () => {
+    const server = consoleServer({ mfaWaived: true });
+    renderApp('/sign-in', [admin], { api: server.base, fetchFn: server.fetchFn });
+    const ui = userEvent.setup();
+    await ui.type(await screen.findByLabelText('Email'), admin.email);
+    await ui.type(screen.getByLabelText('Password'), admin.password);
+    await ui.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByText(/Two-step verification is switched off for all staff/),
+    ).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Two-step verification' })).toBeNull();
+  });
+
+  it('shows no warning while it is required', async () => {
+    await enterConsole('/console');
+    await screen.findByRole('heading', { name: /overview/i });
+    expect(screen.queryByText(/Two-step verification is switched off for all staff/)).toBeNull();
   });
 });

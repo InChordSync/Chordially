@@ -30,6 +30,8 @@ export interface Me {
   email: string;
   mfaEnrolled: boolean;
   mfaVerified: boolean;
+  /** True while an administrator has switched staff MFA off for everyone. */
+  mfaWaived?: boolean;
   assignments: Assignment[];
 }
 export interface EnrolResponse {

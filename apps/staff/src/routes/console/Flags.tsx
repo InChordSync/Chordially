@@ -7,6 +7,57 @@ import { EmptyState, ErrorState, LoadingRows } from '../../ui/States';
 import { ReasonDialog, when } from './ReasonDialog';
 
 const KEY = /^[a-z][a-z0-9_.-]{1,63}$/;
+/** The flag that switches staff two-step verification off for everyone. Off, or never set, means it is required. */
+const MFA_WAIVER_FLAG = 'staff.mfa.waived';
+
+/**
+ * Staff two-step verification. Switching it off also needs the server operator's permission, so the server can refuse;
+ * its reason is shown in the dialog. Switching it back on is always allowed.
+ */
+function MfaSwitch({ waived, onSaved }: { waived: boolean; onSaved: () => void }) {
+  const { api } = useAuth();
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="card" aria-labelledby="mfa-switch-title">
+      <h2 id="mfa-switch-title">Staff two-step verification</h2>
+      <p className="t2">
+        {waived
+          ? 'Switched off: any staff member can sign in with a password alone, and everyone sees a warning banner.'
+          : 'Required: every staff member must enter a code from their authenticator app.'}
+      </p>
+      <button
+        type="button"
+        className={`btn btn-sm ${waived ? 'btn-primary' : ''}`}
+        onClick={() => setOpen(true)}
+      >
+        {waived ? 'Require two-step verification' : 'Switch two-step verification off'}
+      </button>
+      {open ? (
+        <ReasonDialog
+          title={waived ? 'Require two-step verification' : 'Switch two-step verification off'}
+          confirm={waived ? 'Require it' : 'Switch it off'}
+          danger={!waived}
+          onClose={() => setOpen(false)}
+          onConfirm={async (reason) => {
+            await api.setFlag(
+              MFA_WAIVER_FLAG,
+              !waived,
+              reason,
+              'Switches staff two-step verification off for everyone',
+            );
+            onSaved();
+          }}
+        >
+          <p className="t2">
+            {waived
+              ? 'Sessions that have not completed verification lose access at once.'
+              : 'Everyone, including accounts without an authenticator, can then sign in with a password alone until it is switched back on. Use this only while you must.'}
+          </p>
+        </ReasonDialog>
+      ) : null}
+    </section>
+  );
+}
 
 /** Feature flags: unknown flags are off. A change is sent only with a reason and shown only once the server saved it. */
 export function Flags() {
@@ -36,6 +87,12 @@ export function Flags() {
           New flag
         </button>
       </div>
+      {data.status === 'ready' ? (
+        <MfaSwitch
+          waived={data.data.flags.some((f) => f.key === MFA_WAIVER_FLAG && f.enabled)}
+          onSaved={data.reload}
+        />
+      ) : null}
       {data.status === 'loading' ? <LoadingRows rows={3} /> : null}
       {data.status === 'error' ? (
         <div className="card">
