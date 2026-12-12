@@ -59,7 +59,7 @@ test.describe('sign-in and MFA', () => {
     await expect(page).toHaveURL(/\/studio$/);
   });
 
-  test('the token is never written to web storage, so a reload signs in again', async ({
+  test('the token is never written to web storage or a readable cookie, yet a reload resumes the session', async ({
     page,
     staff,
   }) => {
@@ -68,6 +68,19 @@ test.describe('sign-in and MFA', () => {
       await page.evaluate(() => window.sessionStorage.length + window.localStorage.length),
     ).toBe(0);
     expect(await page.evaluate(() => document.cookie)).toBe('');
+    await page.reload();
+    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  });
+
+  test('signing out ends the resume, so the next reload asks for a sign-in', async ({
+    page,
+    staff,
+  }) => {
+    await signInUi(page, await staff('editor'));
+    await page.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
     await page.reload();
     await expect(page).toHaveURL(/\/sign-in$/);
   });
