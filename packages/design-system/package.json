@@ -1,0 +1,15 @@
+{
+  "name": "@chordially/design-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chordially design system: tokens and component styles shared by the learner app, the landing page and Studio.",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./components.css": "./src/components.css",
+    "./patterns.css": "./src/patterns.css"
+  },
+  "files": [
+    "src"
+  ]
+}

@@ -14,48 +14,6 @@ import type { AnswerOutcome } from '../state';
 import { KeysNotice } from '../components/KeysNotice';
 import { Icon } from '../ui/Icon';
 
-/** Subjects and their units. Mathematics is the only subject in this release. */
-export function LearnHome() {
-  const { pack, learner } = useApp();
-  if (!pack) return null;
-  const lessons = pack.unit.lessons;
-  const done = lessons.filter((l) => learner.lessons[l.objectiveId]?.completedAt).length;
-  const resume = learner.lastLesson && !learner.lessons[learner.lastLesson]?.completedAt;
-  return (
-    <div className="stack-lg">
-      <div className="page-head">
-        <div>
-          <h1>Learn</h1>
-          <p className="t2">
-            Short lessons with worked examples and quick checks. Pick up where you left off.
-          </p>
-        </div>
-      </div>
-      {resume && learner.lastLesson && <ContinueCard objectiveId={learner.lastLesson} />}
-      <section aria-labelledby="subj-h">
-        <div className="strand-head">
-          <h2 id="subj-h">{pack.unit.subject.name}</h2>
-          <span className="small t3">1 unit</span>
-        </div>
-        <div className="list boxed">
-          <a className="unit-row" href={href.unit(pack.unit.id)}>
-            <div>
-              <b>{pack.unit.title}</b>
-              <div className="meta">
-                <span>{pack.unit.objectives.length} objectives</span>
-                <span>
-                  {done} of {lessons.length} lessons finished
-                </span>
-              </div>
-            </div>
-            <Icon name="chev" />
-          </a>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 export function ContinueCard({ objectiveId }: { objectiveId: string }) {
   const { pack, learner } = useApp();
   const lesson = pack?.unit.lessons.find((l) => l.objectiveId === objectiveId);
@@ -142,12 +100,13 @@ export function UnitView({ unitId }: { unitId: string }) {
         <h2 id="obj-h" className="sr-only">
           Objectives
         </h2>
-        <div className="list">
+        <ol className="journey">
           {pack.unit.objectives.map((o) => {
             const lesson = lessons.get(o.id);
             const p = learner.lessons[o.id];
             const steps = lesson ? lessonSteps(lesson) : [];
             const v = views.get(o.id);
+            const status = p?.completedAt ? 'done' : o.id === next ? 'current' : 'open';
             const lessonText = !lesson
               ? 'No lesson yet'
               : p?.completedAt
@@ -156,33 +115,42 @@ export function UnitView({ unitId }: { unitId: string }) {
                   ? `Lesson in progress, step ${Math.min(p.step, steps.length - 1) + 1} of ${steps.length}`
                   : 'Lesson not started';
             return (
-              <div className="topic-row" key={o.id}>
-                <span className="code">{o.id}</span>
-                <div>
-                  <b>
-                    <Html as="span" html={o.titleHtml} />
-                  </b>
-                  <div className="small t3">
-                    {lessonText}
-                    {o.extension ? ' · Extension topic' : ''}
+              <li className={`journey-step ${status}`} key={o.id}>
+                <span className="journey-node" aria-hidden="true">
+                  {status === 'done' ? <Icon name="check" size="sm" /> : null}
+                </span>
+                <div className="topic-row">
+                  <span className="code">{o.id}</span>
+                  <div>
+                    <b>
+                      <Html as="span" html={o.titleHtml} />
+                    </b>
+                    <div className="small t3">
+                      {status === 'current' && <span className="pill sage">Next up</span>}{' '}
+                      {lessonText}
+                      {o.extension ? ' · Extension topic' : ''}
+                    </div>
+                  </div>
+                  {v && <StateBadge state={v.state} />}
+                  <div className="acts">
+                    {lesson && (
+                      <a
+                        className={`btn btn-sm ${status === 'current' ? 'btn-primary' : ''}`}
+                        href={href.lesson(o.id)}
+                      >
+                        {p?.completedAt ? 'Review lesson' : p ? 'Continue' : 'Start lesson'}
+                        <span className="sr-only"> {o.id}</span>
+                      </a>
+                    )}
+                    <a className="btn btn-sm btn-ghost" href={href.practise(o.id)}>
+                      Practise<span className="sr-only"> {o.id}</span>
+                    </a>
                   </div>
                 </div>
-                {v && <StateBadge state={v.state} />}
-                <div className="acts">
-                  {lesson && (
-                    <a className="btn btn-sm" href={href.lesson(o.id)}>
-                      {p?.completedAt ? 'Review lesson' : p ? 'Continue' : 'Start lesson'}
-                      <span className="sr-only"> {o.id}</span>
-                    </a>
-                  )}
-                  <a className="btn btn-sm btn-ghost" href={href.practise(o.id)}>
-                    Practise<span className="sr-only"> {o.id}</span>
-                  </a>
-                </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </section>
     </div>
   );

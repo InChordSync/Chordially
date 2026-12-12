@@ -83,6 +83,10 @@ export class LocalStore {
     for (const row of rows) await tx.objectStore('evidence').delete(row.evidenceId);
     for (const key of ['profile', 'deviceId', 'deviceSeq', 'learner', 'accountHint'])
       await tx.objectStore('kv').delete(key);
+    // What was done in the other subjects belongs to the same learner and goes with them.
+    for (const key of await tx.objectStore('kv').getAllKeys())
+      if (typeof key === 'string' && key.startsWith('learner:'))
+        await tx.objectStore('kv').delete(key);
     await tx.done;
   }
 

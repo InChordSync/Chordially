@@ -15,10 +15,12 @@ import { ApiClient } from './lib/api';
 import { DEVICE_REFUSALS, LocalStore, openAppDb } from './lib/db';
 import type { LocalEvidence } from './lib/db';
 import { loadKeys, loadPack } from './lib/pack';
+import { configuredSubjects, learnerKeyFor, SUBJECT_KEY, summarise } from './lib/subjects';
+import type { SubjectEntry, SubjectSummary } from './lib/subjects';
 import type { LoadedPack } from './lib/pack';
 import { localProgress } from './lib/progress';
 import type { LocalProgress } from './lib/progress';
-import { emptyLearner, LEARNER_KEY, normaliseLearner } from './lib/learner';
+import { emptyLearner, normaliseLearner } from './lib/learner';
 import type { LearnerState } from './lib/learner';
 import { ensureDeviceId, ensureProfile, getProfile } from './lib/session';
 import { ApiError } from './lib/api';
@@ -112,6 +114,13 @@ export interface AppState {
   syncNow(): Promise<void>;
   /** Resolves once every change to the learner's state has been written to this device. */
   flush(): Promise<void>;
+  /** The subjects this app can open, with where the learner stands in each. The current one is always first-class. */
+  subjects: SubjectSummary[];
+  subjectId: string;
+  /** True while another subject's content and record are being loaded. */
+  switching: boolean;
+  /** Opens another subject. Each subject keeps its own lessons, practice and papers; nothing is lost by leaving. */
+  switchSubject(subjectId: string): Promise<void>;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -124,6 +133,8 @@ export const useApp = (): AppState => {
 export interface Deps {
   store?: LocalStore;
   fetchFn?: typeof fetch;
+  /** The subjects on offer. Defaults to the build's configuration. */
+  subjects?: SubjectEntry[];
 }
 
 type StartupStage = 'storage' | 'pack' | 'other';
@@ -150,6 +161,14 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const [evidence, setEvidence] = useState<LocalEvidence[]>([]);
   const [server, setServer] = useState<ProgressResponse>();
   const [learner, setLearner] = useState<LearnerState>(emptyLearner);
+  const entries = useMemo(() => deps?.subjects ?? configuredSubjects(), [deps?.subjects]);
+  const [subjectId, setSubjectId] = useState(entries[0]?.subjectId ?? '');
+  const [switching, setSwitching] = useState(false);
+  const learnerKey = useRef('learner');
+  /** The other subjects' packs and records, read from this device, for their cards and the switcher. */
+  const [others, setOthers] = useState<
+    Record<string, { pack?: LoadedPack; learner: LearnerState } | undefined>
+  >({});
   const learnerRef = useRef<LearnerState>(emptyLearner());
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const storeRef = useRef<LocalStore | undefined>(undefined);
@@ -396,7 +415,12 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         const store = deps?.store ?? new LocalStore(await openAppDb());
         storeRef.current = store;
         stage = 'pack';
-        const loaded = await loadPack(store, deps?.fetchFn);
+        const saved = await store.get<string>(SUBJECT_KEY);
+        const entry = entries.find((e) => e.subjectId === saved) ?? entries[0];
+        if (!entry) throw new Error('No subject is configured');
+        learnerKey.current = learnerKeyFor(entry);
+        setSubjectId(entry.subjectId);
+        const loaded = await loadPack(store, deps?.fetchFn, entry);
         stage = 'other';
         const deviceId = await ensureDeviceId(store);
         deviceRef.current = deviceId;
@@ -418,7 +442,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         if (cancelled) return;
         packRef.current = loaded;
         keysRef.current = k.keys;
-        learnerRef.current = normaliseLearner(await store.get(LEARNER_KEY));
+        learnerRef.current = normaliseLearner(await store.get(learnerKey.current));
         setLearner(learnerRef.current);
         setPack(loaded);
         setKeys(k.keys);
@@ -463,9 +487,10 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     setLearner(learnerRef.current);
     const snapshot = learnerRef.current;
     const store = storeRef.current;
+    const key = learnerKey.current;
     // Writes are chained so they land in order, and a failed one is reported instead of silently dropped.
     writes.current = writes.current.then(() =>
-      store?.set(LEARNER_KEY, snapshot).then(
+      store?.set(key, snapshot).then(
         () => setStorageIssue(false),
         () => setStorageIssue(true),
       ),
@@ -549,6 +574,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       learnerRef.current = emptyLearner();
       setLearner(learnerRef.current);
       setServer(undefined);
+      setOthers({});
       setAuth({ status: 'guest' });
       setDeviceIssue(undefined);
       deviceRef.current = await ensureDeviceId(store);
@@ -651,7 +677,80 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     [api, wipeLocal],
   );
 
+  /** Reads the other subjects from this device (and downloads a pack that was never fetched), best effort. */
+  const loadOthers = useCallback(
+    async (except: string) => {
+      const store = storeRef.current;
+      if (!store) return;
+      const next: Record<string, { pack?: LoadedPack; learner: LearnerState } | undefined> = {};
+      for (const e of entries) {
+        if (e.subjectId === except) continue;
+        const learnerOf = normaliseLearner(
+          await store.get(learnerKeyFor(e)).catch(() => undefined),
+        );
+        const loaded = await loadPack(store, deps?.fetchFn, e).catch(() => undefined);
+        next[e.subjectId] = { ...(loaded ? { pack: loaded } : {}), learner: learnerOf };
+      }
+      setOthers(next);
+    },
+    [entries, deps?.fetchFn],
+  );
+  useEffect(() => {
+    if (status === 'ready' && entries.length > 1) void loadOthers(subjectId);
+  }, [status, subjectId, entries.length, loadOthers]);
+
+  const switchSubject = useCallback(
+    async (id: string) => {
+      const entry = entries.find((e) => e.subjectId === id);
+      const store = storeRef.current;
+      if (!entry || !store || id === subjectId) return;
+      setSwitching(true);
+      try {
+        // What the learner did here is on the device before anything else is read.
+        await writes.current;
+        const next = await loadPack(store, deps?.fetchFn, entry);
+        const k = await loadKeys(store, api, next);
+        const record = normaliseLearner(await store.get(learnerKeyFor(entry)));
+        // The subject being left is shown at once, from what is already in memory.
+        const leaving = {
+          ...(packRef.current ? { pack: packRef.current } : {}),
+          learner: learnerRef.current,
+        };
+        setOthers((o) => ({ ...o, [subjectId]: leaving }));
+        learnerKey.current = learnerKeyFor(entry);
+        packRef.current = next;
+        keysRef.current = k.keys;
+        learnerRef.current = record;
+        setPack(next);
+        setKeys(k.keys);
+        setKeysStale(k.stale);
+        setLearner(record);
+        setSubjectId(entry.subjectId);
+        await store.set(SUBJECT_KEY, entry.subjectId);
+      } finally {
+        setSwitching(false);
+      }
+    },
+    [entries, subjectId, deps?.fetchFn, api],
+  );
+
   const local = useMemo(() => (pack ? localProgress(pack, evidence) : new Map()), [pack, evidence]);
+  const subjects = useMemo(
+    () =>
+      entries.map((e) =>
+        e.subjectId === subjectId
+          ? summarise(e, pack, learner, evidence, server, true)
+          : summarise(
+              e,
+              others[e.subjectId]?.pack,
+              others[e.subjectId]?.learner ?? emptyLearner(),
+              evidence,
+              undefined,
+              false,
+            ),
+      ),
+    [entries, subjectId, pack, learner, evidence, server, others],
+  );
   const pending = evidence.filter((e) => e.synced === 0).length;
   // Answers refused only because of their device are adopted by the current identity and sent again, so not counted here.
   const rejected = evidence.filter(
@@ -685,6 +784,10 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     record,
     syncNow,
     flush,
+    subjects,
+    subjectId,
+    switching,
+    switchSubject,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

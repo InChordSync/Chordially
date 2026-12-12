@@ -24,7 +24,7 @@ export function Icon({
 
 export const LogoMark = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" fill="#635BFF" />
+    <rect width="32" height="32" rx="8" fill="#3B7656" />
     <path
       d="M7.5 8.5C10 26 22 26 24.5 8.5"
       fill="none"

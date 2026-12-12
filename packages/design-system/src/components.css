@@ -213,7 +213,7 @@ a:hover {
   border: 1px solid var(--bd-);
   background: var(--bg-);
   color: var(--fg-);
-  font: 500 var(--fs-body)/1 var(--font);
+  font: 600 var(--fs-body)/1 var(--font);
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
@@ -530,8 +530,9 @@ a.card,
 }
 a.card:hover,
 .card.link:hover {
-  border-color: var(--line-control);
-  box-shadow: var(--e-pop);
+  border-color: var(--a-300);
+  box-shadow: var(--e-lift);
+  text-decoration: none;
 }
 .card-head {
   display: flex;
