@@ -6,12 +6,31 @@
    Contrast figures are WCAG ratios on the stated background. */
 
 @font-face {
-  font-family: 'Inter';
-  src:
-    url('./fonts/inter-var.woff2') format('woff2-variations'),
-    url('./fonts/inter-var.woff2') format('woff2');
+  font-family: 'Figtree';
+  src: url('./fonts/figtree-latin.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./fonts/fraunces-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Literata';
+  src: url('./fonts/literata-latin.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Literata';
+  src: url('./fonts/literata-italic-latin.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: italic;
   font-display: swap;
 }
 
@@ -52,6 +71,16 @@
   --peach-300: #f6c5b0;
   --peach-500: #e98a6b;
   --peach-700: #a14527; /* on peach-100: 5.39, on cream 5.74 */
+
+  --ochre-100: #f6efd9;
+  --ochre-300: #e3d08e;
+  --ochre-500: #b8932f;
+  --ochre-700: #7a5c0f; /* on ochre-100: 5.8 */
+
+  /* Brand symbol segments */
+  --brand-1: #3b7656;
+  --brand-2: #8b7fc4;
+  --brand-3: #5b9bc4;
 
   /* Semantic: meaning only */
   --ok-500: #2f7a4d;
@@ -102,8 +131,11 @@
   --warm-bg: var(--peach-100);
   --warm-text: var(--peach-700);
 
-  /* Type: one family, Inter variable, self-hosted. Display sizes are tighter and heavier than body. */
-  --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Type: Figtree for the interface, Fraunces for selected headings, Literata for reading. All OFL, self-hosted (fonts/OFL-*.txt). */
+  --font: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-read: 'Literata', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --font-heading: var(--font-display);
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --fs-display: clamp(2.5rem, 1.7rem + 3vw, 3.75rem); /* 40 to 60 */
   --fs-h1: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); /* 28 to 36 */
@@ -175,6 +207,9 @@
 /* Dark: designed, not inverted. Deep forest charcoal, lifted surfaces, soft sage. */
 [data-theme='dark'] {
   color-scheme: dark;
+  --brand-1: #9fcab0;
+  --brand-2: #c9c1ea;
+  --brand-3: #b5d6ea;
   --bg: #121815;
   --surface: #1a221e;
   --surface-2: #1f2824;

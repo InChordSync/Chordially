@@ -34,9 +34,16 @@ h4 {
   color: var(--text);
 }
 h1 {
+  font-family: var(--font-heading);
+  font-optical-sizing: auto;
   font-size: var(--fs-h1);
-  line-height: var(--lh-tight);
-  letter-spacing: -0.028em;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+}
+table,
+.num {
+  font-variant-numeric: tabular-nums;
 }
 h2 {
   font-size: var(--fs-h2);
