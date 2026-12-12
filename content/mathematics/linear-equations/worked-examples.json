@@ -33,5 +33,12 @@
     "faded": false,
     "prompt": "A phone plan costs ₦800 a month plus ₦20 for each gigabyte. A bill is ₦1 400. How many gigabytes were used?\n1. Let $g$ be the gigabytes. $800 + 20g = 1\\,400$.\n2. Subtract 800: $20g = 600$.\n3. Divide by 20: $g = 30$. The bill covers 30 gigabytes.",
     "answered": "A phone plan costs ₦800 a month plus ₦20 for each gigabyte. A bill is ₦1 400. How many gigabytes were used?\n1. Let $g$ be the gigabytes. $800 + 20g = 1\\,400$.\n2. Subtract 800: $20g = 600$.\n3. Divide by 20: $g = 30$. The bill covers 30 gigabytes."
+  },
+  {
+    "id": "WL3.2",
+    "objectiveId": "LE3",
+    "faded": false,
+    "prompt": "A shop charges ₦300 to design a poster plus ₦50 for each copy. A customer pays ₦2 800. How many copies were printed?\n1. Let $c$ be the copies. $300 + 50c = 2\\,800$.\n2. Subtract 300: $50c = 2\\,500$.\n3. Divide by 50: $c = 50$. The customer bought 50 copies.",
+    "answered": "A shop charges ₦300 to design a poster plus ₦50 for each copy. A customer pays ₦2 800. How many copies were printed?\n1. Let $c$ be the copies. $300 + 50c = 2\\,800$.\n2. Subtract 300: $50c = 2\\,500$.\n3. Divide by 50: $c = 50$. The customer bought 50 copies."
   }
 ]

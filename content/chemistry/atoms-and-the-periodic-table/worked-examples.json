@@ -19,5 +19,26 @@
     "faded": false,
     "prompt": "Chlorine has atomic number 17. Place it in the periodic table.\n1. Fill the shells: 2, then 8, then 7 left over, so 2,8,7.\n2. Three shells: period 3.\n3. Seven outer electrons: group 7.",
     "answered": "Chlorine has atomic number 17. Place it in the periodic table.\n1. Fill the shells: 2, then 8, then 7 left over, so 2,8,7.\n2. Three shells: period 3.\n3. Seven outer electrons: group 7."
+  },
+  {
+    "id": "WC1.2",
+    "objectiveId": "CH1",
+    "faded": false,
+    "prompt": "A boron atom has 5 protons. Is the atom charged? Explain.\n1. Each proton is $+1$, so the protons give $+5$.\n2. A neutral atom has 5 electrons, each $-1$, giving $-5$.\n3. $+5 + (-5) = 0$, so the atom has no overall charge.",
+    "answered": "A boron atom has 5 protons. Is the atom charged? Explain.\n1. Each proton is $+1$, so the protons give $+5$.\n2. A neutral atom has 5 electrons, each $-1$, giving $-5$.\n3. $+5 + (-5) = 0$, so the atom has no overall charge."
+  },
+  {
+    "id": "WC2.2",
+    "objectiveId": "CH2",
+    "faded": false,
+    "prompt": "Find the particles in a neutral atom of potassium with atomic number 19 and mass number 39.\n1. Protons = atomic number = 19.\n2. Neutrons = $39 - 19 = 20$.\n3. Electrons = protons = 19 (neutral atom).",
+    "answered": "Find the particles in a neutral atom of potassium with atomic number 19 and mass number 39.\n1. Protons = atomic number = 19.\n2. Neutrons = $39 - 19 = 20$.\n3. Electrons = protons = 19 (neutral atom)."
+  },
+  {
+    "id": "WC3.2",
+    "objectiveId": "CH3",
+    "faded": false,
+    "prompt": "Phosphorus has atomic number 15. Place it in the periodic table.\n1. Fill the shells: 2, then 8, then 5 left over, so 2,8,5.\n2. Three shells: period 3.\n3. Five outer electrons: group 5.",
+    "answered": "Phosphorus has atomic number 15. Place it in the periodic table.\n1. Fill the shells: 2, then 8, then 5 left over, so 2,8,5.\n2. Three shells: period 3.\n3. Five outer electrons: group 5."
   }
 ]

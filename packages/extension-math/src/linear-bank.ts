@@ -58,6 +58,42 @@ const RECIPES: Record<string, Recipe> = {
   'L3.2': { value: solveLinear(150, 500, 0, 2000), option: (v) => `${show(v)}km` },
   // sister s, Ade 3s: (s + 4) + (3s + 4) = 32, i.e. 4s + 8 = 32
   'L3.3': { value: solveLinear(1 + 3, 4 + 4, 0, 32), option: (v) => `${show(v)}yearsold` },
+  // Added with the release-sized bank: each states its equation as numbers, then the key is bound by id.
+  'L1.4': { value: solveLinear(1, -4, 0, 9), option: (v) => `x=${show(v)}`, stem: 'x-4=9' },
+  'L1.5': { value: solveLinear(6, 0, 0, 42), option: (v) => `x=${show(v)}`, stem: '6x=42' },
+  'L1.6': { value: solveLinear(3, 0, 0, -18), option: (v) => `x=${show(v)}`, stem: '3x=-18' },
+  'L1.7': { value: solveLinear(4, 3, 0, 23), option: (v) => `x=${show(v)}`, stem: '4x+3=23' },
+  'L1.8': { value: solveLinear(7, -4, 0, 24), option: (v) => `x=${show(v)}`, stem: '7x-4=24' },
+  'L1.9': { value: solveLinear(-1, 12, 0, 5), option: (v) => `x=${show(v)}`, stem: '12-x=5' },
+  'L1.10': { value: solveLinear(3, 10, 0, 1), option: (v) => `x=${show(v)}`, stem: '3x+10=1' },
+  'L1.11': { value: solveLinear(9, -7, 0, 20), option: (v) => `x=${show(v)}`, stem: '9x-7=20' },
+  'L1.12': { value: solveLinear(6, 5, 0, -7), option: (v) => `x=${show(v)}`, stem: '6x+5=-7' },
+  'L2.4': { value: solveLinear(6, 1, 2, 13), option: (v) => `x=${show(v)}`, stem: '6x+1=2x+13' },
+  'L2.5': { value: solveLinear(4, -5, 1, 10), option: (v) => `x=${show(v)}`, stem: '4x-5=x+10' },
+  'L2.6': { value: solveLinear(3, 8, 7, -4), option: (v) => `x=${show(v)}`, stem: '3x+8=7x-4' },
+  'L2.7': { value: solveLinear(2, -3, 5, 9), option: (v) => `x=${show(v)}`, stem: '2x-3=5x+9' },
+  'L2.8': { value: solveLinear(4, 8, 0, 20), option: (v) => `x=${show(v)}`, stem: '4(x+2)=20' },
+  'L2.9': { value: solveLinear(5, -15, 2, 3), option: (v) => `x=${show(v)}`, stem: '5(x-3)=2x+3' },
+  'L2.10': {
+    value: solveLinear(6, 3, 4, 11),
+    option: (v) => `x=${show(v)}`,
+    stem: '3(2x+1)=4x+11',
+  },
+  'L2.11': {
+    value: solveLinear(2, 10, 3, -3),
+    option: (v) => `x=${show(v)}`,
+    stem: '2(x+5)=3(x-1)',
+  },
+  'L2.12': { value: solveLinear(-2, 9, 0, 3), option: (v) => `x=${show(v)}`, stem: '7-2(x-1)=3' },
+  'L3.4': { value: solveLinear(2, -5, 0, 19), option: (v) => `${show(v)}` },
+  'L3.5': { value: solveLinear(4, 0, 0, 28), option: (v) => `${show(v)}yearsold` },
+  'L3.6': { value: solveLinear(1500, 4000, 0, 13000), option: (v) => `${show(v)}months` },
+  'L3.7': { value: solveLinear(4, 6, 0, 30), option: (v) => `${show(v)}cm` },
+  'L3.8': { value: solveLinear(3, 3, 0, 48), option: (v) => `${show(v)}` },
+  'L3.9': { value: solveLinear(2, 5, 0, 41), option: (v) => `${show(v)}` },
+  'L3.10': { value: solveLinear(50, 200, 80, 50), option: (v) => `${show(v)}km` },
+  'L3.11': { value: solveLinear(3, 30, 0, 180), option: (v) => `${show(v)}degrees` },
+  'L3.12': { value: solveLinear(3, 120, 0, 600), option: (v) => `₦${show(v)}` },
 };
 
 const plain = (tex: string) =>
