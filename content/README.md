@@ -7,8 +7,8 @@ Each unit is a folder: `content/<subject>/<unit>/` with `unit.json`, `lessons.js
 | Folder | Unit id | Status |
 | --- | --- | --- |
 | `mathematics/quadratic-equations` | `mathematics.quadratic-equations` | Released |
-| `mathematics/linear-equations` | `mathematics.linear-equations` | Draft source, not yet released |
-| `chemistry/atoms-and-the-periodic-table` | `chemistry.atoms-and-the-periodic-table` | Draft source, not yet released |
+| `mathematics/linear-equations` | `mathematics.linear-equations` | Released |
+| `chemistry/atoms-and-the-periodic-table` | `chemistry.atoms-and-the-periodic-table` | Released |
 | `demo/*` | Demonstration units | Development only, never released |
 
 Drafts are machine-checked and await human review (`statusNote` says so on screen).
