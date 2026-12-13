@@ -51,27 +51,48 @@ export class ProgressService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  /**
+   * The live content of every unit this learner has worked in: the deployment's own unit, and the unit of each release
+   * their evidence names. Progress is shown for all of them, so work in one unit never hides another.
+   */
+  private async liveContents(evidence: StoredEvidence[]): Promise<ActiveContent[]> {
+    const out = new Map<string, ActiveContent>();
+    const add = (c: ActiveContent | null) => {
+      if (c) out.set(`${c.subjectId}/${c.unitId}`, c);
+    };
+    add(await this.content.active());
+    const releaseIds = [...new Set(evidence.flatMap((e) => (e.releaseId ? [e.releaseId] : [])))];
+    for (const id of releaseIds) {
+      const named = await this.content.byRelease(id);
+      if ('unavailable' in named || out.has(`${named.subjectId}/${named.unitId}`)) continue;
+      add(await this.content.active({ subjectId: named.subjectId, unitId: named.unitId }));
+    }
+    return [...out.values()];
+  }
+
   private async project(profileId: string, now: Date): Promise<ObjectiveProgress[]> {
-    const active = await this.content.active();
-    if (!active) return [];
-    const byObjective = engineInput(await this.store.listEvidence(profileId), active);
-    return active.unit.objectives.map((o) => {
-      const m = evaluateObjective(
-        byObjective.get(o.id) ?? [],
-        { id: o.id, highestDifficulty: o.highestDifficulty },
-        now.getTime(),
-      );
-      return {
-        objectiveId: o.id,
-        state: m.state,
-        reason: m.reason,
-        reasonCode: m.reasonCode,
-        qualifyingAttempts: m.qualifyingAttempts,
-        correctInWindow: m.correctInWindow,
-        windowSize: m.windowSize,
-        provisionalUpgrade: m.provisionalUpgrade,
-        persistentMisconceptions: m.persistentMisconceptions,
-      };
+    const evidence = await this.store.listEvidence(profileId);
+    const contents = await this.liveContents(evidence);
+    return contents.flatMap((active) => {
+      const byObjective = engineInput(evidence, active);
+      return active.unit.objectives.map((o) => {
+        const m = evaluateObjective(
+          byObjective.get(o.id) ?? [],
+          { id: o.id, highestDifficulty: o.highestDifficulty },
+          now.getTime(),
+        );
+        return {
+          objectiveId: o.id,
+          state: m.state,
+          reason: m.reason,
+          reasonCode: m.reasonCode,
+          qualifyingAttempts: m.qualifyingAttempts,
+          correctInWindow: m.correctInWindow,
+          windowSize: m.windowSize,
+          provisionalUpgrade: m.provisionalUpgrade,
+          persistentMisconceptions: m.persistentMisconceptions,
+        };
+      });
     });
   }
 

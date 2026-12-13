@@ -20,12 +20,12 @@ const HOUR_MS = 3_600_000;
 type EarlierRelease = Awaited<ReturnType<ContentRepository['byRelease']>>;
 
 /**
- * Why a release named by a record cannot mark it, or null when it can. Only releases of this unit that are not
- * withdrawn and are not newer than the live one qualify, so a client cannot reach staged or unpublished content.
+ * Why a release named by a record cannot mark it, or null when it can. Only releases that are not withdrawn and are
+ * not newer than the live release of their own unit qualify, so a client cannot reach staged or unpublished content.
  */
 function releaseRefusal(
   found: EarlierRelease,
-  active: ActiveContent,
+  active: ActiveContent | null,
   recent: boolean,
 ): { reasonCode: string; retryable: boolean } | null {
   if ('unavailable' in found) {
@@ -35,8 +35,9 @@ function releaseRefusal(
       return { reasonCode: 'unknown_release', retryable: false };
     return { reasonCode: 'release_unavailable', retryable: recent };
   }
-  // Newer than the live release: the server may simply be behind (or have rolled back); wait rather than guess.
-  if (found.sequence > active.sequence)
+  // Newer than the live release (or the unit has none live here): the server may simply be behind, or have rolled
+  // back; wait rather than guess.
+  if (!active || found.sequence > active.sequence)
     return { reasonCode: 'release_not_live', retryable: recent };
   return null;
 }
@@ -98,8 +99,21 @@ export class EvidenceService {
    */
   async ingest(profileId: string, request: IngestRequest): Promise<IngestResponse> {
     const receivedAt = this.clock.now();
-    // One release is used for the whole batch, so every record is marked against the same content.
+    // One release per unit is used for the whole batch, so every record of a unit is marked against the same content.
+    // `active` is the deployment's own unit, for records that name no release.
     const active = await this.content.active();
+    const liveByUnit = new Map<string, ActiveContent | null>();
+    const liveOf = async (c: ActiveContent): Promise<ActiveContent | null> => {
+      const key = `${c.subjectId}/${c.unitId}`;
+      if (!liveByUnit.has(key))
+        liveByUnit.set(
+          key,
+          active && active.subjectId === c.subjectId && active.unitId === c.unitId
+            ? active
+            : await this.content.active({ subjectId: c.subjectId, unitId: c.unitId }),
+        );
+      return liveByUnit.get(key) ?? null;
+    };
     const batchId = randomUUID();
     const results: (IngestResult | null)[] = request.records.map(() => null);
     const toStore: { index: number; record: NewRecord }[] = [];
@@ -167,13 +181,16 @@ export class EvidenceService {
       // A record is marked against the release it names, never against another one. Without a live release there is
       // nothing to compare with, and the record waits.
       let content: ActiveContent | null = active;
-      if (active && record.releaseId && record.releaseId !== active.releaseId) {
+      // The live release of the unit the record belongs to: the deployment's own unit, or the unit of the release named.
+      let live: ActiveContent | null = active;
+      if (record.releaseId && !(active && record.releaseId === active.releaseId)) {
         let found = otherReleases.get(record.releaseId);
         if (!found) {
           found = await this.content.byRelease(record.releaseId);
           otherReleases.set(record.releaseId, found);
         }
-        const refusal = releaseRefusal(found, active, recent);
+        live = 'unavailable' in found ? active : await liveOf(found);
+        const refusal = releaseRefusal(found, live, recent);
         if (refusal) {
           results[index] = {
             evidenceId: record.evidenceId,
@@ -198,7 +215,7 @@ export class EvidenceService {
       if (!content || !key || !release) {
         // An item that is not in a release the learner named is a different item version, not a late arrival.
         results[index] =
-          content && content !== active
+          content && content.releaseId !== live?.releaseId
             ? {
                 evidenceId: record.evidenceId,
                 status: 'release_mismatch',
@@ -216,7 +233,8 @@ export class EvidenceService {
       // The answered item version differs from the live one when the item or its answer key is not identical there.
       const version = (c: ActiveContent | null) =>
         canonical([c?.item(record.itemId), c?.key(record.itemId)]);
-      const supersededItem = content !== active && version(content) !== version(active);
+      const supersededItem =
+        content.releaseId !== live?.releaseId && version(content) !== version(live);
       // Ownership is decided here and nowhere else: the device named in a record must be one of this learner's own, and
       // must not have been unlinked. A device id the client merely knows proves nothing.
       const standing = await this.store.deviceStanding(profileId, record.deviceId);
