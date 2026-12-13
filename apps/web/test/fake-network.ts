@@ -251,7 +251,7 @@ export function makeFetch(state: FakeState) {
         201,
       );
     }
-    if (url === '/v1/pack/keys') {
+    if (url.split('?')[0] === '/v1/pack/keys') {
       if (state.failKeys) return ok({}, 503);
       return ok({
         packVersion: manifest.packVersion,

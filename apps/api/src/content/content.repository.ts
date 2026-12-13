@@ -5,8 +5,15 @@ import type { AppConfig } from '../config/config';
 import { ContentUnavailable, ReleaseServingService } from '../distribution/release-serving.service';
 import type { ServedRelease, Unavailable } from '../distribution/release-serving.service';
 
+export interface UnitRef {
+  subjectId: string;
+  unitId: string;
+}
+
 /** The content the server marks and projects against: one verified release, read-only. */
 export class ActiveContent {
+  readonly subjectId: string;
+  readonly unitId: string;
   readonly manifest: PackManifest;
   readonly unit: PackUnit;
   readonly releaseId: string;
@@ -15,6 +22,8 @@ export class ActiveContent {
   private readonly keys = new Map<string, ItemKey>();
 
   constructor(private readonly served: ServedRelease) {
+    this.subjectId = served.subjectId;
+    this.unitId = served.unitId;
     this.manifest = served.manifest;
     this.unit = served.unit;
     this.releaseId = served.releaseId;
@@ -57,16 +66,14 @@ export class ContentRepository {
     @Inject(ReleaseServingService) private readonly serving: ReleaseServingService,
   ) {}
 
-  /** A specific release of the active unit, or why it cannot be used. Never a different release. */
+  /**
+   * A specific release, served as the unit it belongs to, or why it cannot be used. Never a different release. The
+   * caller decides whether the release is one it may use for the unit's live content.
+   */
   async byRelease(releaseId: string): Promise<ActiveContent | { unavailable: Unavailable }> {
     try {
       return new ActiveContent(
-        await this.serving.serveRelease(
-          this.config.CONTENT_ENVIRONMENT,
-          this.config.ACTIVE_SUBJECT_ID,
-          this.config.ACTIVE_UNIT_ID,
-          releaseId,
-        ),
+        await this.serving.serveReleaseById(this.config.CONTENT_ENVIRONMENT, releaseId),
       );
     } catch (e) {
       if (e instanceof ContentUnavailable) return { unavailable: e.code };
@@ -74,13 +81,14 @@ export class ContentRepository {
     }
   }
 
-  async active(): Promise<ActiveContent | null> {
+  /** The live release of a unit, or of the deployment's own unit when none is named. */
+  async active(unit?: UnitRef): Promise<ActiveContent | null> {
     try {
       return new ActiveContent(
         await this.serving.resolve(
           this.config.CONTENT_ENVIRONMENT,
-          this.config.ACTIVE_SUBJECT_ID,
-          this.config.ACTIVE_UNIT_ID,
+          unit?.subjectId ?? this.config.ACTIVE_SUBJECT_ID,
+          unit?.unitId ?? this.config.ACTIVE_UNIT_ID,
         ),
       );
     } catch (e) {

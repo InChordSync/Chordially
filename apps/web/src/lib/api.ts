@@ -84,8 +84,12 @@ export class ApiClient {
   progress() {
     return this.call<ProgressResponse>('/v1/progress');
   }
-  keys() {
-    return this.call<KeysResponse>('/v1/pack/keys');
+  /** The answer keys of a unit's live release. Without a unit, the deployment's own unit. */
+  keys(unit?: { subjectId: string; unitId: string }) {
+    const query = unit
+      ? `?subjectId=${encodeURIComponent(unit.subjectId)}&unitId=${encodeURIComponent(unit.unitId)}`
+      : '';
+    return this.call<KeysResponse>(`/v1/pack/keys${query}`);
   }
 
   // ---- guest device credential ------------------------------------------------------------------------------------

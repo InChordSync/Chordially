@@ -95,7 +95,7 @@ export interface LoadedKeys {
 }
 
 /**
- * Answer keys for on-device marking, for exactly the content of `pack`. Keys are only ever used with the pack whose
+ * Answer keys for on-device marking, for exactly the content of `pack`, asked for by the pack's own unit. Keys are only ever used with the pack whose
  * content hash they carry: a cached copy for other content, or a download that is not for this pack, is refused and
  * reported as stale so the learner is told to reconnect, rather than marking new questions against old answers.
  */
@@ -105,17 +105,20 @@ export async function loadKeys(
   pack: LoadedPack,
 ): Promise<LoadedKeys> {
   const wanted = pack.manifest.contentHash;
-  const cached = await store.get<{ contentHash: string; keys: ItemKey[] }>('keys');
+  // Keys belong to one unit. The unit this build was made for keeps the storage key earlier versions used.
+  const unit = { subjectId: pack.manifest.subjectId, unitId: pack.manifest.unitId };
+  const storeKey = unit.unitId === ACTIVE_UNIT.unitId ? 'keys' : `keys:${unit.unitId}`;
+  const cached = await store.get<{ contentHash: string; keys: ItemKey[] }>(storeKey);
   const found = (keys: ItemKey[]): LoadedKeys => ({
     keys: new Map(keys.map((k) => [k.itemId, k])),
     stale: false,
   });
   if (cached && cached.contentHash === wanted) return found(cached.keys);
   try {
-    const fresh = await api.keys();
+    const fresh = await api.keys(unit);
     // The server may have moved on since the pack was loaded; keys for other content are never stored or used.
     if (fresh.contentHash !== wanted) return { keys: null, stale: true };
-    await store.set('keys', { contentHash: fresh.contentHash, keys: fresh.keys });
+    await store.set(storeKey, { contentHash: fresh.contentHash, keys: fresh.keys });
     return found(fresh.keys);
   } catch {
     return { keys: null, stale: !!cached };

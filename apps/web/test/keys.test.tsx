@@ -52,6 +52,35 @@ describe('M3: answer keys are only used with the content they belong to', () => 
     }
   });
 
+  it('asks for the keys of the pack’s own unit, and keeps them apart from the primary unit’s', async () => {
+    const store = await fresh('other-unit');
+    const asked: string[] = [];
+    const inner = makeFetch(newState());
+    const other = { ...manifest, unitId: 'chemistry.atoms', subjectId: 'chemistry' };
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/v1/pack/keys')) {
+        asked.push(url);
+        return new Response(
+          JSON.stringify({ packVersion: other.packVersion, contentHash: other.contentHash, keys }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return inner(input, init);
+    }) as typeof fetch;
+    const api = new ApiClient(() => 't', fetchFn);
+    const pack = { ...(await loadPack(store, inner)), manifest: other };
+    await store.set('keys', { contentHash: OTHER, keys: staleCopy() });
+    const result = await loadKeys(store, api, pack);
+    expect(result.stale).toBe(false);
+    expect(asked).toEqual(['/v1/pack/keys?subjectId=chemistry&unitId=chemistry.atoms']);
+    expect((await store.get<{ contentHash: string }>('keys:chemistry.atoms'))?.contentHash).toBe(
+      other.contentHash,
+    );
+    // The primary unit's cached keys are untouched.
+    expect((await store.get<{ contentHash: string }>('keys'))?.contentHash).toBe(OTHER);
+  });
+
   it('refuses a download for other content than the pack in use, and does not store it', async () => {
     const store = await fresh('moved');
     const state = { ...newState(), keysHash: OTHER };

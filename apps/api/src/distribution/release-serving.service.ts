@@ -119,6 +119,16 @@ export class ReleaseServingService {
     return this.serve(environment, subjectId, unitId, releaseId);
   }
 
+  /**
+   * A specific release by its id alone, served as the unit it belongs to. Evidence and lesson records name only a
+   * release, and a learner may be working in any unit this deployment serves.
+   */
+  async serveReleaseById(environment: Environment, releaseId: string): Promise<ServedRelease> {
+    const rel = await this.store.getRelease(releaseId);
+    if (!rel) throw new ContentUnavailable('release_missing');
+    return this.serve(environment, rel.subjectId, rel.unitId, releaseId);
+  }
+
   private async serve(
     environment: Environment,
     subjectId: string,
