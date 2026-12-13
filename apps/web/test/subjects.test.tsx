@@ -17,20 +17,20 @@ const B = { subjectId: 'testing', unitId: 'testing.unit-b' };
 const A = { subjectId: 'mathematics', unitId: 'mathematics.quadratic-equations' };
 const RELEASE_B = '0195f3a0-7b1c-7000-8000-0000000000b2';
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
-function packB() {
+function packB(ref = B, subjectName = 'Biology') {
   const unit = JSON.stringify({
     ...file('unit'),
-    id: B.unitId,
+    id: ref.unitId,
     title: 'Cells and Tissues',
-    subject: { id: B.subjectId, name: 'Biology' },
+    subject: { id: ref.subjectId, name: subjectName },
   });
   const items = JSON.stringify(file('items'));
   const m = releaseManifest();
   const manifest = {
     ...m,
-    packId: `${B.unitId}.1`,
-    unitId: B.unitId,
-    subjectId: B.subjectId,
+    packId: `${ref.unitId}.1`,
+    unitId: ref.unitId,
+    subjectId: ref.subjectId,
     files: [
       { path: 'items.json', sha256: sha(items), bytes: Buffer.byteLength(items) },
       { path: 'unit.json', sha256: sha(unit), bytes: Buffer.byteLength(unit) },
@@ -40,10 +40,10 @@ function packB() {
   return { unit, items, manifest };
 }
 
-function twoSubjectFetch() {
+function twoSubjectFetch(ref = B, subjectName = 'Biology') {
   const base = makeFetch(newState());
-  const b = packB();
-  const root = `/v1/content/${B.subjectId}/${B.unitId}`;
+  const b = packB(ref, subjectName);
+  const root = `/v1/content/${ref.subjectId}/${ref.unitId}`;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === `${root}/manifest`) return new Response(JSON.stringify(b.manifest));
@@ -75,6 +75,25 @@ async function mountTwo(hash: string, store?: LocalStore) {
 const switcher = () => document.querySelector<HTMLButtonElement>('.switcher.side .switcher-btn')!;
 
 describe('Subjects: explore, switch, and progress kept per subject', () => {
+  it('practise lists a subject once and switches between its units', async () => {
+    const user = userEvent.setup();
+    const C = { subjectId: 'mathematics', unitId: 'mathematics.unit-c' };
+    window.location.hash = '#/practise';
+    const store = new LocalStore(await openAppDb(`subjects-units-${Date.now()}`));
+    render(<App deps={{ store, fetchFn: twoSubjectFetch(C, 'Mathematics'), subjects: [A, C] }} />);
+    const subject = await screen.findByLabelText('Subject');
+    expect(within(subject).getAllByRole('option')).toHaveLength(1);
+    const unit = screen.getByLabelText('Unit') as HTMLSelectElement;
+    await waitFor(() => expect(unit).toBeEnabled());
+    expect(within(unit).getAllByRole('option')).toHaveLength(2);
+    // The other unit can be chosen once its content has been read.
+    await waitFor(() => expect(within(unit).getByRole('option', { name: /Cells/ })).toBeEnabled());
+    await user.selectOptions(unit, C.unitId);
+    await waitFor(async () => expect(await store.get('subject')).toBe(C.unitId), {
+      timeout: 5000,
+    });
+  });
+
   it('lists each subject with its own progress, and opens the one chosen', async () => {
     const store = new LocalStore(await openAppDb(`subjects-seed-${Date.now()}`));
     await store.set('learner', done(['QE1']));

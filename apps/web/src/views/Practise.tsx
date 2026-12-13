@@ -8,6 +8,7 @@ import { activePractice, shownCorrect, standingOf, STANDING_LABEL } from '../lib
 import type { LearnerState, PracticeSession } from '../lib/learner';
 import { capacity, chooseNext, firstAttempts, questionsFor, SESSION_SIZES } from '../lib/practice';
 import { href } from '../lib/route';
+import { groupSubjects } from '../lib/subjects';
 import { objectiveViews } from '../lib/view';
 import type { ObjectiveView } from '../lib/view';
 import { useApp } from '../state';
@@ -27,7 +28,9 @@ export function Practise({ objectiveId, resultId }: { objectiveId?: string; resu
 /** Choose what to practise. Practise stands alone: nothing here depends on Learn or Exam prep. */
 function PractiseSetup({ preselect }: { preselect?: string }) {
   const { pack, learner, server, local, evidence, updateLearner, keys } = useApp();
-  const { subjects, subjectId, switching, switchSubject } = useApp();
+  const { subjects, subjectId, unitId, switching, switchSubject, switchUnit } = useApp();
+  const groups = groupSubjects(subjects);
+  const unitsHere = groups.find((g) => g.subjectId === subjectId)?.units ?? [];
   const known = pack?.unit.objectives.some((o) => o.id === preselect);
   const [scope, setScope] = useState<string>(known && preselect ? preselect : 'all');
   const [size, setSize] = useState<number>(5);
@@ -83,13 +86,13 @@ function PractiseSetup({ preselect }: { preselect?: string }) {
               id="subj"
               className="select"
               value={subjectId}
-              disabled={subjects.length < 2 || switching}
+              disabled={groups.length < 2 || switching}
               aria-describedby="subj-d"
               onChange={(e) => void switchSubject(e.target.value).catch(() => undefined)}
             >
-              {subjects.map((s) => (
-                <option key={s.subjectId} value={s.subjectId} disabled={!s.available}>
-                  {s.name ?? s.subjectId}
+              {groups.map((g) => (
+                <option key={g.subjectId} value={g.subjectId} disabled={!g.available}>
+                  {g.name}
                 </option>
               ))}
             </select>
@@ -98,8 +101,18 @@ function PractiseSetup({ preselect }: { preselect?: string }) {
             <label className="label" htmlFor="unit">
               Unit
             </label>
-            <select id="unit" className="select" value={pack.unit.id} disabled onChange={() => {}}>
-              <option value={pack.unit.id}>{pack.unit.title}</option>
+            <select
+              id="unit"
+              className="select"
+              value={unitId}
+              disabled={unitsHere.length < 2 || switching}
+              onChange={(e) => void switchUnit(e.target.value).catch(() => undefined)}
+            >
+              {unitsHere.map((u) => (
+                <option key={u.unitId} value={u.unitId} disabled={!u.available}>
+                  {u.unitTitle ?? u.unitId}
+                </option>
+              ))}
             </select>
           </div>
         </div>
