@@ -3,7 +3,8 @@
 **An offline-first learning platform with expert-reviewed content.** Learners study short lessons, practise with
 instant feedback, and see their mastery build over time, on any device and without a connection.
 
-**Try it: [chordially-learn.vercel.app](https://chordially-learn.vercel.app/app/)** (no account needed)
+**Try it (no account needed):** [learnerdemo.sandbox.name.ng](https://learnerdemo.sandbox.name.ng/app/) or
+[chordially-learn.vercel.app](https://chordially-learn.vercel.app/app/)
 
 ## Features
 
