@@ -1,4 +1,4 @@
-export const ADDRESSED_ISSUES: readonly number[] = [1587,1588,1589,1590]
+export const ADDRESSED_ISSUES: readonly number[] = [1623,1624,1625,1626]
 
 export function coversIssue(number: number): boolean {
   return ADDRESSED_ISSUES.includes(number)
