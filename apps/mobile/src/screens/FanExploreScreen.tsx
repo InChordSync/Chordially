@@ -71,6 +71,8 @@ export function FanExploreScreen({
             onFollowToggle={onFollowToggle}
           />
         )}
+        prefetchAheadDistance={10}
+        windowSize={21}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
