@@ -54,6 +54,8 @@ describe("CreatorProfileScreen", () => {
 
   it("shows default avatar when avatarUrl is null", async () => {
     await renderAndLoad()
-    expect(screen.getByLabelText("Default avatar")).toBeTruthy()
+    const avatar = screen.getByLabelText("Default avatar")
+    expect(avatar.props.accessible).toBe(true)
+    expect(avatar.props.accessibilityRole).toBe("image")
   })
 })
