@@ -16,6 +16,11 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "blockedPermissions": [
+        "camera",
+        "microphone"
+      ],
+      "allowBars": ["navigationBar", "statusBar"],
       "predictiveBackGestureEnabled": false
     },
     "web": {
