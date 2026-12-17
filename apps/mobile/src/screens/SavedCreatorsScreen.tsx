@@ -70,6 +70,7 @@ export function SavedCreatorsScreen({
                 style={styles.removeBtn}
                 onPress={() => handleRemove(item.id)}
                 testID={`remove-saved-btn-${item.id}`}
+                accessibilityLabel={`Remove creator ${item.displayName}`}
               >
                 <Text style={styles.removeBtnText}>Remove</Text>
               </TouchableOpacity>
