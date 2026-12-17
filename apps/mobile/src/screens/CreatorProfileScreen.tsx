@@ -66,6 +66,8 @@ export default function CreatorProfileScreen({ slug }: Props) {
         <View
           style={[styles.avatar, styles.placeholderAvatar]}
           accessibilityLabel="Default avatar"
+          accessible
+          accessibilityRole="image"
         />
       )}
 
