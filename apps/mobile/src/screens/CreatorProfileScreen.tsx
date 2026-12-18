@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from "react-native"
+import { toUserMessage } from "../services/api-client"
 import {
   getCreatorBySlug,
   type CreatorProfile,
@@ -27,8 +28,8 @@ export default function CreatorProfileScreen({ slug }: Props) {
     try {
       const profile = await getCreatorBySlug(slug)
       setState({ status: "ok", profile })
-    } catch {
-      setState({ status: "error", message: "Creator not found" })
+    } catch (error) {
+      setState({ status: "error", message: toUserMessage(error) })
     }
   }, [slug])
 
