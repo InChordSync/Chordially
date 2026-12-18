@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react-native"
 import { act } from "react"
+import { Image } from "react-native"
 import ProfileImagePicker from "../src/components/ProfileImagePicker"
 
 const mockRequestPermissions = jest.fn()
@@ -27,7 +28,9 @@ describe("ProfileImagePicker", () => {
       />
     )
     expect(screen.getByText("+")).toBeTruthy()
-    expect(screen.getByText("Tap to change photo")).toBeTruthy()
+    expect(screen.getByLabelText("Pick profile image").props.accessibilityHint).toBe(
+      "Tap to change photo"
+    )
   })
 
   it("renders the current avatar when provided", () => {
@@ -37,7 +40,10 @@ describe("ProfileImagePicker", () => {
         onImagePicked={onImagePicked}
       />
     )
-    expect(screen.getByLabelText("Profile avatar")).toBeTruthy()
+    // The image is hidden from assistive tech; the button announces it instead.
+    expect(screen.UNSAFE_getByType(Image).props.source).toEqual({
+      uri: "https://example.com/avatar.jpg",
+    })
   })
 
   it("shows permission error when denied", async () => {
