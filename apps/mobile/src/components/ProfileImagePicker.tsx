@@ -7,10 +7,11 @@ import {
   View,
 } from "react-native"
 import { useImagePicker } from "../hooks/useImagePicker"
+import type { PickedImage } from "../types/picked-image"
 
 interface Props {
   currentAvatarUrl: string | null
-  onImagePicked: (uri: string, mimeType: string) => void
+  onImagePicked: (image: PickedImage) => void
 }
 
 export default function ProfileImagePicker({
@@ -24,7 +25,7 @@ export default function ProfileImagePicker({
   async function handlePress() {
     const picked = await pickImage()
     if (picked) {
-      onImagePicked(picked.uri, picked.mimeType)
+      onImagePicked(picked)
     }
   }
 
