@@ -1,11 +1,20 @@
 import { useRef, useState } from "react"
 import * as ImagePicker from "expo-image-picker"
+import type { PickedImage } from "../types/picked-image"
 
-export interface PickedImage {
-  uri: string
-  mimeType: string
-}
+export type { PickedImage }
 
+/**
+ * Picks a single square image from the library.
+ *
+ * No permission prompt is needed: the system pickers (PHPicker on iOS 14+,
+ * Photo Picker on Android 13+) only hand back what the user selects. Camera
+ * capture would need its own permission request.
+ *
+ * If the component unmounts while the picker is open the result is dropped:
+ * `pickImage` still resolves with the image so a caller that kept a reference
+ * can use it, but no state is updated on the unmounted component.
+ */
 export function useImagePicker() {
   const [image, setImage] = useState<PickedImage | null>(null)
   const [error, setError] = useState<string | null>(null)

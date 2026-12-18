@@ -46,8 +46,8 @@ describe("ProfileImagePicker", () => {
     })
   })
 
-  it("shows permission error when denied", async () => {
-    mockRequestPermissions.mockResolvedValue({ granted: false })
+  it("does not ask for media library permission before picking", async () => {
+    mockLaunchLibrary.mockResolvedValue({ canceled: true, assets: [] })
 
     render(
       <ProfileImagePicker
@@ -60,14 +60,29 @@ describe("ProfileImagePicker", () => {
       fireEvent.press(screen.getByLabelText("Pick profile image"))
     })
 
-    expect(
-      screen.getByText("Permission to access photos was denied")
-    ).toBeTruthy()
-    expect(mockLaunchLibrary).not.toHaveBeenCalled()
+    expect(mockRequestPermissions).not.toHaveBeenCalled()
+    expect(mockLaunchLibrary).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows a friendly error when the picker throws", async () => {
+    mockLaunchLibrary.mockRejectedValue(new Error("no activity"))
+
+    render(
+      <ProfileImagePicker
+        currentAvatarUrl={null}
+        onImagePicked={onImagePicked}
+      />
+    )
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Pick profile image"))
+    })
+
+    expect(screen.getByText("Could not open your photo library. Please try again.")).toBeTruthy()
+    expect(onImagePicked).not.toHaveBeenCalled()
   })
 
   it("calls onImagePicked after a successful pick", async () => {
-    mockRequestPermissions.mockResolvedValue({ granted: true })
     mockLaunchLibrary.mockResolvedValue({
       canceled: false,
       assets: [{ uri: "file:///photo.jpg", mimeType: "image/jpeg" }],
@@ -84,14 +99,13 @@ describe("ProfileImagePicker", () => {
       fireEvent.press(screen.getByLabelText("Pick profile image"))
     })
 
-    expect(onImagePicked).toHaveBeenCalledWith(
-      "file:///photo.jpg",
-      "image/jpeg"
-    )
+    expect(onImagePicked).toHaveBeenCalledWith({
+      uri: "file:///photo.jpg",
+      mimeType: "image/jpeg",
+    })
   })
 
   it("does nothing when the user cancels the picker", async () => {
-    mockRequestPermissions.mockResolvedValue({ granted: true })
     mockLaunchLibrary.mockResolvedValue({ canceled: true, assets: [] })
 
     render(
