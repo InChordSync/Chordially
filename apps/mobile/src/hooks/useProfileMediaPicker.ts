@@ -10,19 +10,29 @@ export interface PickedProfileMedia extends PickedImage {
   slot: ProfileMediaSlot
 }
 
+const emptyErrors = (): Record<ProfileMediaSlot, string | null> => ({ avatar: null, banner: null })
+const emptyImages = (): Record<ProfileMediaSlot, PickedProfileMedia | null> => ({ avatar: null, banner: null })
+
 /**
  * Picks an image for either the avatar or banner slot, using a different
  * aspect ratio per slot so banners don't get force-cropped to a square.
+ *
+ * Errors and picked images are tracked per slot, so a failed banner pick does
+ * not hide or overwrite an avatar error (or the other way round).
  */
 export function useProfileMediaPicker() {
-  const [error, setError] = useState<string | null>(null)
+  const [errors, setErrors] = useState(emptyErrors)
+  const [images, setImages] = useState(emptyImages)
+
+  const setSlotError = (slot: ProfileMediaSlot, message: string | null) =>
+    setErrors((prev) => ({ ...prev, [slot]: message }))
 
   async function pick(slot: ProfileMediaSlot): Promise<PickedProfileMedia | null> {
-    setError(null)
+    setSlotError(slot, null)
 
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (!permission.granted) {
-      setError("Permission to access photos was denied")
+      setSlotError(slot, "Permission to access photos was denied")
       return null
     }
 
@@ -48,5 +58,5 @@ export function useProfileMediaPicker() {
     }
   }
 
-  return { error, pick }
+  return { errors, images, pick, clear }
 }
