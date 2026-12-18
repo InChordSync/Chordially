@@ -1,5 +1,8 @@
 import React, { useState } from "react"
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native"
+import { followerLabel } from "../utils/formatCount"
+import { getInitial } from "../utils/initial"
+import { MIN_TOUCH_TARGET } from "../utils/touchTarget"
 
 export interface CompactCreatorCardProps {
   id: string
@@ -30,7 +33,7 @@ export function CompactCreatorCard({
 
     const nextFollowing = !prevFollowing
     setFollowing(nextFollowing)
-    setFollowerCount(nextFollowing ? prevCount + 1 : prevCount - 1)
+    setFollowerCount(nextFollowing ? prevCount + 1 : Math.max(0, prevCount - 1))
     setIsLoading(true)
 
     try {
@@ -51,7 +54,7 @@ export function CompactCreatorCard({
   return (
     <View style={styles.cardContainer} testID={`compact-creator-card-${id}`}>
       <View style={styles.avatarPlaceholder}>
-        <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text>
+        <Text style={styles.avatarText}>{getInitial(displayName)}</Text>
       </View>
       <View style={styles.infoContainer}>
         <Text style={styles.displayName} numberOfLines={1}>
@@ -60,12 +63,13 @@ export function CompactCreatorCard({
         <Text style={styles.slug} numberOfLines={1}>
           @{slug}
         </Text>
-        <Text style={styles.followers}>{followerCount} followers</Text>
+        <Text style={styles.followers}>{followerLabel(followerCount)}</Text>
       </View>
       <TouchableOpacity
         style={[styles.followButton, following ? styles.followingButton : styles.notFollowingButton]}
         onPress={handlePressFollow}
         disabled={isLoading}
+        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
         testID={`follow-toggle-btn-${id}`}
       >
         {isLoading ? (
@@ -124,6 +128,7 @@ const styles = StyleSheet.create({
   followButton: {
     paddingHorizontal: 14,
     paddingVertical: 6,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",

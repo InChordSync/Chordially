@@ -2,6 +2,9 @@ import React, { useState } from "react"
 import { Image, StyleSheet, View } from "react-native"
 import { BANNER_ASPECT_RATIO } from "../lib/banner-aspect"
 
+const SURFACE_COLOR = "#ffffff"
+const AVATAR_RING_WIDTH = 3
+
 interface Props {
   avatarUri: string | null
   bannerUri: string | null
