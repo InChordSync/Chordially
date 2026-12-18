@@ -1,4 +1,13 @@
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000"
+function resolveApiBaseUrl(raw = process.env.EXPO_PUBLIC_API_URL): string {
+  const url = raw?.trim().replace(/\/+$/, "") || (__DEV__ ? "http://localhost:4000" : "")
+  if (!url) throw new Error("EXPO_PUBLIC_API_URL must be set in release builds")
+  if (!__DEV__ && !/^https:\/\//i.test(url)) {
+    throw new Error("EXPO_PUBLIC_API_URL must use https:// in release builds")
+  }
+  return url
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 
 export class ApiError extends Error {
   status: number
