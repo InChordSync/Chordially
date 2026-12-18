@@ -1,6 +1,7 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { View, FlatList, RefreshControl, Text, StyleSheet, ActivityIndicator } from "react-native"
 import { CompactCreatorCard } from "../components/CompactCreatorCard"
+import { createAnnouncer } from "../utils/announcer"
 
 export interface CreatorItem {
   id: string
@@ -27,6 +28,9 @@ export function FanExploreScreen({
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
+  const [announcer] = useState(() => createAnnouncer())
+
+  useEffect(() => () => announcer.cancel(), [announcer])
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
@@ -35,6 +39,7 @@ export function FanExploreScreen({
       if (onRefresh) {
         const fresh = await onRefresh()
         setCreators(fresh)
+        announcer.announce("List refreshed")
       }
     } finally {
       setIsRefreshing(false)
@@ -50,6 +55,7 @@ export function FanExploreScreen({
         setHasMore(false)
       } else {
         setCreators((prev) => [...prev, ...more])
+        announcer.announce(`Loaded ${more.length} more ${more.length === 1 ? "creator" : "creators"}`)
       }
     } finally {
       setIsLoadingMore(false)
