@@ -20,6 +20,6 @@ describe("NotificationsInboxScreen (#697)", () => {
     fireEvent.press(markAllBtn)
 
     expect(mockMarkAll).toHaveBeenCalledTimes(1)
-    expect(getByText("Notifications (0 unread)")).toBeTruthy()
+    expect(getByText("Notifications")).toBeTruthy()
   })
 })

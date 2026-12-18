@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { View, Text, FlatList, TouchableOpacity, StyleSheet } from "react-native"
 
 export interface MobileNotification {
@@ -12,6 +12,20 @@ export interface MobileNotification {
 export interface NotificationsInboxScreenProps {
   initialNotifications?: MobileNotification[]
   onMarkAllRead?: () => void
+}
+
+/** Filters and counts unread in one pass over the list. */
+export function summarizeNotifications(
+  notifications: readonly MobileNotification[],
+  filter: "ALL" | "UNREAD"
+): { visible: MobileNotification[]; unreadCount: number } {
+  const visible: MobileNotification[] = []
+  let unreadCount = 0
+  for (const notification of notifications) {
+    if (!notification.read) unreadCount += 1
+    if (filter === "ALL" || !notification.read) visible.push(notification)
+  }
+  return { visible, unreadCount }
 }
 
 export function NotificationsInboxScreen({
@@ -34,16 +48,17 @@ export function NotificationsInboxScreen({
     }
   }
 
-  const filteredNotifications = notifications.filter((n) =>
-    filter === "UNREAD" ? !n.read : true
+  const { visible: filteredNotifications, unreadCount } = useMemo(
+    () => summarizeNotifications(notifications, filter),
+    [notifications, filter]
   )
-
-  const unreadCount = notifications.filter((n) => !n.read).length
 
   return (
     <View style={styles.container} testID="notifications-inbox-screen">
       <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>Notifications ({unreadCount} unread)</Text>
+        <Text style={styles.headerTitle}>
+          {unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+        </Text>
         {unreadCount > 0 && (
           <TouchableOpacity
             style={styles.markAllBtn}
@@ -73,7 +88,7 @@ export function NotificationsInboxScreen({
           testID="filter-unread-btn"
         >
           <Text style={[styles.filterChipText, filter === "UNREAD" && styles.filterChipTextActive]}>
-            Unread ({unreadCount})
+            Unread
           </Text>
         </TouchableOpacity>
       </View>
@@ -90,11 +105,21 @@ export function NotificationsInboxScreen({
             <TouchableOpacity
               style={[styles.notifItem, item.read ? styles.notifRead : styles.notifUnread]}
               onPress={() => handleToggleRead(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.read ? "" : "Unread. "}${item.title}. ${item.body}. ${item.createdAt}`}
+              accessibilityHint={item.read ? "Mark as unread" : "Mark as read"}
+              accessibilityState={{ selected: !item.read }}
               testID={`mobile-notif-item-${item.id}`}
             >
               <View style={styles.notifHeader}>
-                <Text style={styles.notifTitle}>{item.title}</Text>
-                <View style={[styles.statusDot, item.read ? styles.dotRead : styles.dotUnread]} />
+                <Text style={[styles.notifTitle, item.read ? styles.titleRead : styles.titleUnread]}>
+                  {item.title}
+                </Text>
+                <View
+                  style={[styles.statusDot, item.read ? styles.dotRead : styles.dotUnread]}
+                  accessible={false}
+                  importantForAccessibility="no"
+                />
               </View>
               <Text style={styles.notifBody}>{item.body}</Text>
               <Text style={styles.notifTime}>{item.createdAt}</Text>
@@ -188,6 +213,13 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 15,
     fontWeight: "600",
+  },
+  // Unread is also conveyed by weight, not only by colour.
+  titleUnread: {
+    fontWeight: "800",
+  },
+  titleRead: {
+    fontWeight: "400",
   },
   statusDot: {
     width: 8,
