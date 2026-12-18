@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react-native"
 import { act } from "react"
+import { Image } from "react-native"
 import ProfileImagePicker from "../src/components/ProfileImagePicker"
 
 const mockRequestPermissions = jest.fn()
@@ -27,7 +28,9 @@ describe("ProfileImagePicker", () => {
       />
     )
     expect(screen.getByText("+")).toBeTruthy()
-    expect(screen.getByText("Tap to change photo")).toBeTruthy()
+    expect(screen.getByLabelText("Pick profile image").props.accessibilityHint).toBe(
+      "Tap to change photo"
+    )
   })
 
   it("renders the current avatar when provided", () => {
@@ -37,11 +40,14 @@ describe("ProfileImagePicker", () => {
         onImagePicked={onImagePicked}
       />
     )
-    expect(screen.getByLabelText("Profile avatar")).toBeTruthy()
+    // The image is hidden from assistive tech; the button announces it instead.
+    expect(screen.UNSAFE_getByType(Image).props.source).toEqual({
+      uri: "https://example.com/avatar.jpg",
+    })
   })
 
-  it("shows permission error when denied", async () => {
-    mockRequestPermissions.mockResolvedValue({ granted: false })
+  it("does not ask for media library permission before picking", async () => {
+    mockLaunchLibrary.mockResolvedValue({ canceled: true, assets: [] })
 
     render(
       <ProfileImagePicker
@@ -54,14 +60,29 @@ describe("ProfileImagePicker", () => {
       fireEvent.press(screen.getByLabelText("Pick profile image"))
     })
 
-    expect(
-      screen.getByText("Permission to access photos was denied")
-    ).toBeTruthy()
-    expect(mockLaunchLibrary).not.toHaveBeenCalled()
+    expect(mockRequestPermissions).not.toHaveBeenCalled()
+    expect(mockLaunchLibrary).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows a friendly error when the picker throws", async () => {
+    mockLaunchLibrary.mockRejectedValue(new Error("no activity"))
+
+    render(
+      <ProfileImagePicker
+        currentAvatarUrl={null}
+        onImagePicked={onImagePicked}
+      />
+    )
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Pick profile image"))
+    })
+
+    expect(screen.getByText("Could not open your photo library. Please try again.")).toBeTruthy()
+    expect(onImagePicked).not.toHaveBeenCalled()
   })
 
   it("calls onImagePicked after a successful pick", async () => {
-    mockRequestPermissions.mockResolvedValue({ granted: true })
     mockLaunchLibrary.mockResolvedValue({
       canceled: false,
       assets: [{ uri: "file:///photo.jpg", mimeType: "image/jpeg" }],
@@ -78,14 +99,13 @@ describe("ProfileImagePicker", () => {
       fireEvent.press(screen.getByLabelText("Pick profile image"))
     })
 
-    expect(onImagePicked).toHaveBeenCalledWith(
-      "file:///photo.jpg",
-      "image/jpeg"
-    )
+    expect(onImagePicked).toHaveBeenCalledWith({
+      uri: "file:///photo.jpg",
+      mimeType: "image/jpeg",
+    })
   })
 
   it("does nothing when the user cancels the picker", async () => {
-    mockRequestPermissions.mockResolvedValue({ granted: true })
     mockLaunchLibrary.mockResolvedValue({ canceled: true, assets: [] })
 
     render(
