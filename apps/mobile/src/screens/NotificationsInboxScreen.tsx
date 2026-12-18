@@ -126,6 +126,8 @@ const styles = StyleSheet.create({
   markAllBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
+    minHeight: 44,
+    justifyContent: "center",
     backgroundColor: "#3b82f6",
     borderRadius: 12,
   },

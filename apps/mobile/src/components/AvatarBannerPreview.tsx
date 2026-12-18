@@ -1,6 +1,9 @@
 import React, { useState } from "react"
 import { Image, StyleSheet, View } from "react-native"
 
+const SURFACE_COLOR = "#ffffff"
+const AVATAR_RING_WIDTH = 3
+
 interface Props {
   avatarUri: string | null
   bannerUri: string | null
@@ -16,13 +19,23 @@ export default function AvatarBannerPreview({ avatarUri, bannerUri }: Props) {
   return (
     <View testID="avatar-banner-preview">
       {bannerUri && !bannerError ? (
-        <Image source={{ uri: bannerUri }} style={styles.banner} onError={() => setBannerError(true)} />
+        <Image
+          source={{ uri: bannerUri }}
+          style={styles.banner}
+          resizeMode="cover"
+          onError={() => setBannerError(true)}
+        />
       ) : (
         <View style={[styles.banner, styles.placeholder]} />
       )}
 
       {avatarUri && !avatarError ? (
-        <Image source={{ uri: avatarUri }} style={styles.avatar} onError={() => setAvatarError(true)} />
+        <Image
+          source={{ uri: avatarUri }}
+          style={styles.avatar}
+          resizeMode="cover"
+          onError={() => setAvatarError(true)}
+        />
       ) : (
         <View style={[styles.avatar, styles.placeholder]} />
       )}
@@ -38,6 +51,11 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     marginTop: -40,
     marginLeft: 16,
+    // A surface-coloured ring keeps the edge visible over a same-coloured
+    // banner, and zIndex keeps the avatar above the banner on Android.
+    borderWidth: AVATAR_RING_WIDTH,
+    borderColor: SURFACE_COLOR,
+    zIndex: 1,
   },
   placeholder: { backgroundColor: "#ddd" },
 })

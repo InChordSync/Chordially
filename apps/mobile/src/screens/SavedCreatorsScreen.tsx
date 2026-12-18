@@ -119,6 +119,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: "center",
     backgroundColor: "#ef4444",
     borderRadius: 6,
   },
