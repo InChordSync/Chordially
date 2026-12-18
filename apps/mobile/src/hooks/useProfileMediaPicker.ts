@@ -1,12 +1,13 @@
 import { useState } from "react"
 import * as ImagePicker from "expo-image-picker"
+import { AVATAR_ASPECT, BANNER_ASPECT, buildPickerOptions } from "../lib/media-constraints"
+import { UNSUPPORTED_IMAGE_MESSAGE, resolveMimeType } from "../lib/image-mime"
+import type { PickedImage } from "./useImagePicker"
 
 export type ProfileMediaSlot = "avatar" | "banner"
 
-export interface PickedProfileMedia {
+export interface PickedProfileMedia extends PickedImage {
   slot: ProfileMediaSlot
-  uri: string
-  mimeType: string
 }
 
 /**
@@ -25,17 +26,26 @@ export function useProfileMediaPicker() {
       return null
     }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: slot === "avatar" ? [1, 1] : [3, 1],
-      quality: 0.8,
-    })
+    const result = await ImagePicker.launchImageLibraryAsync(
+      buildPickerOptions(slot === "avatar" ? AVATAR_ASPECT : BANNER_ASPECT)
+    )
 
     if (result.canceled || result.assets.length === 0) return null
 
     const asset = result.assets[0]!
-    return { slot, uri: asset.uri, mimeType: asset.mimeType ?? "image/jpeg" }
+    const mimeType = resolveMimeType(asset.mimeType, asset.fileName, asset.uri)
+    if (!mimeType) {
+      setError(UNSUPPORTED_IMAGE_MESSAGE)
+      return null
+    }
+    return {
+      slot,
+      uri: asset.uri,
+      mimeType,
+      width: asset.width,
+      height: asset.height,
+      fileSize: asset.fileSize,
+    }
   }
 
   return { error, pick }

@@ -1,9 +1,15 @@
 import { useState } from "react"
 import * as ImagePicker from "expo-image-picker"
+import { AVATAR_ASPECT, buildPickerOptions } from "../lib/media-constraints"
+import { UNSUPPORTED_IMAGE_MESSAGE, resolveMimeType } from "../lib/image-mime"
 
 export interface PickedImage {
   uri: string
   mimeType: string
+  width: number
+  height: number
+  /** Bytes, when the platform reports it. */
+  fileSize?: number
 }
 
 export function useImagePicker() {
@@ -21,21 +27,24 @@ export function useImagePicker() {
       return null
     }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    })
+    const result = await ImagePicker.launchImageLibraryAsync(buildPickerOptions(AVATAR_ASPECT))
 
     if (result.canceled || result.assets.length === 0) {
       return null
     }
 
     const asset = result.assets[0]!
+    const mimeType = resolveMimeType(asset.mimeType, asset.fileName, asset.uri)
+    if (!mimeType) {
+      setError(UNSUPPORTED_IMAGE_MESSAGE)
+      return null
+    }
     const picked: PickedImage = {
       uri: asset.uri,
-      mimeType: asset.mimeType ?? "image/jpeg",
+      mimeType,
+      width: asset.width,
+      height: asset.height,
+      fileSize: asset.fileSize,
     }
     setImage(picked)
     return picked
