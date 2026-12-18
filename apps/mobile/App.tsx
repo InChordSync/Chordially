@@ -3,7 +3,11 @@ import { useEffect, type ReactNode } from 'react'
 import { Linking, Platform, SafeAreaView, StatusBar as NativeStatusBar, StyleSheet, Text } from 'react-native'
 
 // Catches async and event-handler errors that a React error boundary cannot see.
-const { ErrorUtils: errorUtils, HermesInternal: hermes } = globalThis as any
+type ErrorHandler = (error: unknown, isFatal?: boolean) => void
+const { ErrorUtils: errorUtils, HermesInternal: hermes } = globalThis as unknown as {
+  ErrorUtils?: { getGlobalHandler?: () => ErrorHandler; setGlobalHandler?: (handler: ErrorHandler) => void }
+  HermesInternal?: { enablePromiseRejectionTracker?: (options: object) => void }
+}
 const defaultHandler = errorUtils?.getGlobalHandler?.()
 errorUtils?.setGlobalHandler?.((error: unknown, isFatal?: boolean) => {
   console.error('Uncaught error:', error)
@@ -15,7 +19,6 @@ if (!__DEV__) {
     onUnhandled: (_id: number, error: unknown) => console.error('Unhandled rejection:', error),
   })
 }
-
 // Add future providers here, outermost first: safe area > error boundary > theme > session.
 export function AppProviders({ children }: { children: ReactNode }) {
   return <SafeAreaView style={styles.container}>{children}</SafeAreaView>
