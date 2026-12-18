@@ -2,11 +2,16 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000"
 
 export class ApiError extends Error {
   status: number
+  code?: string
+  details?: unknown
+  requestId?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, envelope?: unknown) {
     super(message)
     this.name = "ApiError"
     this.status = status
+    const { code, details, requestId } = (envelope ?? {}) as Partial<ApiError>
+    Object.assign(this, { code, details, requestId })
   }
 }
 
@@ -41,17 +46,15 @@ async function fetchWithRetry(url: string, options: RequestInit, attempt = 0): P
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  parse: (data: unknown) => T = (data) => data as T
 ): Promise<T> {
   const response = await fetchWithRetry(`${getApiBaseUrl()}${path}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    headers: buildHeaders(options),
   })
 
-  const data: unknown = await response.json().catch(() => null)
+  const data: unknown = await response.json().catch(() => undefined)
 
   if (!response.ok) {
     const message =
@@ -65,8 +68,19 @@ export async function apiFetch<T>(
         ? data.error.message
         : "Something went wrong"
 
-    throw new ApiError(response.status, message)
+    throw new ApiError(response.status, message, (data as { error?: unknown } | null)?.error)
   }
 
-  return data as T
+  if (response.status === 204) return null as T
+  if (data === undefined) throw new ApiError(response.status, "Invalid response from server")
+  return parse(data)
+}
+
+function buildHeaders(options: RequestInit): Headers {
+  const headers = new Headers(options.headers)
+  if (!headers.has("Accept")) headers.set("Accept", "application/json")
+  if (typeof options.body === "string" && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
+  return headers
 }
