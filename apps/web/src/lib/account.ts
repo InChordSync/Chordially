@@ -2,14 +2,22 @@ import type { AuthResponse } from '@chordially/contracts';
 import { ApiError } from './api';
 import type { ApiClient } from './api';
 import type { LocalStore } from './db';
-import { renewProfile, storedProfile } from './session';
+import {
+  HINT_KEY,
+  ensureDeviceId,
+  guestIdentityForClaim,
+  renewProfile,
+  storedProfile,
+  withDeviceIdentity,
+} from './session';
+import type { Profile } from './session';
 
 /** What the device remembers about the last signed-in account. Not a secret: it only names who to expect. */
 export interface AccountHint {
   accountId: string;
   email: string;
 }
-export const HINT_KEY = 'accountHint';
+export { HINT_KEY };
 
 /** The access token and who it is for. Held in memory only: it is never written to browser storage. */
 export interface AccountSession {
@@ -42,6 +50,25 @@ export async function guestProof(store: LocalStore, api: ApiClient, deviceId: st
 }
 
 /**
+ * One sign-in or registration at a time claims this device: the guest identity is settled first, and whether another
+ * learner is signed in here is read from the device itself, so a second tab cannot slip in between.
+ */
+export function claimDevice<T>(
+  store: LocalStore,
+  api: ApiClient,
+  email: string,
+  work: (claim: { deviceId: string; guest?: Profile }) => Promise<T>,
+): Promise<T> {
+  return withDeviceIdentity(store, async () => {
+    const hint = await store.get<AccountHint>(HINT_KEY);
+    if (hint && hint.email !== email)
+      throw new ApiError(409, 'Another account was signed in on this device', 'other_account');
+    const guest = hint ? undefined : await guestIdentityForClaim(store, api);
+    return work({ deviceId: await ensureDeviceId(store), ...(guest ? { guest } : {}) });
+  });
+}
+
+/**
  * After the server has accepted a sign-in: attaches this device's guest history to the account (the server checks the
  * proof and decides), registers this device, and drops the guest credential once the account owns that history.
  */
@@ -71,4 +98,30 @@ export async function attachDevice(
     if (!(e instanceof ApiError)) throw e;
   });
   return note;
+}
+
+/**
+ * Completes a claim the connection interrupted after the server had accepted the sign-in: the guest history is attached
+ * and the device registered. A guest credential still stored while signed in can only be that sign-in's own, because
+ * signing out erases it and none is created while signed in. A network failure is thrown so the next sync tries again.
+ */
+export function finishClaim(store: LocalStore, api: ApiClient): Promise<void> {
+  return withDeviceIdentity(store, async () => {
+    if (!(await storedProfile(store))) return;
+    const deviceId = await ensureDeviceId(store);
+    const guest = await guestProof(store, api, deviceId);
+    if (guest) {
+      try {
+        await api.mergeGuest(guest.token);
+      } catch (error) {
+        const temporary =
+          !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+        if (temporary) throw error;
+      }
+    }
+    await store.del('profile');
+    await api.registerDevice(deviceId).catch((e: unknown) => {
+      if (!(e instanceof ApiError)) throw e;
+    });
+  });
 }

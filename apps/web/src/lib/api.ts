@@ -33,11 +33,52 @@ export interface DeviceInfo {
   revokedAt: string | null;
 }
 
+export type AccessMode = 'free' | 'paid';
+export interface CatalogSubject {
+  subjectId: string;
+  name: string;
+  accessMode: AccessMode;
+  priceUsdc: string | null;
+  units: { unitId: string; title: string }[];
+}
+export interface Catalog {
+  checkoutAvailable: boolean;
+  subjects: CatalogSubject[];
+}
+export type IntentStatus = 'pending' | 'submitted' | 'verified' | 'failed' | 'expired';
+export interface PaymentIntent {
+  id: string;
+  subjectId: string;
+  amount: string;
+  status: IntentStatus;
+  failureCode: string | null;
+  transactionHash: string | null;
+  createdAt: string;
+}
+export interface Purchase {
+  id: string;
+  subjectId: string;
+  amount: string;
+  asset: string;
+  network: string;
+  transactionHash: string;
+  purchasedAt: string;
+}
+export interface MyCommerce {
+  receiptPublicKey: string;
+  wallet: { publicKey: string; network: string } | null;
+  entitlements: { subjectId: string; receipt: string }[];
+  purchases: Purchase[];
+  pending: PaymentIntent[];
+}
+
 export interface KeysResponse {
   packVersion: string;
   contentHash: string;
   keys: ItemKey[];
 }
+
+const IDENTITY_TIMEOUT_MS = 15_000;
 
 export class ApiClient {
   constructor(
@@ -73,6 +114,8 @@ export class ApiClient {
     return this.call<CreateProfileResponse>('/v1/profiles', {
       method: 'POST',
       body: JSON.stringify({ deviceId }),
+      // Sign-in waits for this, so a connection that hangs must end.
+      signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
     });
   }
   ingest(request: IngestRequest) {
@@ -96,7 +139,11 @@ export class ApiClient {
   renewDevice(proof: { deviceId: string; deviceSecret?: string; token?: string }) {
     return this.call<CreateProfileResponse>(
       '/v1/devices/renew',
-      { method: 'POST', body: JSON.stringify(proof) },
+      {
+        method: 'POST',
+        body: JSON.stringify(proof),
+        signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
+      },
       false,
     );
   }
@@ -163,6 +210,51 @@ export class ApiClient {
     return this.call<{ deleted: boolean }>('/v1/me', {
       method: 'DELETE',
       body: JSON.stringify({ password }),
+    });
+  }
+
+  // ---- subject purchases --------------------------------------------------------------------------------------------
+  catalog() {
+    return this.call<Catalog>('/v1/commerce/catalog', {}, false);
+  }
+  myCommerce() {
+    return this.call<MyCommerce>('/v1/commerce/me');
+  }
+  walletChallenge(publicKey: string) {
+    return this.call<{ challengeId: string; message: string }>('/v1/commerce/wallet/challenge', {
+      method: 'POST',
+      body: JSON.stringify({ publicKey }),
+    });
+  }
+  linkWallet(body: {
+    challengeId: string;
+    signature: string;
+    networkPassphrase: string;
+    replace: boolean;
+  }) {
+    return this.call<{ publicKey: string }>('/v1/commerce/wallet', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  }
+  unlinkWallet() {
+    return this.call<void>('/v1/commerce/wallet', { method: 'DELETE' });
+  }
+  createIntent(body: { subjectId: string; walletPublicKey: string; networkPassphrase: string }) {
+    return this.call<{ intent: PaymentIntent; xdr: string }>('/v1/commerce/intents', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+  submitIntent(id: string, signedXdr: string) {
+    return this.call<PaymentIntent>(`/v1/commerce/intents/${encodeURIComponent(id)}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ signedXdr }),
+    });
+  }
+  verifyIntent(id: string) {
+    return this.call<PaymentIntent>(`/v1/commerce/intents/${encodeURIComponent(id)}/verify`, {
+      method: 'POST',
     });
   }
 

@@ -10,6 +10,7 @@ import type { LessonStep } from '../lib/lesson';
 import { href } from '../lib/route';
 import { objectiveViews } from '../lib/view';
 import { useApp } from '../state';
+import { Paywall } from './Purchase';
 import type { AnswerOutcome } from '../state';
 import { KeysNotice } from '../components/KeysNotice';
 import { Icon } from '../ui/Icon';
@@ -57,13 +58,17 @@ function StepBar({ total, done, now }: { total: number; done: number; now: numbe
 
 /** The route for a unit's own address: opens that unit (switching subject if it belongs to another), then shows it. */
 export function UnitRoute({ unitId }: { unitId: string }) {
-  const { subjects, unitId: current, switchUnit } = useApp();
-  const known = subjects.some((s) => s.unitId === unitId);
+  const { subjects, unitId: current, switchUnit, accessOf, pack } = useApp();
+  const wanted = subjects.find((s) => s.unitId === unitId);
+  const known = !!wanted;
+  const locked = !!wanted && !wanted.available && accessOf(wanted.subjectId) === 'locked';
+  const open = unitId === current && !!pack;
   useEffect(() => {
-    if (known && unitId !== current) void switchUnit(unitId).catch(() => undefined);
-  }, [known, unitId, current, switchUnit]);
-  if (!known) return <NotFound what="That unit" back={href.learn()} backLabel="Back to Learn" />;
-  if (unitId !== current)
+    if (known && !locked && !open) void switchUnit(unitId).catch(() => undefined);
+  }, [known, locked, open, unitId, switchUnit]);
+  if (!wanted) return <NotFound what="That unit" back={href.learn()} backLabel="Back to Learn" />;
+  if (locked) return <Paywall subjectId={wanted.subjectId} />;
+  if (!open)
     return (
       <div className="empty" role="status" aria-live="polite">
         <span className="spinner" aria-hidden="true" />

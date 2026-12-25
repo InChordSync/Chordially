@@ -61,6 +61,12 @@ const CASES: Case[] = [
     refused: ['/console', '/console/staff'],
   },
   {
+    who: 'finance',
+    roles: [role('finance')],
+    allowed: ['/studio/pricing'],
+    refused: ['/studio/releases', '/studio/authoring', '/studio/review', '/console'],
+  },
+  {
     who: 'platform_admin',
     roles: [role('platform_admin', '*')],
     allowed: ['/studio', '/console', '/console/staff', '/console/audit', '/console/flags'],

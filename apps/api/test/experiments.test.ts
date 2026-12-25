@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assign, EXPERIMENTS } from '../src/experiments/experiments';
-import { entitlementsFor } from '../src/entitlements/entitlements';
 import { ADMIN, staffKit } from './staff-kit';
 import { FakeClock, newProfile, startApp } from './helpers';
 
@@ -36,13 +35,7 @@ describe('experiment assignment', () => {
   });
 });
 
-describe('entitlements', () => {
-  it('every profile holds the single free entitlement', () => {
-    expect(entitlementsFor('anyone')).toEqual(['free']);
-  });
-});
-
-describe('experiments and entitlements over HTTP', () => {
+describe('experiments over HTTP', () => {
   let ctx: Awaited<ReturnType<typeof startApp>>;
   let clock: FakeClock;
   beforeEach(async () => {
@@ -93,7 +86,7 @@ describe('experiments and entitlements over HTTP', () => {
     );
     expect((await ctx.http().get('/v1/experiments')).status).toBe(401);
   });
-  it('gated learner paths still work for a profile that holds the free entitlement', async () => {
+  it('learner paths stay open to a guest while subjects are free', async () => {
     const { token } = await newProfile(ctx.http);
     for (const path of ['/v1/progress', '/v1/pack/keys'])
       expect((await ctx.http().get(path).set(auth(token))).status).toBe(200);

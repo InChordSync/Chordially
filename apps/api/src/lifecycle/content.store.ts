@@ -173,6 +173,8 @@ export interface ContentStore {
   createVersion(rec: VersionRecord, audit: NewAudit): Promise<void>;
   getVersion(id: string): Promise<VersionRecord | undefined>;
   listVersions(subjectId: string): Promise<VersionRecord[]>;
+  /** Every pointer of every subject: which subjects have releases at all. */
+  listAllPointers(): Promise<PointerRecord[]>;
   /**
    * Moves a version from `from` to `to` only if it is still in `from`, and applies the release change and audits with
    * it. Returns false, changing nothing, if the version was not in `from`. With a guard, the guard runs first on the

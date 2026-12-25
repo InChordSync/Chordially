@@ -152,6 +152,19 @@ export class LocalStore {
     await tx.done;
     return rows.length;
   }
+  /** Queues again the answers refused only because their subject had not been bought on the sending account. */
+  async requeueLocked(): Promise<number> {
+    const tx = this.db.transaction('evidence', 'readwrite');
+    let n = 0;
+    for (const row of await tx.store.getAll()) {
+      if (row.rejectedReason !== 'subject_locked') continue;
+      const { rejectedReason: _r, verification: _v, ...rest } = row;
+      await tx.store.put({ ...rest, synced: 0 });
+      n += 1;
+    }
+    await tx.done;
+    return n;
+  }
   /** Answers still waiting that name a device other than this one (left by an earlier identity). */
   async strayCount(deviceId: string): Promise<number> {
     return (await this.db.getAll('evidence')).filter(

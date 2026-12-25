@@ -91,6 +91,11 @@ export function Releases() {
             {subjectName(subject)}
             {unit ? ` · ${unit}` : ''} · devices only ever move forward
           </p>
+          {can(me?.assignments ?? [], 'billing.read', subject) ? (
+            <p className="small">
+              <Link to="/studio/pricing">Subject access &amp; pricing</Link>
+            </p>
+          ) : null}
         </div>
         <div
           className="row"

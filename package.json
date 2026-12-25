@@ -21,7 +21,14 @@
     "dev:api": "pnpm --filter @chordially/api dev",
     "dev:web": "pnpm --filter @chordially/web dev",
     "db:generate": "pnpm --filter @chordially/api prisma:generate",
-    "db:migrate": "pnpm --filter @chordially/api prisma:migrate"
+    "db:migrate": "pnpm --filter @chordially/api prisma:migrate",
+    "demo:up": "node scripts/demo/demo.mjs up",
+    "demo:status": "node scripts/demo/demo.mjs status",
+    "demo:down": "node scripts/demo/demo.mjs down",
+    "demo:reset": "node scripts/demo/demo.mjs reset",
+    "demo:code": "node scripts/demo/demo.mjs code",
+    "demo:test": "node scripts/demo/journey.mjs",
+    "test:demo": "node --test scripts/demo/test/*.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

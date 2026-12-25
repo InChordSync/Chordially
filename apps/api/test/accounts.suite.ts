@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type request from 'supertest';
+import request from 'supertest';
 import { AuditService } from '../src/audit/audit.service';
 import { TokenService } from '../src/auth/token.service';
 import { sha256 } from '../src/platform/crypto';
@@ -220,6 +220,70 @@ export function accountSuite(name: string, start: Start, enabled = true) {
         expect((await http().get('/v1/me').set(bearer(token))).status).toBe(401);
         const events = await audit().search({ action: 'session.reuse_detected', limit: 50 });
         expect(events.length).toBeGreaterThan(0);
+      });
+
+      it('leaves the cookie alone when the refused token is not one of its own, or was rotated an instant ago', async () => {
+        const refresh = (cookie: string) => http().post('/v1/auth/refresh').set('Cookie', cookie);
+        // Another server on the same host shares the cookie jar: its token is unknown here.
+        const foreign = await refresh('chordially_rt=a-token-some-other-server-issued');
+        expect(foreign.status).toBe(401);
+        expect(foreign.headers['set-cookie']).toBeUndefined();
+        // Two tabs: the second shows the token the first has just replaced.
+        const { cookie } = await register();
+        const first = await refresh(cookie);
+        const late = await refresh(cookie);
+        expect(late.status).toBe(401);
+        expect(late.headers['set-cookie']).toBeUndefined();
+        expect((await refresh(cookieOf(first))).status).toBe(200);
+      });
+
+      it('drops the cookie of a session that was revoked or has expired', async () => {
+        const cleared = async (cookie: string) => {
+          const res = await http().post('/v1/auth/refresh').set('Cookie', cookie);
+          expect(res.status).toBe(401);
+          expect(String(res.headers['set-cookie'])).toMatch(/chordially_rt=;/);
+        };
+        const revoked = await register();
+        const other = await login(revoked.body.email as string);
+        await http().delete('/v1/me/sessions').set(bearer(other.token)).expect(200);
+        await cleared(revoked.cookie);
+        const expired = await register();
+        clock.advanceDays(61);
+        await cleared(expired.cookie);
+      });
+
+      it('gives a device to exactly one of several simultaneous claims', async () => {
+        const deviceId = randomUUID();
+        const created = await Promise.all(
+          [0, 1, 2].map(() => http().post('/v1/profiles').send({ deviceId })),
+        );
+        expect(created.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+        const [a, b] = [await register(), await register()];
+        const claimed = randomUUID();
+        const claim = (token: string) =>
+          http().post('/v1/devices').set(bearer(token)).send({ deviceId: claimed });
+        const results = await Promise.all([claim(a.token), claim(a.token), claim(b.token)]);
+        const [first, again, other] = results.map((r) => r.status);
+        // Whoever got it, both of one learner's requests agree, and the other learner is told the opposite.
+        expect(first).toBe(again);
+        expect([first, other].sort()).toEqual([204, 409]);
+      });
+
+      it('uses the configured cookie name, so two servers on one host keep separate sign-ins', async () => {
+        const named = await start({ ACCOUNT_COOKIE_NAME: 'second_rt' }, clock);
+        try {
+          const res = await request(named.app.getHttpServer())
+            .post('/v1/auth/register')
+            .send({ email: email(), password: PASSWORD });
+          expect(String(res.headers['set-cookie'])).toMatch(/^second_rt=.*HttpOnly.*SameSite=Lax/);
+          const gone = await request(named.app.getHttpServer())
+            .delete('/v1/me')
+            .set(bearer(res.body.token))
+            .send({ password: PASSWORD });
+          expect(String(gone.headers['set-cookie'])).toMatch(/^second_rt=;/);
+        } finally {
+          await named.app.close();
+        }
       });
 
       it('logs out: the access token and the refresh cookie stop working at once', async () => {

@@ -9,6 +9,7 @@ import { useApp } from '../state';
 import { Icon } from '../ui/Icon';
 import { SubjectArt } from '../ui/SubjectArt';
 import { NotFound } from './Learn';
+import { BuyPanel, Paywall } from './Purchase';
 
 const units = (n: number) => (n === 1 ? '1 unit' : `${n} units`);
 const lessons = (n: number) => (n === 1 ? '1 lesson' : `${n} lessons`);
@@ -16,6 +17,17 @@ const lessons = (n: number) => (n === 1 ? '1 lesson' : `${n} lessons`);
 function SubjectTile({ g }: { g: SubjectGroup }) {
   const theme = useTheme(g.subjectId);
   const titles = g.units.map((u) => u.unitTitle).filter(Boolean) as string[];
+  const { commerce, accessOf } = useApp();
+  const listed = commerce.catalog?.subjects.find((s) => s.subjectId === g.subjectId);
+  const access = accessOf(g.subjectId);
+  const price =
+    access === 'owned'
+      ? 'Owned'
+      : access === 'locked'
+        ? `${listed?.priceUsdc} USDC`
+        : listed
+          ? 'Free'
+          : undefined;
   return (
     <li>
       <a className={`tile tone-${theme.hue}`} href={href.subject(g.subjectId)}>
@@ -26,6 +38,7 @@ function SubjectTile({ g }: { g: SubjectGroup }) {
           <span className="tile-name">
             {g.name}
             {g.demo && <span className="demo-tag">Demonstration</span>}
+            {price && <span className="demo-tag">{price}</span>}
           </span>
           {g.available ? (
             <>
@@ -46,7 +59,9 @@ function SubjectTile({ g }: { g: SubjectGroup }) {
             </>
           ) : (
             <span className="tile-units">
-              Connect to the internet once to download this subject.
+              {access === 'locked'
+                ? 'One purchase unlocks every unit, including future ones.'
+                : 'Connect to the internet once to download this subject.'}
             </span>
           )}
         </span>
@@ -83,14 +98,20 @@ export function Subjects() {
 
 /** The route for a subject's own address: opens that subject, then shows its home. */
 export function SubjectRoute({ subjectId }: { subjectId: string }) {
-  const { subjects, subjectId: current, switchSubject } = useApp();
+  const { subjects, subjectId: current, switchSubject, accessOf, pack } = useApp();
   const known = subjects.some((s) => s.subjectId === subjectId);
+  // Paid and not bought, with no copy from when it was free: there is nothing to open.
+  const locked =
+    accessOf(subjectId) === 'locked' &&
+    !subjects.some((s) => s.subjectId === subjectId && s.available);
+  const open = subjectId === current && !!pack;
   useEffect(() => {
-    if (known && subjectId !== current) void switchSubject(subjectId).catch(() => undefined);
-  }, [known, subjectId, current, switchSubject]);
+    if (known && !locked && !open) void switchSubject(subjectId).catch(() => undefined);
+  }, [known, locked, open, subjectId, switchSubject]);
   if (!known)
     return <NotFound what="That subject" back={href.subjects()} backLabel="Browse subjects" />;
-  if (subjectId !== current) return <SubjectLoading />;
+  if (locked) return <Paywall subjectId={subjectId} />;
+  if (!open) return <SubjectLoading />;
   return <SubjectHome />;
 }
 
@@ -142,7 +163,7 @@ export function useNextLesson() {
 
 /** A subject's home: its units and lessons, where the learner is, and what to do next. */
 export function SubjectHome() {
-  const { pack, learner, subjects, subjectId, unitId } = useApp();
+  const { pack, learner, subjects, subjectId, unitId, accessOf } = useApp();
   const next = useNextLesson();
   const theme = useTheme(subjectId);
   const group = useMemo(
@@ -176,6 +197,21 @@ export function SubjectHome() {
           <SubjectArt art={theme.art} />
         </div>
       </header>
+
+      {accessOf(subjectId) === 'locked' && (
+        <>
+          <p className="alert info" role="status">
+            You are using the copy downloaded while this subject was free. Buy it to get updates and
+            other units.
+          </p>
+          <BuyPanel subjectId={subjectId} />
+        </>
+      )}
+      {accessOf(subjectId) === 'owned' && (
+        <p className="note-quiet">
+          You own this subject. <a href={href.account()}>See your receipt</a>
+        </p>
+      )}
 
       {next ? (
         <section className="band" aria-label="Continue learning">

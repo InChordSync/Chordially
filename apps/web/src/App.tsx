@@ -78,16 +78,23 @@ function Screens({ route }: { route: Route }) {
 }
 
 function Root() {
-  const { status, error, pack, learner } = useApp();
+  const { status, error, pack, learner, commerce } = useApp();
   const route = useRoute();
   const focus =
     status === 'ready' &&
+    // With nothing open there is no full-screen session: the subject list shows instead, and needs the navigation.
+    !!pack &&
     (route.name === 'lesson' ||
       (route.name === 'practise' && !route.resultId && !!activePractice(learner)) ||
       (route.name === 'exam' && !route.resultId && !!activeExam(learner)));
+  // A subject's own page names that subject, which a locked one is not the open pack's.
+  const viewed =
+    route.name === 'subject'
+      ? commerce.catalog?.subjects.find((x) => x.subjectId === route.subjectId)?.name
+      : undefined;
   const crumbs = useMemo(
-    () => crumbsFor(route, pack?.unit.subject.name ?? 'Learn', pack?.unit.title),
-    [route, pack],
+    () => crumbsFor(route, viewed ?? pack?.unit.subject.name ?? 'Learn', pack?.unit.title),
+    [route, pack, viewed],
   );
   return (
     <Shell route={route} focus={focus} crumbs={crumbs}>
@@ -113,7 +120,12 @@ function Root() {
       {status === 'ready' && (
         <>
           {!focus && <StatusBar />}
-          <Screens route={route} />
+          {/* With every configured subject still to be bought, only choosing one, buying and the account apply. */}
+          {pack || ['subjects', 'subject', 'unit', 'account'].includes(route.name) ? (
+            <Screens route={route} />
+          ) : (
+            <Subjects />
+          )}
         </>
       )}
     </Shell>

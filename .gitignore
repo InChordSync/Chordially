@@ -24,3 +24,7 @@ deploy/production/api.env
 deploy/production/secrets/
 deploy/production/deploy-history.log
 deploy/production/.deploy.lock/
+
+# Local demo: generated credentials, configuration, state and backups. Never commit.
+.local/
+!.env.demo.example
