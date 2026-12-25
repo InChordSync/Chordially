@@ -12,6 +12,10 @@ import { mark } from '@chordially/assessment-core';
 import type { MarkResult } from '@chordially/assessment-core';
 import type { ExperienceMode, ItemKey, ProgressResponse } from '@chordially/contracts';
 import { ApiClient } from './lib/api';
+import type { Catalog, MyCommerce } from './lib/api';
+import { loadCatalog, ownedSubjects, saveReceipts } from './lib/commerce';
+import { varial } from './lib/wallet';
+import type { WalletProvider } from './lib/wallet';
 import { DEVICE_REFUSALS, LocalStore, openAppDb } from './lib/db';
 import type { LocalEvidence } from './lib/db';
 import { loadKeys, loadPack } from './lib/pack';
@@ -22,9 +26,9 @@ import { localProgress } from './lib/progress';
 import type { LocalProgress } from './lib/progress';
 import { emptyLearner, normaliseLearner } from './lib/learner';
 import type { LearnerState } from './lib/learner';
-import { ensureDeviceId, ensureProfile, getProfile } from './lib/session';
+import { ensureDeviceId, ensureProfile, getProfile, withDeviceIdentity } from './lib/session';
 import { ApiError } from './lib/api';
-import { attachDevice, guestProof, HINT_KEY, toSession } from './lib/account';
+import { attachDevice, claimDevice, finishClaim, HINT_KEY, toSession } from './lib/account';
 import type { AccountHint, AccountSession, MergeNote } from './lib/account';
 import { syncOutbox } from './lib/sync';
 import type { SyncOutcome } from './lib/sync';
@@ -74,8 +78,23 @@ export interface SyncStatus {
 export const STORAGE_FAILED =
   'This device could not save your work: its storage is full or unavailable. Free up some space, then try again.';
 
+/** Whether this learner may use a subject: it is free, their account bought it, or they still have to. */
+export type SubjectAccess = 'free' | 'owned' | 'locked';
+
+export interface CommerceState {
+  catalog?: Catalog;
+  /** The signed-in account's wallet and purchases, as last read from the server. */
+  mine?: MyCommerce;
+  owned: ReadonlySet<string>;
+}
+
 export interface AppState {
   auth: AuthState;
+  commerce: CommerceState;
+  wallet: WalletProvider;
+  accessOf(subjectId: string): SubjectAccess;
+  /** Reads prices, the wallet and purchases again, and opens what is now owned. */
+  refreshCommerce(): Promise<void>;
   /** For the account screens only. Every call is scoped by the server to the signed-in learner. */
   api: ApiClient;
   signIn(email: string, password: string): Promise<MergeNote>;
@@ -139,7 +158,12 @@ export interface Deps {
   fetchFn?: typeof fetch;
   /** The subjects on offer. Defaults to the build's configuration. */
   subjects?: SubjectEntry[];
+  /** Defaults to the Varial browser extension. */
+  wallet?: WalletProvider;
 }
+
+/** A paid subject this learner has not bought, with no copy on this device that they may open. */
+class SubjectLocked extends Error {}
 
 type StartupStage = 'storage' | 'pack' | 'other';
 
@@ -195,6 +219,41 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const [auth, setAuth] = useState<AuthState>({ status: 'guest' });
   const [deviceIssue, setDeviceIssue] = useState<'unlinked' | undefined>(undefined);
   const api = useMemo(() => new ApiClient(() => tokenRef.current, deps?.fetchFn), [deps?.fetchFn]);
+  const [commerce, setCommerce] = useState<CommerceState>({ owned: new Set() });
+  const commerceRef = useRef<CommerceState>(commerce);
+  /** Content requests carry the account's token, which is what proves a purchase. Free content ignores it. */
+  const contentFetch = useCallback<typeof fetch>(
+    (input, init) => {
+      const token = accountRef.current?.token;
+      return (deps?.fetchFn ?? fetch)(input, {
+        ...init,
+        ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+      });
+    },
+    [deps?.fetchFn],
+  );
+
+  const accessOf = useCallback((subjectId: string): SubjectAccess => {
+    const { catalog, owned } = commerceRef.current;
+    if (owned.has(subjectId)) return 'owned';
+    const listed = catalog?.subjects.find((s) => s.subjectId === subjectId);
+    return listed?.accessMode === 'paid' ? 'locked' : 'free';
+  }, []);
+
+  /** The pack of a unit this learner may open now. */
+  const openPack = useCallback(
+    async (store: LocalStore, entry: SubjectEntry): Promise<LoadedPack> => {
+      const loaded = await loadPack(store, contentFetch, entry).catch((e: unknown) => {
+        if (accessOf(entry.subjectId) === 'locked') throw new SubjectLocked(entry.subjectId);
+        throw e;
+      });
+      // A copy downloaded under a purchase belongs to its buyer, not to whoever else uses this device.
+      if (loaded.restricted && accessOf(entry.subjectId) === 'locked')
+        throw new SubjectLocked(entry.subjectId);
+      return loaded;
+    },
+    [contentFetch, accessOf],
+  );
 
   const activate = useCallback((session: AccountSession) => {
     accountRef.current = session;
@@ -245,6 +304,34 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const refresh = useCallback(async () => {
     if (storeRef.current) setEvidence(await storeRef.current.allEvidence());
   }, []);
+
+  /** Prices from the server or the last copy; ownership from signed receipts, so it holds offline. */
+  const readCommerceOnce = useCallback(async () => {
+    const store = storeRef.current;
+    if (!store) return;
+    const catalog = await loadCatalog(store, api);
+    const accountId = hintRef.current?.accountId;
+    let mine: MyCommerce | undefined;
+    if (accountId && accountRef.current) {
+      mine = await api.myCommerce().catch(() => undefined);
+      if (mine && Array.isArray(mine.entitlements)) await saveReceipts(store, accountId, mine);
+      else mine = undefined;
+    }
+    const owned = accountId ? await ownedSubjects(store, accountId) : new Set<string>();
+    commerceRef.current = { ...(catalog ? { catalog } : {}), ...(mine ? { mine } : {}), owned };
+    setCommerce(commerceRef.current);
+    // Answers set aside while a subject was locked go up now that the account owns something.
+    if (mine && owned.size) await store.requeueLocked();
+  }, [api]);
+
+  // One read at a time, in the order asked for: an older answer arriving late must not replace a newer one and put a
+  // just-linked wallet or a just-bought subject back to how it was.
+  const commerceReads = useRef<Promise<unknown>>(Promise.resolve());
+  const readCommerce = useCallback(() => {
+    const next = commerceReads.current.then(readCommerceOnce, readCommerceOnce);
+    commerceReads.current = next.catch(() => undefined);
+    return next;
+  }, [readCommerceOnce]);
 
   /** Lesson activity (FR-057): completions go to the server, and the server's record comes back. Not evidence. */
   const reconcileLessons = useCallback(async () => {
@@ -305,8 +392,11 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         const renewed = await refreshAccount();
         if (renewed !== 'ok') return renewed === 'offline' ? 'offline' : 'unauthorised';
       }
+      await finishClaim(store, api);
     } else {
       const profile = await ensureProfile(store, api, deviceId).catch(() => undefined);
+      // Signed in while this waited (here or in another tab): the account's session decides from now on.
+      if (hintRef.current) return 'offline';
       if (profile?.deviceId) deviceRef.current = profile.deviceId;
       tokenRef.current = profile?.token;
       if (!profile) return 'offline';
@@ -421,15 +511,6 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         storeRef.current = store;
         stage = 'pack';
         const saved = await store.get<string>(SUBJECT_KEY);
-        const entry =
-          entries.find((e) => e.unitId === saved) ??
-          entries.find((e) => e.subjectId === saved) ??
-          entries[0];
-        if (!entry) throw new Error('No subject is configured');
-        learnerKey.current = learnerKeyFor(entry);
-        setSubjectId(entry.subjectId);
-        setUnitId(entry.unitId);
-        const loaded = await loadPack(store, deps?.fetchFn, entry);
         stage = 'other';
         const deviceId = await ensureDeviceId(store);
         deviceRef.current = deviceId;
@@ -447,7 +528,30 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
             tokenRef.current = p?.token;
           }
         }
-        const k = await loadKeys(store, api, loaded);
+        await readCommerce();
+        stage = 'pack';
+        const preferred =
+          entries.find((e) => e.unitId === saved) ??
+          entries.find((e) => e.subjectId === saved) ??
+          entries[0];
+        if (!preferred) throw new Error('No subject is configured');
+        // Start where the learner was. If that subject has to be bought, start in one that is open to them.
+        let entry = preferred;
+        let loaded: LoadedPack | undefined;
+        for (const candidate of [preferred, ...entries.filter((e) => e !== preferred)]) {
+          try {
+            loaded = await openPack(store, candidate);
+            entry = candidate;
+            break;
+          } catch (e) {
+            if (!(e instanceof SubjectLocked)) throw e;
+          }
+        }
+        stage = 'other';
+        learnerKey.current = learnerKeyFor(entry);
+        setSubjectId(entry.subjectId);
+        setUnitId(entry.unitId);
+        const k = loaded ? await loadKeys(store, api, loaded) : { keys: null, stale: false };
         if (cancelled) return;
         packRef.current = loaded;
         keysRef.current = k.keys;
@@ -570,6 +674,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     [keys, pack, refresh, syncNow],
   );
 
+  const refreshCommerceRef = useRef<() => Promise<void>>(() => Promise.resolve());
   /** Forgets this learner on this device and starts a fresh guest. Nothing on the server is touched. */
   const wipeLocal = useCallback(
     async (includeUnsynced: boolean) => {
@@ -588,83 +693,95 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       setDeviceIssue(undefined);
       deviceRef.current = await ensureDeviceId(store);
       await refresh();
-      void syncNow();
+      await refreshCommerceRef.current();
     },
-    [refresh, syncNow],
+    [refresh],
   );
 
-  const signedIn = useCallback(
-    async (session: AccountSession, note: () => Promise<MergeNote>) => {
+  /** The app is this account's from here on. Run inside the device claim, before the device is attached. */
+  const enter = useCallback(
+    async (session: AccountSession) => {
       sessionEpoch.current += 1;
       activate(session);
       const hint: AccountHint = { accountId: session.accountId, email: session.email };
       await storeRef.current?.set(HINT_KEY, hint);
       hintRef.current = hint;
-      const result = await note();
-      await syncNow();
-      return result;
     },
-    [activate, syncNow],
+    [activate],
   );
+  /** What follows a claim: outside it, because syncing may need the identity queue itself. */
+  const afterSignIn = useCallback(async () => {
+    await refreshCommerceRef.current();
+    await syncNow();
+  }, [syncNow]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       const store = storeRef.current;
-      const deviceId = deviceRef.current;
-      if (!store || !deviceId) throw new Error('App is not ready');
+      if (!store || !deviceRef.current) throw new Error('App is not ready');
       const address = email.trim().toLowerCase();
       // Another learner's unsynced work is on this device: it must be signed out (and so cleared) first, never merged.
-      if (hintRef.current && hintRef.current.email !== address)
-        throw new ApiError(409, 'Another account was signed in on this device', 'other_account');
-      const guest = hintRef.current
-        ? undefined
-        : await guestProof(store, api, deviceId).catch(() => undefined);
-      const session = toSession(await api.login(address, password));
-      return signedIn(session, () =>
-        attachDevice(store, api, deviceId, {
+      const note = await claimDevice(store, api, address, async ({ deviceId, guest }) => {
+        deviceRef.current = deviceId;
+        await enter(toSession(await api.login(address, password)));
+        // Signed in now, whatever happens to the connection: what could not be attached is finished by the next sync.
+        return attachDevice(store, api, deviceId, {
           guestAlreadyLinked: false,
           ...(guest ? { guestToken: guest.token } : {}),
-        }),
-      );
+        }).catch(() => 'nothing_to_merge' as const);
+      });
+      await afterSignIn();
+      return note;
     },
-    [api, signedIn],
+    [api, enter, afterSignIn],
   );
 
   const register = useCallback(
     async (email: string, password: string) => {
       const store = storeRef.current;
-      const deviceId = deviceRef.current;
-      if (!store || !deviceId) throw new Error('App is not ready');
+      if (!store || !deviceRef.current) throw new Error('App is not ready');
       const address = email.trim().toLowerCase();
-      const guest = hintRef.current
-        ? undefined
-        : await guestProof(store, api, deviceId).catch(() => undefined);
-      let linked = !!guest;
-      let response;
-      try {
-        response = await api.register(address, password, guest?.token);
-      } catch (error) {
-        // The guest credential was not accepted: create the account anyway rather than lose the sign-up.
-        if (!(guest && error instanceof ApiError && error.status === 401)) throw error;
-        linked = false;
-        response = await api.register(address, password);
-      }
-      return signedIn(toSession(response), async () => {
-        const note = await attachDevice(store, api, deviceId, { guestAlreadyLinked: linked });
-        return !linked && guest ? 'not_attached' : note;
+      const note = await claimDevice(store, api, address, async ({ deviceId, guest }) => {
+        deviceRef.current = deviceId;
+        let linked = !!guest;
+        let response;
+        try {
+          response = await api.register(address, password, guest?.token);
+        } catch (error) {
+          // The guest credential was not accepted: create the account anyway rather than lose the sign-up.
+          if (!(guest && error instanceof ApiError && error.status === 401)) throw error;
+          linked = false;
+          response = await api.register(address, password);
+        }
+        await enter(toSession(response));
+        const merged = await attachDevice(store, api, deviceId, {
+          guestAlreadyLinked: linked,
+        }).catch(() => 'nothing_to_merge' as const);
+        return !linked && guest ? 'not_attached' : merged;
       });
+      await afterSignIn();
+      return note;
     },
-    [api, signedIn],
+    [api, enter, afterSignIn],
   );
 
   const relinkDevice = useCallback(async () => {
     const store = storeRef.current;
     if (!store || !hintRef.current) throw new Error('Sign in first');
-    const id = crypto.randomUUID();
-    // The account's own session registers the new device; nothing about the unlinked one is reused or revived.
-    await api.registerDevice(id, deviceRef.current);
-    await store.restampUnsynced(id);
-    deviceRef.current = id;
+    const unlinked = deviceRef.current;
+    // Under the identity queue, so two requests (two taps, two tabs) end with one new device, not two.
+    await withDeviceIdentity(store, async () => {
+      const current = await ensureDeviceId(store);
+      if (current !== unlinked) {
+        deviceRef.current = current;
+        return;
+      }
+      const id = crypto.randomUUID();
+      // The account's own session registers the new device; nothing about the unlinked one is reused or revived.
+      await api.registerDevice(id, unlinked);
+      await store.restampUnsynced(id);
+      deviceRef.current = id;
+    });
     setDeviceIssue(undefined);
     await refresh();
     await syncNow();
@@ -686,6 +803,31 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     [api, wipeLocal],
   );
 
+  const switchUnitRef = useRef<(id: string) => Promise<void>>(() => Promise.resolve());
+  /** After signing in or out, or buying: never leave open what this learner may not use, and open what they now may. */
+  const refreshCommerce = useCallback(async () => {
+    const store = storeRef.current;
+    if (!store) return;
+    await readCommerce();
+    const open = packRef.current;
+    if (open) {
+      if (!open.restricted || accessOf(open.manifest.subjectId) !== 'locked') return void syncNow();
+      packRef.current = undefined;
+      keysRef.current = null;
+      setPack(undefined);
+      setKeys(null);
+    }
+    for (const e of entries) {
+      try {
+        await switchUnitRef.current(e.unitId);
+        break;
+      } catch {
+        // Locked or not downloadable: try the next one.
+      }
+    }
+    void syncNow();
+  }, [readCommerce, accessOf, entries, syncNow]);
+
   /** Reads the other subjects from this device (and downloads a pack that was never fetched), best effort. */
   const loadOthers = useCallback(
     async (except: string) => {
@@ -697,27 +839,27 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         const learnerOf = normaliseLearner(
           await store.get(learnerKeyFor(e)).catch(() => undefined),
         );
-        const loaded = await loadPack(store, deps?.fetchFn, e).catch(() => undefined);
+        const loaded = await openPack(store, e).catch(() => undefined);
         next[e.unitId] = { ...(loaded ? { pack: loaded } : {}), learner: learnerOf };
       }
       setOthers(next);
     },
-    [entries, deps?.fetchFn],
+    [entries, openPack],
   );
   useEffect(() => {
     if (status === 'ready' && entries.length > 1) void loadOthers(unitId);
-  }, [status, unitId, entries.length, loadOthers]);
+  }, [status, unitId, entries.length, loadOthers, commerce.owned]);
 
   const switchUnit = useCallback(
     async (id: string) => {
       const entry = entries.find((e) => e.unitId === id);
       const store = storeRef.current;
-      if (!entry || !store || id === unitId) return;
+      if (!entry || !store || (id === unitId && packRef.current)) return;
       setSwitching(true);
       try {
         // What the learner did here is on the device before anything else is read.
         await writes.current;
-        const next = await loadPack(store, deps?.fetchFn, entry);
+        const next = await openPack(store, entry);
         const k = await loadKeys(store, api, next);
         const record = normaliseLearner(await store.get(learnerKeyFor(entry)));
         // The subject being left is shown at once, from what is already in memory.
@@ -741,23 +883,26 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         setSwitching(false);
       }
     },
-    [entries, unitId, deps?.fetchFn, api],
+    [entries, unitId, openPack, api],
   );
   /** Opens a subject at its first unit, or stays where it is when a unit of that subject is already open. */
   const switchSubject = useCallback(
     async (id: string) => {
-      if (id === subjectId) return;
+      if (id === subjectId && packRef.current) return;
       const entry = entries.find((e) => e.subjectId === id);
       if (entry) await switchUnit(entry.unitId);
     },
     [entries, subjectId, switchUnit],
   );
 
+  switchUnitRef.current = switchUnit;
+  refreshCommerceRef.current = refreshCommerce;
+
   const local = useMemo(() => (pack ? localProgress(pack, evidence) : new Map()), [pack, evidence]);
-  const subjects = useMemo(
+  const summaries = useMemo(
     () =>
       entries.map((e) =>
-        e.unitId === unitId
+        e.unitId === unitId && pack
           ? summarise(e, pack, learner, evidence, server, true)
           : summarise(
               e,
@@ -770,6 +915,18 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       ),
     [entries, unitId, pack, learner, evidence, server, others],
   );
+  // A subject with no copy here (not downloaded, or still to be bought) is named from the catalogue.
+  const subjects = useMemo(
+    () =>
+      summaries.map((s) => {
+        const listed = commerce.catalog?.subjects.find((c) => c.subjectId === s.subjectId);
+        const title = listed?.units.find((u) => u.unitId === s.unitId)?.title;
+        return s.name || !listed
+          ? s
+          : { ...s, name: listed.name, ...(title ? { unitTitle: title } : {}) };
+      }),
+    [summaries, commerce.catalog],
+  );
   const pending = evidence.filter((e) => e.synced === 0).length;
   // Answers refused only because of their device are adopted by the current identity and sent again, so not counted here.
   const rejected = evidence.filter(
@@ -778,6 +935,10 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const flush = useCallback(() => writes.current, []);
   const value: AppState = {
     auth,
+    commerce,
+    wallet: deps?.wallet ?? varial,
+    accessOf,
+    refreshCommerce,
     api,
     signIn,
     register,

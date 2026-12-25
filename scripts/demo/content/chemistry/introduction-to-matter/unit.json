@@ -1,0 +1,27 @@
+{
+  "id": "chemistry.introduction-to-matter",
+  "subject": {
+    "id": "chemistry",
+    "name": "Chemistry"
+  },
+  "title": "Introduction to Matter",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Synthetic demonstration content for local testing. It is machine-checked only and has not had human review.",
+  "objectives": [
+    {
+      "id": "MT1",
+      "title": "Describe solids, liquids and gases using particles",
+      "evidenceTier": "unmapped",
+      "extension": false
+    },
+    {
+      "id": "MT2",
+      "title": "Name changes of state and what stays the same",
+      "evidenceTier": "unmapped",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "1.0.0-demo.1"
+}

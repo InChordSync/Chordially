@@ -68,6 +68,13 @@ export interface FakeAccounts {
   revokedDevices: Set<string>;
   /** Evidence the server turned away because of its device, by evidence id. */
   refused: string[];
+  /**
+   * When set, a device belongs to whoever created or registered it, as on the real server: a guest credential until it
+   * is merged, then an account. Another account cannot register it or send answers from it.
+   */
+  owners?: Map<string, string>;
+  /** Who the server accepted each answer from, by evidence id. */
+  acceptedFrom: Map<string, string[]>;
 }
 export const newAccounts = (): FakeAccounts => ({
   users: new Map(),
@@ -77,6 +84,7 @@ export const newAccounts = (): FakeAccounts => ({
   liveDevices: new Set(),
   revokedDevices: new Set(),
   refused: [],
+  acceptedFrom: new Map(),
   knownDevices: new Map(),
   completions: new Map(),
   log: [],
@@ -105,9 +113,14 @@ export interface FakeState {
   ingestStatuses?: number[];
   /** Pack files served instead of the built ones (a truncated download, say). */
   contentFiles?: Record<string, string>;
+  /** Stands between the app and the server: hold a reply back, lose it, or drop the request. */
+  around?: (url: string, send: () => Promise<Response>) => Promise<Response>;
 }
+/** The learner or guest a bearer speaks for. */
+const caller = (auth: string | undefined) =>
+  auth?.startsWith('acct:') ? (auth.split(':')[1] as string) : (auth ?? '');
 export function makeFetch(state: FakeState) {
-  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const serve = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (!state.online) throw new TypeError('offline');
     const content = serveContent(url, state.contentFiles ? { files: state.contentFiles } : {});
@@ -140,10 +153,18 @@ export function makeFetch(state: FakeState) {
       if (url === '/v1/auth/register') {
         if (acct.users.has(body.email))
           return ok({ title: 'Registration could not be completed' }, 409);
-        if (body.guestToken && !acct.accepted?.includes(body.guestToken) && body.guestToken !== 't')
+        const known = [...(acct.owners?.values() ?? [])].includes(body.guestToken);
+        if (
+          body.guestToken &&
+          !known &&
+          !acct.accepted?.includes(body.guestToken) &&
+          body.guestToken !== 't'
+        )
           return ok({ title: 'Guest credential is not valid' }, 401);
         acct.users.set(body.email, { id: `id-${body.email}`, password: body.password });
         if (body.guestToken) acct.merged.push(body.guestToken);
+        for (const [d, owner] of acct.owners ?? [])
+          if (owner === body.guestToken) acct.owners?.set(d, body.email);
         return ok(start(body.email), 201);
       }
       if (url === '/v1/auth/login') {
@@ -163,14 +184,21 @@ export function makeFetch(state: FakeState) {
         return ok(undefined, 204);
       }
       if (url === '/v1/auth/merge-device') {
-        if (body.guestToken !== 't' && !acct.accepted?.includes(body.guestToken))
+        const known = [...(acct.owners?.values() ?? [])].includes(body.guestToken);
+        if (!known && body.guestToken !== 't' && !acct.accepted?.includes(body.guestToken))
           return ok({ title: 'Guest credential is not valid' }, 401);
         acct.merged.push(body.guestToken);
+        for (const [d, owner] of acct.owners ?? [])
+          if (owner === body.guestToken) acct.owners?.set(d, caller(auth));
         return ok({ status: 'merged', profileId: 'profile' });
       }
       if (url === '/v1/devices' && method === 'POST') {
         if (acct.revokedDevices.has(body.deviceId))
           return ok({ title: 'Device was unlinked' }, 409);
+        const owner = acct.owners?.get(body.deviceId);
+        if (owner && owner !== caller(auth))
+          return ok({ title: 'Device belongs to another profile' }, 409);
+        acct.owners?.set(body.deviceId, caller(auth));
         acct.devices.push(body.deviceId);
         acct.liveDevices.add(body.deviceId);
         return ok(undefined, 204);
@@ -241,10 +269,12 @@ export function makeFetch(state: FakeState) {
         acct.knownDevices.set(body.deviceId, 'device-secret-0123456789');
         acct.liveDevices.add(body.deviceId);
       }
+      const token = acct?.owners ? `guest-${body.deviceId}` : 't';
+      acct?.owners?.set(body.deviceId, token);
       return ok(
         {
           profileId: 'p',
-          token: 't',
+          token,
           expiresAt: new Date(Date.now() + 1e9).toISOString(),
           ...(acct ? { deviceSecret: 'device-secret-0123456789' } : {}),
         },
@@ -269,13 +299,15 @@ export function makeFetch(state: FakeState) {
       const body = JSON.parse(init?.body as string);
       // Evidence the server already holds is settled whatever device it names, as the real server does.
       const refusal = (r: { deviceId: string; evidenceId?: string }) =>
-        !acct?.enforceDevices ||
-        acct.liveDevices.has(r.deviceId) ||
-        (r.evidenceId !== undefined && state.seen?.has(r.evidenceId))
-          ? undefined
-          : acct.revokedDevices.has(r.deviceId)
-            ? 'device_revoked'
-            : 'unknown_device';
+        acct?.owners && acct.owners.get(r.deviceId) !== caller(auth)
+          ? 'unknown_device'
+          : !acct?.enforceDevices ||
+              acct.liveDevices.has(r.deviceId) ||
+              (r.evidenceId !== undefined && state.seen?.has(r.evidenceId))
+            ? undefined
+            : acct.revokedDevices.has(r.deviceId)
+              ? 'device_revoked'
+              : 'unknown_device';
       state.ingested.push(
         ...body.records
           .filter((r: { deviceId: string }) => !refusal(r))
@@ -293,6 +325,11 @@ export function makeFetch(state: FakeState) {
             return { evidenceId: r.evidenceId, status: 'rejected_malformed', reasonCode: why };
           }
           const duplicate = state.seen?.has(r.evidenceId);
+          if (!duplicate)
+            acct?.acceptedFrom.set(r.evidenceId, [
+              ...(acct.acceptedFrom.get(r.evidenceId) ?? []),
+              caller(auth),
+            ]);
           state.seen?.add(r.evidenceId);
           return {
             evidenceId: r.evidenceId,
@@ -311,4 +348,8 @@ export function makeFetch(state: FakeState) {
     }
     return ok({}, 404);
   }) as unknown as typeof fetch;
+  return ((input: RequestInfo | URL, init?: RequestInit) =>
+    state.around
+      ? state.around(String(input), () => serve(input, init))
+      : serve(input, init)) as typeof fetch;
 }

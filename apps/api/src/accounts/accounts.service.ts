@@ -10,8 +10,9 @@ import type { AuthResponse, MergeResponse } from '@chordially/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { TokenService } from '../auth/token.service';
+import type { CommerceStore } from '../commerce/commerce.store';
 import type { Clock } from '../common/clock';
-import { CLOCK, CONFIG, STORE } from '../common/tokens';
+import { CLOCK, COMMERCE_STORE, CONFIG, STORE } from '../common/tokens';
 import type { AppConfig } from '../config/config';
 import { DUMMY_HASH, hashPassword, randomToken, sha256, verifyPassword } from '../platform/crypto';
 import { ProgressService } from '../progress/progress.service';
@@ -31,6 +32,13 @@ const labelOf = (ua: string | undefined) =>
   // eslint-disable-next-line no-control-regex
   ua ? ua.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 80) : null;
 
+/** The presented token belongs to a session that is over for good, so the browser may drop its cookie. */
+export class SessionEnded extends UnauthorizedException {
+  constructor() {
+    super('Invalid session');
+  }
+}
+
 @Injectable()
 export class AccountsService {
   constructor(
@@ -41,6 +49,7 @@ export class AccountsService {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ProgressService) private readonly progress: ProgressService,
+    @Inject(COMMERCE_STORE) private readonly commerce: CommerceStore,
   ) {}
 
   private sessionExpiry() {
@@ -180,8 +189,10 @@ export class AccountsService {
     const hash = sha256(refreshToken);
     const now = this.clock.now();
     const session = await this.store.findSessionByRefreshHash(hash);
-    if (!session || session.revokedAt || session.expiresAt <= now)
-      throw new UnauthorizedException('Invalid session');
+    // A token this server never issued is refused and left alone: cookies are shared by every port of a host, so it
+    // may be the live cookie of another server there, which clearing it would sign out.
+    if (!session) throw new UnauthorizedException('Invalid session');
+    if (session.revokedAt || session.expiresAt <= now) throw new SessionEnded();
     if (session.refreshHash !== hash) {
       // The newest retired token, shown soon after rotating, is a lost response. Any other retired token is reuse.
       const withinGrace =
@@ -198,11 +209,13 @@ export class AccountsService {
           targetType: 'session',
           targetId: session.id,
         });
+        throw new SessionEnded();
       }
+      // Just rotated: the browser already holds, or is about to receive, the replacement cookie.
       throw new UnauthorizedException('Invalid session');
     }
     const account = await this.store.findAccount(session.accountId);
-    if (!account) throw new UnauthorizedException('Invalid session');
+    if (!account) throw new SessionEnded();
     const next = randomToken(32);
     const rotated = await this.store.rotateSession(
       session.id,
@@ -380,6 +393,8 @@ export class AccountsService {
         createdAt: s.createdAt.toISOString(),
         lastUsedAt: s.lastUsedAt.toISOString(),
       })),
+      wallet: (await this.commerce.getWallet(accountId)) ?? null,
+      purchases: await this.commerce.listPurchases(accountId),
       evidence: evidence.map(({ batchId: _b, ...e }) => e),
       progress,
       transitions,
@@ -396,6 +411,9 @@ export class AccountsService {
   async erase(accountId: string, password: string) {
     const account = await this.account(accountId);
     await this.confirmPassword(account, password);
+    // The wallet link, payment attempts and purchases belong to the account and go with it. The ledger keeps the
+    // payment itself, which this platform cannot remove.
+    await this.commerce.eraseAccount(accountId);
     const gone = await this.store.eraseAccount(accountId);
     await this.audit.record({
       actorType: 'learner',

@@ -8,6 +8,7 @@ import { systemClock } from './common/clock';
 import type { Clock } from './common/clock';
 import { AppModule } from './app.module';
 import { observability } from './observability/observability';
+import type { HorizonGateway } from './commerce/horizon';
 import type { Metrics } from './observability/observability';
 import { METRICS } from './common/tokens';
 import { timingSafeEqual } from 'node:crypto';
@@ -19,11 +20,15 @@ export async function createApp(
   logLine: (line: string) => void = config.NODE_ENV === 'test'
     ? () => undefined
     : (l) => process.stdout.write(`${l}\n`),
+  horizon?: HorizonGateway,
 ): Promise<NestExpressApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.register(config, clock), {
-    logger: config.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'],
-    bodyParser: true,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.register(config, clock, horizon),
+    {
+      logger: config.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'],
+      bodyParser: true,
+    },
+  );
   app.useBodyParser('json', { limit: '256kb' });
   const metrics = app.get<Metrics>(METRICS);
   app.use(observability(logLine, metrics));

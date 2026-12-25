@@ -15,9 +15,11 @@
   "dependencies": {
     "@chordially/assessment-core": "workspace:*",
     "@chordially/contracts": "workspace:*",
-    "@chordially/offline-sync": "workspace:*",
-    "@chordially/mastery-engine": "workspace:*",
     "@chordially/design-system": "workspace:*",
+    "@chordially/mastery-engine": "workspace:*",
+    "@chordially/offline-sync": "workspace:*",
+    "@noble/ed25519": "^3.1.0",
+    "@stellar/varial-sdk": "7.0.0",
     "idb": "^8.0.1",
     "katex": "^0.16.21",
     "react": "^19.0.0",

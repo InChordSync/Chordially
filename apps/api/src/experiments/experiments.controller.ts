@@ -13,14 +13,12 @@ import { AuthGuard } from '../auth/auth.guard';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { CLOCK, STORE } from '../common/tokens';
 import type { Clock } from '../common/clock';
-import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import { FlagsService } from '../flags/flags.service';
 import type { Store } from '../store/store';
 import { assign, EXPERIMENTS } from './experiments';
 
 @Controller('v1/experiments')
-@UseGuards(AuthGuard, EntitlementGuard)
-@RequiresEntitlement('free')
+@UseGuards(AuthGuard)
 export class ExperimentsController {
   constructor(
     @Inject(FlagsService) private readonly flags: FlagsService,

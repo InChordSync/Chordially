@@ -10,6 +10,11 @@ export interface LoadedPack {
   manifest: PackManifest;
   unit: PackUnit;
   items: Map<string, PackItem>;
+  /**
+   * Downloaded under a purchase, so only an account that owns the subject may open the copy. A copy downloaded while
+   * the subject was free is not restricted, and stays usable on this device if the subject later becomes paid.
+   */
+  restricted: boolean;
 }
 
 export { ACTIVE_UNIT };
@@ -42,10 +47,13 @@ export async function loadPack(
   try {
     const root = `/v1/content/${entry.subjectId}/${entry.unitId}`;
     class Gone extends Error {}
+    let restricted = false;
     const get = async (path: string) => {
       const res = await fetchFn(`${root}/${path}`, { cache: 'no-cache' });
       if (res.status === 410) throw new Gone(`pack ${path}: superseded`);
       if (!res.ok) throw new Error(`pack ${path}: ${res.status}`);
+      // The server marks replies that needed a purchase as private.
+      if (res.headers?.get('cache-control')?.includes('private')) restricted = true;
       // Read as text so the hash is taken over exactly the bytes that were served.
       return res.text();
     };
@@ -68,7 +76,12 @@ export async function loadPack(
     );
     // A pack that fails verification is never stored or used; the last verified copy stays in place.
     await verifyPackFiles(manifest, { 'unit.json': unitText, 'items.json': itemsText });
-    const raw = { manifest, unit: JSON.parse(unitText), items: JSON.parse(itemsText) };
+    const raw = {
+      manifest,
+      unit: JSON.parse(unitText),
+      items: JSON.parse(itemsText),
+      ...(restricted ? { restricted } : {}),
+    };
     const loaded = parsePack(raw);
     await store.set(storeKey, raw);
     return loaded;
@@ -80,11 +93,12 @@ export async function loadPack(
 }
 
 function parsePack(raw: unknown): LoadedPack {
-  const r = raw as { manifest: unknown; unit: unknown; items: unknown };
+  const r = raw as { manifest: unknown; unit: unknown; items: unknown; restricted?: boolean };
   return {
     manifest: PackManifest.parse(r.manifest),
     unit: PackUnit.parse(r.unit),
     items: new Map(PackItems.parse(r.items).items.map((i) => [i.id, i])),
+    restricted: r.restricted === true,
   };
 }
 

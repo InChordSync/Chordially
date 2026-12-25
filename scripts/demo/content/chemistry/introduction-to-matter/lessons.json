@@ -1,0 +1,54 @@
+[
+  {
+    "id": "MT1",
+    "objectiveId": "MT1",
+    "title": "Solids, liquids and gases",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can describe the three states using particles."
+      },
+      {
+        "title": "Big idea",
+        "body": "Matter is made of particles that are always moving."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Ask how close the particles are.\n2. Ask how they move.\n3. Link this to shape and volume."
+      },
+      {
+        "title": "Summary",
+        "body": "Closer particles are harder to squash."
+      }
+    ],
+    "workedExampleIds": ["WM1.1", "WM1.2"],
+    "checkItemIds": ["M1.1", "M1.2"],
+    "watchOutFor": ["MM1"]
+  },
+  {
+    "id": "MT2",
+    "objectiveId": "MT2",
+    "title": "Changes of state",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can name changes of state."
+      },
+      {
+        "title": "Big idea",
+        "body": "Heating and cooling change how particles are arranged, not how many there are."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Name the state before.\n2. Name the state after.\n3. Name the change."
+      },
+      {
+        "title": "Summary",
+        "body": "Mass is kept in a change of state."
+      }
+    ],
+    "workedExampleIds": ["WM2.1", "WM2.2"],
+    "checkItemIds": ["M2.1", "M2.2"],
+    "watchOutFor": ["MM4", "MM5"]
+  }
+]

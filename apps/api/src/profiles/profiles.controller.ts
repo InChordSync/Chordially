@@ -20,7 +20,6 @@ import type { CreateProfileResponse } from '@chordially/contracts';
 import { fromZod } from '../common/problem.filter';
 import { STORE } from '../common/tokens';
 import { AuthGuard } from '../auth/auth.guard';
-import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { TokenService } from '../auth/token.service';
 import { randomToken, sha256 } from '../platform/crypto';
@@ -74,8 +73,7 @@ export class DeviceCredentialsController {
 
 /** Guest device identity: a signed-in profile registers a further device. A device id belongs to one profile for good. */
 @Controller('v1/devices')
-@UseGuards(AuthGuard, EntitlementGuard)
-@RequiresEntitlement('free')
+@UseGuards(AuthGuard)
 export class DevicesController {
   constructor(
     @Inject(STORE) private readonly store: Store,
