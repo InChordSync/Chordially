@@ -4,7 +4,7 @@
 instant feedback, and see their mastery build over time, on any device and without a connection.
 
 **Try it: [chordially-learn.vercel.app](https://chordially-learn.vercel.app/app/)** (free learning, no account needed).
-Paid subjects with Stellar payments run in the [local demo](#run-the-demo); they are not on the hosted app yet.
+Paid subjects with Stellar payments run in the [local demo](#how-to-run); they are not on the hosted app yet.
 
 ## The problem
 
@@ -32,6 +32,13 @@ authors who need content checked before it reaches a learner.
   routes are refused to anyone without one.
 - A verified example: 2.5 USDC,
   [`09a39f95…62c4`](https://stellar.expert/explorer/testnet/tx/09a39f95662b01f9100df4ddaf8c3ce3bfdad0c5ca28c29c195bc26844ec62c4).
+
+## Status
+
+Testnet only, and nothing with payments is deployed. The demo's units are synthetic draft content with no human review.
+Buying needs a desktop browser with Varial. There has been no independent security audit. The learning platform predates
+Stellar Hacks: Full Orbit; the Stellar payments, subject entitlements and one-command demo were built during it
+([pull request 1667](https://github.com/InChordSync/Chordially/pull/1667)).
 
 ## Features
 
@@ -91,21 +98,26 @@ Varial extension  <-- signs -- Learner PWA           Stellar Testnet Horizon
 TypeScript throughout; NestJS 11, Prisma 6 and PostgreSQL 16; React and Vite; `@stellar/stellar-sdk` and
 `@stellar/varial-sdk`. More in [docs/architecture.md](./docs/architecture.md).
 
-## Run the demo
+## How to run
 
-**Requirements:** Node.js 22 or later, [pnpm](https://pnpm.io) 10, and Docker running.
+**Requirements:** Node.js 22 or later, [pnpm](https://pnpm.io) 10, and Docker running. One command, `pnpm demo:up`,
+starts everything.
 
 ```bash
 git clone https://github.com/InChordSync/Chordially.git
 cd Chordially
-pnpm install
+pnpm install --frozen-lockfile
 pnpm demo:up
 ```
 
 That creates an isolated database, seeds two paid subjects, one free subject and demo accounts, starts the apps and
 prints their addresses. Passwords are generated into `.local/demo-credentials.txt` (Git-ignored). Checkout stays closed
 until you set a Testnet treasury in `.env.demo.local`; the [Testnet demo guide](./docs/stellar-testnet-demo.md)
-explains how.
+explains how, and the [runbook](./docs/FRESH-CLONE-AND-DEMO-RUNBOOK.md) covers setup to presentation.
+
+**Environment variables** (all in `.env.demo.local`, none secret): `STELLAR_TREASURY_PUBLIC_KEY` (public address that
+receives payments), `DEMO_API_PORT`, `DEMO_WEB_PORT`, `DEMO_STUDIO_PORT`, `DEMO_DB_PORT`, and `DEMO_INSTANCE` (only for
+a second copy on one machine).
 
 | Command            | Does                                                          |
 | ------------------ | ------------------------------------------------------------- |

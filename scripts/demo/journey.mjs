@@ -41,6 +41,12 @@ const go = async (hash) => {
   await page.waitForTimeout(600);
 };
 const seen = (text) => page.getByText(text).first().waitFor({ timeout: 15_000 });
+// Closing a context lifts Playwright's offline emulation while the page is still running: a session refresh could
+// then reach the server and lose its reply, which signs the learner out. Leave the app before closing.
+const close = async () => {
+  await page.goto('about:blank');
+  await context.close();
+};
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`), fullPage: true });
 
 async function signIn(who) {
@@ -117,7 +123,7 @@ await check('a lesson opens and a practice answer is checked', async () => {
 });
 
 await page.waitForTimeout(3000);
-await context.close();
+await close();
 await open();
 await context.setOffline(true);
 await check('offline after a browser restart: lesson and practice still work', async () => {
@@ -140,7 +146,7 @@ await check('offline: paid subjects stay locked', async () => {
   await go('#/subjects/chemistry');
   await seen(PAYWALL.chemistry);
 });
-await context.close();
+await close();
 await open();
 await check('offline after a second restart: the answer is still there', async () => {
   await context.setOffline(true);

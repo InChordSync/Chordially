@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { ROOT, assertDemoDatabase, loadSecrets, readConfig, totpCode } from '../lib.mjs';
+import { ROOT, assertDemoDatabase, demoNames, loadSecrets, readConfig, totpCode } from '../lib.mjs';
 import { UNITS, prepareContent } from '../content.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'demo-'));
@@ -21,20 +21,38 @@ test('secrets are generated once, kept private and never rotated', () => {
 });
 
 test('only the loopback demo database is accepted', () => {
-  assertDemoDatabase('postgresql://chordially_demo:x@127.0.0.1:55432/chordially_demo', {});
+  const plain = demoNames();
+  assertDemoDatabase('postgresql://chordially_demo:x@127.0.0.1:55432/chordially_demo', {}, plain);
   for (const url of [
     'postgresql://chordially_demo:x@db.example.com:5432/chordially_demo',
     'postgresql://chordially:x@127.0.0.1:5432/chordially',
     'postgresql://verify:x@127.0.0.1:55499/demo',
   ])
-    assert.throws(() => assertDemoDatabase(url, {}), /Refusing/);
+    assert.throws(() => assertDemoDatabase(url, {}, plain), /Refusing/);
   assert.throws(
     () =>
-      assertDemoDatabase('postgresql://chordially_demo:x@127.0.0.1/chordially_demo', {
-        NODE_ENV: 'production',
-      }),
+      assertDemoDatabase(
+        'postgresql://chordially_demo:x@127.0.0.1/chordially_demo',
+        { NODE_ENV: 'production' },
+        plain,
+      ),
     /production/,
   );
+});
+
+test('a named instance shares no database, volume, container or cookie with the plain demo', () => {
+  const plain = demoNames();
+  assert.equal(plain.container, 'chordially-demo-postgres');
+  assert.equal(plain.volume, 'chordially-demo-pgdata');
+  assert.equal(plain.cookie, 'chordially_demo_rt');
+  const other = demoNames('clone');
+  for (const key of ['name', 'project', 'container', 'volume', 'cookie'])
+    assert.notEqual(other[key], plain[key]);
+  assert.throws(
+    () => assertDemoDatabase('postgresql://chordially_demo:x@127.0.0.1/chordially_demo', {}, other),
+    /Refusing/,
+  );
+  assert.throws(() => demoNames('Not OK;'), /DEMO_INSTANCE/);
 });
 
 test('configuration reads only known keys and rejects a bad port', () => {

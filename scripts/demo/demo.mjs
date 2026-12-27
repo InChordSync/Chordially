@@ -63,8 +63,31 @@ const compose = (config, secrets, ...args) =>
       ...process.env,
       DEMO_DB_PASSWORD: secrets.dbPassword,
       DEMO_DB_PORT: config.DEMO_DB_PORT,
+      DEMO_PROJECT: DB.project,
+      DEMO_CONTAINER: DB.container,
+      DEMO_VOLUME: DB.volume,
+      DEMO_DB_NAME: DB.name,
     },
   });
+
+/**
+ * The container of this name, if there is one: whether it is a demo database, and which checkout made it.
+ * Another checkout's container is never started, stopped, reset or recreated from here.
+ */
+function container() {
+  const [demo, file] = tryRead('docker', [
+    'inspect',
+    '-f',
+    `{{index .Config.Labels "${DB.label}"}}|{{index .Config.Labels "com.docker.compose.project.config_files"}}`,
+    DB.container,
+  ]).split('|');
+  if (demo === undefined || file === undefined) return null;
+  return { demo: demo === 'true', ours: demo === 'true' && file === COMPOSE_FILE, file };
+}
+
+const foreign = ({ file }) =>
+  `The container ${DB.container} belongs to another checkout (${file}). ` +
+  `Set DEMO_INSTANCE and free ports in ${CONFIG_FILE}`;
 
 const busy = (port) =>
   new Promise((resolve) => {
@@ -197,22 +220,13 @@ async function up() {
   const url = databaseUrl(config, secrets.dbPassword);
   assertDemoDatabase(url);
 
-  const exists = tryRead('docker', [
-    'ps',
-    '-a',
-    '--filter',
-    `name=^${DB.container}$`,
-    '--format',
-    `{{.Label "${DB.label}"}}`,
-  ]);
+  const found = container();
   const up = tryRead('docker', ['inspect', '-f', '{{.State.Running}}', DB.container]) === 'true';
-  if (
-    tryRead('docker', ['ps', '-a', '--filter', `name=^${DB.container}$`, '-q']) &&
-    exists !== 'true'
-  )
+  if (found && !found.demo)
     throw new Error(
       `A container named ${DB.container} exists but is not this demo's. Refusing to touch it`,
     );
+  if (found && !found.ours) throw new Error(foreign(found));
   if (!up && (await busy(config.DEMO_DB_PORT)))
     throw new Error(`Port ${config.DEMO_DB_PORT} is used by another program`);
   say('Starting the demo database');
@@ -294,7 +308,7 @@ async function up() {
       DATABASE_URL: url,
       TOKEN_SECRET: secrets.tokenSecret,
       // Cookies ignore ports: without its own name, another Chordially on localhost replaces this one's sign-in.
-      ACCOUNT_COOKIE_NAME: 'chordially_demo_rt',
+      ACCOUNT_COOKIE_NAME: DB.cookie,
       CORS_ORIGINS: `http://localhost:${config.DEMO_WEB_PORT},http://localhost:${config.DEMO_STUDIO_PORT}`,
       BOOTSTRAP_ADMIN_EMAIL: ACCOUNTS.admin,
       BOOTSTRAP_ADMIN_PASSWORD: secrets.passwords.admin,
@@ -375,10 +389,9 @@ function stopApps() {
 /** Stops the apps and the database container. The data volume stays. */
 function down() {
   stopApps();
-  if (
-    tryRead('docker', ['inspect', '-f', `{{index .Config.Labels "${DB.label}"}}`, DB.container]) ===
-    'true'
-  ) {
+  const found = container();
+  if (found && !found.ours && found.demo) say(`  database: left alone. ${foreign(found)}`);
+  if (found?.ours) {
     run('docker', ['stop', DB.container]);
     say('  database: stopped (data kept)');
   }
@@ -388,13 +401,12 @@ async function reset() {
   const config = readConfig();
   const secrets = loadSecrets();
   assertDemoDatabase(databaseUrl(config, secrets.dbPassword));
-  if (
-    tryRead('docker', ['inspect', '-f', `{{index .Config.Labels "${DB.label}"}}`, DB.container]) !==
-    'true'
-  )
+  const found = container();
+  if (!found?.demo)
     throw new Error(
       'The demo database container was not found. Run `pnpm demo:up` first; nothing was changed',
     );
+  if (!found.ours) throw new Error(`${foreign(found)}; nothing was changed`);
   say(
     `This deletes every account, answer and purchase record in the ${DB.name} database, and nothing else.`,
   );
