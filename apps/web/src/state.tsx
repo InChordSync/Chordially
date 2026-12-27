@@ -208,6 +208,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   const [sync, setSync] = useState<SyncStatus>({ phase: 'idle' });
   const [storageIssue, setStorageIssue] = useState(false);
   const retryAttempt = useRef(0);
+  // Set once the app is unmounted. A sync still running then finishes its saving, but updates no state and starts no retry.
+  const disposed = useRef(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const writes = useRef<Promise<void>>(Promise.resolve());
   const updateLearnerRef = useRef<(change: (current: LearnerState) => LearnerState) => void>(
@@ -302,7 +304,9 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
   }, [api, activate]);
 
   const refresh = useCallback(async () => {
-    if (storeRef.current) setEvidence(await storeRef.current.allEvidence());
+    if (!storeRef.current || disposed.current) return;
+    const all = await storeRef.current.allEvidence();
+    if (!disposed.current) setEvidence(all);
   }, []);
 
   /** Prices from the server or the last copy; ownership from signed receipts, so it holds offline. */
@@ -359,7 +363,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
         const mine = learnerRef.current.lessons[id];
         return !mine?.completedAt || !mine.completionSynced;
       });
-      if (!changed) return;
+      if (!changed || disposed.current) return;
       updateLearnerRef.current((s) => {
         const lessons = { ...s.lessons };
         for (const [id, c] of onServer) {
@@ -405,8 +409,10 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     if (!keysRef.current && packRef.current) {
       const k = await loadKeys(store, api, packRef.current);
       keysRef.current = k.keys;
-      setKeys(k.keys);
-      setKeysStale(k.stale);
+      if (!disposed.current) {
+        setKeys(k.keys);
+        setKeysStale(k.stale);
+      }
     }
     // Answers left under an earlier identity of this device are adopted by the current one, in order. The server decides
     // whether this device is the learner's own and how far to trust them.
@@ -425,7 +431,8 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       );
       if (registered) outcome = await syncOutbox(store, api);
     }
-    setDeviceIssue(outcome === 'device_refused' && hintRef.current ? 'unlinked' : undefined);
+    if (!disposed.current)
+      setDeviceIssue(outcome === 'device_refused' && hintRef.current ? 'unlinked' : undefined);
     if (outcome === 'unauthorised') {
       if (hintRef.current) {
         if ((await refreshAccount()) === 'ok') outcome = await syncOutbox(store, api);
@@ -448,12 +455,13 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     )
       return outcome;
     await reconcileLessons();
-    setServer(await api.progress().catch(() => undefined));
+    const progress = await api.progress().catch(() => undefined);
+    if (!disposed.current) setServer(progress);
     return outcome;
   }, [api, refreshAccount, reconcileLessons]);
 
   const syncNow = useCallback(async () => {
-    if (!storeRef.current || !deviceRef.current) return;
+    if (!storeRef.current || !deviceRef.current || disposed.current) return;
     // A request that arrives mid-sync (an answer, a completed lesson) is not dropped: the sync runs once more.
     if (syncing.current) {
       syncAgain.current = true;
@@ -473,6 +481,7 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
       syncing.current = false;
       await refresh();
     }
+    if (disposed.current) return;
     if (outcome && RETRYABLE_OUTCOMES.includes(outcome)) {
       // A temporary failure is tried again on its own, further apart each time, and gives up after a bounded number of
       // tries until something changes (the device reconnects, the learner answers again or taps Sync now).
@@ -499,7 +508,13 @@ export function AppProvider({ children, deps }: { children: ReactNode; deps?: De
     }
   }, [runSync, refresh]);
 
-  useEffect(() => () => clearTimeout(retryTimer.current), []);
+  useEffect(() => {
+    disposed.current = false;
+    return () => {
+      disposed.current = true;
+      clearTimeout(retryTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
