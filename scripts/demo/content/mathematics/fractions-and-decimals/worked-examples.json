@@ -1,0 +1,30 @@
+[
+  {
+    "id": "WF1.1",
+    "objectiveId": "FD1",
+    "faded": false,
+    "prompt": "Add $\\frac{1}{3}+\\frac{1}{3}$.\n1. The bottoms match.\n2. Add the tops: $\\frac{2}{3}$.",
+    "answered": "Add $\\frac{1}{3}+\\frac{1}{3}$.\n1. The bottoms match.\n2. Add the tops: $\\frac{2}{3}$."
+  },
+  {
+    "id": "WF1.2",
+    "objectiveId": "FD1",
+    "faded": false,
+    "prompt": "Add $\\frac{1}{5}+\\frac{1}{10}$.\n1. $\\frac{1}{5}=\\frac{2}{10}$.\n2. Total $\\frac{3}{10}$.",
+    "answered": "Add $\\frac{1}{5}+\\frac{1}{10}$.\n1. $\\frac{1}{5}=\\frac{2}{10}$.\n2. Total $\\frac{3}{10}$."
+  },
+  {
+    "id": "WF2.1",
+    "objectiveId": "FD2",
+    "faded": false,
+    "prompt": "Write $\\frac{1}{4}$ as a decimal.\n1. Divide 1 by 4.\n2. $0.25$.",
+    "answered": "Write $\\frac{1}{4}$ as a decimal.\n1. Divide 1 by 4.\n2. $0.25$."
+  },
+  {
+    "id": "WF2.2",
+    "objectiveId": "FD2",
+    "faded": false,
+    "prompt": "Work out $0.5\\times0.2$.\n1. $5\\times2=10$.\n2. Two decimal places: $0.10$.",
+    "answered": "Work out $0.5\\times0.2$.\n1. $5\\times2=10$.\n2. Two decimal places: $0.10$."
+  }
+]

@@ -16,7 +16,8 @@ import { NotFound } from './routes/Forbidden';
 import { HomeRedirect } from './routes/HomeRedirect';
 import { Mfa } from './routes/Mfa';
 import { SignIn } from './routes/SignIn';
-import { StudioOverview } from './routes/StudioOverview';
+import { Pricing } from './routes/Pricing';
+import { StudioIndex } from './routes/StudioIndex';
 import { AppShell } from './shell/AppShell';
 import { CONSOLE_PERMISSIONS } from './shell/nav';
 
@@ -36,9 +37,15 @@ export const routes: RouteObject[] = [
               {
                 path: 'studio',
                 handle: { crumb: 'Studio' },
-                element: <RequirePermission anyOf={['content.read']} />,
+                element: <RequirePermission anyOf={['content.read', 'billing.read']} />,
                 children: [
-                  { index: true, handle: { crumb: 'Overview' }, element: <StudioOverview /> },
+                  { index: true, handle: { crumb: 'Overview' }, element: <StudioIndex /> },
+                  {
+                    path: 'pricing',
+                    handle: { crumb: 'Subject access & pricing' },
+                    element: <RequirePermission anyOf={['billing.read']} />,
+                    children: [{ index: true, element: <Pricing /> }],
+                  },
                   {
                     path: 'authoring',
                     handle: { crumb: 'Authoring' },
@@ -74,6 +81,7 @@ export const routes: RouteObject[] = [
                   {
                     path: 'releases',
                     handle: { crumb: 'Releases' },
+                    element: <RequirePermission anyOf={['content.read']} />,
                     children: [{ index: true, element: <Releases /> }],
                   },
                 ],

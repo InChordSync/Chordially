@@ -1,5 +1,5 @@
 import type { IconName } from '../ui/icon-paths';
-import { can, canAny } from '../lib/permissions';
+import { canAny } from '../lib/permissions';
 import type { GrantedRole, Permission } from '../lib/permissions';
 
 export type Area = 'studio' | 'console';
@@ -18,12 +18,20 @@ export const CONSOLE_PERMISSIONS: readonly Permission[] = [
   'flags.manage',
 ];
 
+const STUDIO_PERMISSIONS: readonly Permission[] = ['content.read', 'billing.read'];
+
 export const NAV: Record<Area, NavItem[]> = {
   studio: [
     { to: '/studio', icon: 'grid', label: 'Overview', anyOf: ['content.read'], end: true },
     { to: '/studio/authoring', icon: 'pen', label: 'Authoring', anyOf: ['content.edit'] },
     { to: '/studio/review', icon: 'eye', label: 'Review', anyOf: ['content.review'] },
     { to: '/studio/releases', icon: 'rocket', label: 'Releases', anyOf: ['content.read'] },
+    {
+      to: '/studio/pricing',
+      icon: 'toggle',
+      label: 'Subject access & pricing',
+      anyOf: ['billing.read'],
+    },
   ],
   console: [
     { to: '/console', icon: 'grid', label: 'Overview', anyOf: CONSOLE_PERMISSIONS, end: true },
@@ -45,10 +53,11 @@ export const visibleItems = (area: Area, assignments: readonly GrantedRole[]) =>
   canEnter(area, assignments) ? NAV[area].filter((i) => canAny(assignments, i.anyOf)) : [];
 
 export const canEnter = (area: Area, assignments: readonly GrantedRole[]) =>
-  area === 'studio' ? can(assignments, 'content.read') : canAny(assignments, CONSOLE_PERMISSIONS);
+  canAny(assignments, area === 'studio' ? STUDIO_PERMISSIONS : CONSOLE_PERMISSIONS);
 
 /** Where a person lands: the first area they may use, or null when their roles open neither. */
 export function landingPath(assignments: readonly GrantedRole[]): string | null {
   const area = (['studio', 'console'] as const).find((a) => canEnter(a, assignments));
+  if (area === 'studio' && !canAny(assignments, ['content.read'])) return '/studio/pricing';
   return area ? AREA_HOME[area] : null;
 }

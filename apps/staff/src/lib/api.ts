@@ -14,6 +14,17 @@ export class ApiError extends Error {
   }
 }
 
+export type AccessMode = 'free' | 'paid';
+export interface PricedSubject {
+  subjectId: string;
+  name: string;
+  units: { unitId: string; title: string }[];
+  accessMode: AccessMode;
+  priceUsdc: string | null;
+  updatedAt: string | null;
+  canManage: boolean;
+}
+
 export type MfaStage = 'enrol_required' | 'verify_required';
 export interface LoginResponse {
   sessionToken: string;
@@ -494,6 +505,18 @@ export class StaffApi {
   feedback(subjectId: string, id: string) {
     return this.call<Feedback>(
       `${this.subject(subjectId)}/versions/${encodeURIComponent(id)}/feedback`,
+    );
+  }
+  pricing() {
+    return this.call<{ subjects: PricedSubject[] }>('/v1/studio/pricing');
+  }
+  setPricing(
+    subjectId: string,
+    body: { accessMode: AccessMode; priceUsdc?: string; reason: string },
+  ) {
+    return this.call<{ subjectId: string; accessMode: AccessMode; priceUsdc: string | null }>(
+      `${this.subject(subjectId)}/pricing`,
+      { method: 'PUT', body: JSON.stringify(body) },
     );
   }
   releases(subjectId: string) {

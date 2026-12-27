@@ -19,6 +19,9 @@ const isNetwork = (e: unknown) => !(e instanceof ApiError);
 export const ensureDeviceId = (store: LocalStore): Promise<string> =>
   store.getOrInit('deviceId', () => crypto.randomUUID());
 
+/** Remembers that this device is signed in to an account: not a secret, only who the screen says is signed in. */
+export const HINT_KEY = 'accountHint';
+
 const queues = new WeakMap<object, Promise<unknown>>();
 /**
  * Runs identity work (renewing a credential, creating a guest identity) one caller at a time, across tabs where the
@@ -37,6 +40,12 @@ function exclusive<T>(store: LocalStore, work: () => Promise<T>): Promise<T> {
   );
   return next;
 }
+
+/**
+ * Runs work that claims this device for an account after any identity work already under way, here or in another tab,
+ * and before any that follows. Never call {@link ensureProfile} inside it: the two share one queue.
+ */
+export const withDeviceIdentity = exclusive;
 
 /** The stored guest credential, whether or not it has expired. */
 export const storedProfile = (store: LocalStore) => store.get<Profile>('profile');
@@ -103,6 +112,8 @@ async function ensureProfileNow(
   deviceId: string,
   opts: { force?: boolean },
 ): Promise<Profile | undefined> {
+  // A signed-in device has no guest identity to create: a second one would take the device from its account.
+  if (await store.get(HINT_KEY)) return undefined;
   if (!opts.force) {
     const existing = await getProfile(store);
     if (existing) return existing;
@@ -146,4 +157,24 @@ async function createGuest(store: LocalStore, api: ApiClient, deviceId: string):
     await store.markAllUnsynced();
   }
   return profile;
+}
+
+/**
+ * The guest identity a signing-in learner brings with them, settled before the account claims the device: the stored or
+ * renewed one, or a new one. Call only inside {@link withDeviceIdentity}. A network failure is thrown, so that nobody
+ * signs in while the server may hold an identity for this device that the device never heard about. A refusal (a rate
+ * limit, say) is not: the learner signs in, and "Link this device again" remains.
+ */
+export async function guestIdentityForClaim(
+  store: LocalStore,
+  api: ApiClient,
+): Promise<Profile | undefined> {
+  try {
+    const profile = await ensureProfileNow(store, api, await ensureDeviceId(store), {});
+    if (!profile) throw new TypeError('The guest identity could not be reached');
+    return profile;
+  } catch (error) {
+    if (error instanceof ApiError) return undefined;
+    throw error;
+  }
 }

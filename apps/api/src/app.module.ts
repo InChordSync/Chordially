@@ -5,6 +5,8 @@ import type { Clock } from './common/clock';
 import { CLOCK, CONFIG, METRICS } from './common/tokens';
 import { Metrics } from './observability/observability';
 import type { AppConfig } from './config/config';
+import { CommerceModule } from './commerce/commerce.module';
+import type { HorizonGateway } from './commerce/horizon';
 import { ContentModule } from './content/content.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { HealthModule } from './health/health.module';
@@ -33,7 +35,7 @@ class CoreModule {
 
 @Module({})
 export class AppModule {
-  static register(config: AppConfig, clock: Clock): DynamicModule {
+  static register(config: AppConfig, clock: Clock, horizon?: HorizonGateway): DynamicModule {
     return {
       module: AppModule,
       imports: [
@@ -44,6 +46,7 @@ export class AppModule {
         ]),
         StoreModule,
         PlatformModule,
+        CommerceModule.register(horizon),
         ContentModule,
         ProfilesModule,
         AccountsModule,

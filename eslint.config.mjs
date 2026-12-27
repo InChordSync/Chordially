@@ -14,6 +14,7 @@ export default tseslint.config(
       '**/test-results/**',
       '**/playwright-report/**',
       'apps/api/src/generated/**',
+      '.local/**',
     ],
   },
   js.configs.recommended,
@@ -125,6 +126,7 @@ export default tseslint.config(
       'apps/api/src/store/prisma.store.ts',
       'apps/api/src/platform/prisma.platform.store.ts',
       'apps/api/src/lifecycle/prisma.content.store.ts',
+      'apps/api/src/commerce/prisma.commerce.store.ts',
     ],
     rules: {
       'no-restricted-imports': [

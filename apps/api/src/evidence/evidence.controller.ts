@@ -2,14 +2,12 @@ import { Body, Controller, HttpCode, Inject, Post, Req, UseGuards } from '@nestj
 import { IngestRequest } from '@chordially/contracts';
 import type { IngestResponse } from '@chordially/contracts';
 import { AuthGuard } from '../auth/auth.guard';
-import { EntitlementGuard, RequiresEntitlement } from '../entitlements/entitlements';
 import type { AuthedRequest } from '../auth/auth.guard';
 import { fromZod } from '../common/problem.filter';
 import { EvidenceService } from './evidence.service';
 
 @Controller('v1/evidence')
-@UseGuards(AuthGuard, EntitlementGuard)
-@RequiresEntitlement('free')
+@UseGuards(AuthGuard)
 export class EvidenceController {
   constructor(@Inject(EvidenceService) private readonly evidence: EvidenceService) {}
 
@@ -19,6 +17,6 @@ export class EvidenceController {
   async ingest(@Body() body: unknown, @Req() req: AuthedRequest): Promise<IngestResponse> {
     const parsed = IngestRequest.safeParse(body);
     if (!parsed.success) throw fromZod(parsed.error);
-    return this.evidence.ingest(req.profileId as string, parsed.data);
+    return this.evidence.ingest(req.profileId as string, parsed.data, req.accountId);
   }
 }

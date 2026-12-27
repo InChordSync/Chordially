@@ -1,0 +1,54 @@
+[
+  {
+    "id": "FD1",
+    "objectiveId": "FD1",
+    "title": "Adding and subtracting fractions",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can add and subtract fractions with matching or related bottoms."
+      },
+      {
+        "title": "Big idea",
+        "body": "Fractions can only be added when the parts are the **same size**."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Make the bottoms match.\n2. Add or subtract the tops.\n3. Simplify if you can."
+      },
+      {
+        "title": "Summary",
+        "body": "Same bottom first, then work with the tops."
+      }
+    ],
+    "workedExampleIds": ["WF1.1", "WF1.2"],
+    "checkItemIds": ["F1.1", "F1.2"],
+    "watchOutFor": ["MF1"]
+  },
+  {
+    "id": "FD2",
+    "objectiveId": "FD2",
+    "title": "Decimals and fractions",
+    "sections": [
+      {
+        "title": "Outcome",
+        "body": "You can write a fraction as a decimal and calculate with decimals."
+      },
+      {
+        "title": "Big idea",
+        "body": "A decimal is a fraction whose bottom is a power of ten."
+      },
+      {
+        "title": "Steps",
+        "body": "1. Read the place of the last digit.\n2. Write the digits over 10, 100 or 1000.\n3. Simplify."
+      },
+      {
+        "title": "Summary",
+        "body": "Keep track of place value."
+      }
+    ],
+    "workedExampleIds": ["WF2.1", "WF2.2"],
+    "checkItemIds": ["F2.1", "F2.2"],
+    "watchOutFor": ["MF3", "MF4"]
+  }
+]

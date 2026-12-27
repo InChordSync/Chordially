@@ -5,3 +5,5 @@ export const CONTENT = Symbol('CONTENT');
 export const PLATFORM_STORE = Symbol('PLATFORM_STORE');
 export const CONTENT_STORE = Symbol('CONTENT_STORE');
 export const METRICS = Symbol('METRICS');
+export const COMMERCE_STORE = Symbol('COMMERCE_STORE');
+export const HORIZON = Symbol('HORIZON');

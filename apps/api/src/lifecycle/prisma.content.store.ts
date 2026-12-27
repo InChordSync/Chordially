@@ -331,6 +331,9 @@ export class PrismaContentStore implements ContentStore, OnModuleDestroy {
     });
     return r ? this.toPointer(r) : undefined;
   }
+  async listAllPointers() {
+    return (await this.db.contentPointer.findMany()).map((r) => this.toPointer(r));
+  }
   async listPointers(subjectId: string) {
     return (await this.db.contentPointer.findMany({ where: { subjectId } })).map((r) =>
       this.toPointer(r),

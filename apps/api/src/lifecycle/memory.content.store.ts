@@ -172,6 +172,9 @@ export class MemoryContentStore implements ContentStore {
   async getPointer(subjectId: string, unitId: string, environment: Environment) {
     return this.pointers.get(`${subjectId}/${unitId}/${environment}`);
   }
+  async listAllPointers() {
+    return [...this.pointers.values()];
+  }
   async listPointers(subjectId: string) {
     return [...this.pointers.values()].filter((p) => p.subjectId === subjectId);
   }

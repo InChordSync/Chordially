@@ -18,7 +18,7 @@ export function SubjectSwitcher({
   /** The collapsed sidebar shows only the subject's mark. */
   compact?: boolean;
 }) {
-  const { subjects, subjectId, switching, switchSubject } = useApp();
+  const { subjects, subjectId, switching, switchSubject, accessOf } = useApp();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -59,6 +59,11 @@ export function SubjectSwitcher({
   }, [open]);
 
   const choose = async (id: string) => {
+    if (accessOf(id) === 'locked' && !groups.find((g) => g.subjectId === id)?.available) {
+      close();
+      window.location.hash = href.subject(id);
+      return;
+    }
     if (id === subjectId) return close();
     setFailed(false);
     try {
@@ -88,7 +93,7 @@ export function SubjectSwitcher({
                 type="button"
                 role="menuitemradio"
                 aria-checked={s.subjectId === subjectId}
-                disabled={switching || !s.available}
+                disabled={switching || (!s.available && accessOf(s.subjectId) !== 'locked')}
                 className="switcher-item"
                 onClick={() => void choose(s.subjectId)}
               >
@@ -103,7 +108,9 @@ export function SubjectSwitcher({
                   <span className="switcher-meta">
                     {s.available
                       ? `${s.units.length === 1 ? '1 unit' : `${s.units.length} units`} · ${s.lessonsDone} of ${s.lessons} lessons`
-                      : 'Connect once to download it'}
+                      : accessOf(s.subjectId) === 'locked'
+                        ? 'Paid subject'
+                        : 'Connect once to download it'}
                   </span>
                 </span>
                 {s.subjectId === subjectId && <Icon name="check" size="sm" />}

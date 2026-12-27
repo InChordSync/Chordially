@@ -42,6 +42,14 @@ const schema = z
     EVIDENCE_ACTIVE_FLOOR_MS: z.coerce.number().int().min(0).default(300),
     EVIDENCE_ANOMALY_PER_HOUR: z.coerce.number().int().positive().default(600),
     /** Bearer token that unlocks GET /metrics. Unset means the endpoint does not exist. */
+    /**
+     * The Stellar Testnet account that receives USDC for subject purchases (a public key; no secret is ever
+     * configured). Unset or invalid keeps checkout closed. There is no setting for the network or the asset.
+     */
+    STELLAR_TREASURY_PUBLIC_KEY: z
+      .string()
+      .optional()
+      .transform((v) => (v ? v.trim() : undefined)),
     METRICS_TOKEN: z.string().min(24).optional(),
     STAFF_SESSION_HOURS: z.coerce.number().positive().default(8),
     /**
@@ -55,6 +63,11 @@ const schema = z
     BOOTSTRAP_ADMIN_EMAIL: z.string().email().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().min(12).optional(),
     /** Learner accounts (L3). The access token is short; the refresh cookie slides. */
+    /** Name of the refresh cookie. Cookies ignore ports, so two servers on one host need different names. */
+    ACCOUNT_COOKIE_NAME: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/)
+      .default('chordially_rt'),
     ACCOUNT_ACCESS_MINUTES: z.coerce.number().positive().default(15),
     ACCOUNT_SESSION_DAYS: z.coerce.number().positive().default(60),
     ACCOUNT_MAX_FAILED_LOGINS: z.coerce.number().int().min(1).default(5),

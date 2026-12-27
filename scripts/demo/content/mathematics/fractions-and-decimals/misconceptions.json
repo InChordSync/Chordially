@@ -1,0 +1,18 @@
+[
+  {
+    "id": "MF1",
+    "label": "Adds or subtracts the bottoms of fractions"
+  },
+  {
+    "id": "MF2",
+    "label": "Uses the wrong operation on the fractions"
+  },
+  {
+    "id": "MF3",
+    "label": "Reads the digits of a fraction as a decimal"
+  },
+  {
+    "id": "MF4",
+    "label": "Misplaces the decimal point"
+  }
+]

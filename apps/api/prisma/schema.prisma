@@ -333,18 +333,22 @@ model ExperimentExposure {
 
 /// A registered learner (SAD 14.2). It owns exactly one canonical profile; credentials live here, never on the profile.
 model Account {
-  id           String           @id @db.Uuid
+  id           String            @id @db.Uuid
   /// Lower-cased and trimmed. The only identifier in R1 (D-07 is open: phone OTP and federated sign-in are not built).
-  email        String           @unique
+  email        String            @unique
   /// scrypt, self-describing. Never returned by any endpoint.
   passwordHash String
-  profileId    String           @unique @db.Uuid
-  failedLogins Int              @default(0)
+  profileId    String            @unique @db.Uuid
+  failedLogins Int               @default(0)
   lockedUntil  DateTime?
   createdAt    DateTime
-  profile      Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile      Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
   sessions     LearnerSession[]
   aliases      ProfileAlias[]
+  wallet       AccountWallet?
+  challenges   WalletChallenge[]
+  intents      PaymentIntent[]
+  purchases    Purchase[]
 }
 
 /// A signed-in session with a rotating refresh token. Only hashes are stored.
@@ -396,4 +400,76 @@ model LessonCompletion {
   profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@id([profileId, lessonId, releaseId])
+}
+
+/// Access mode and price of a subject. A subject without a row is free.
+model SubjectCommerce {
+  subjectId  String   @id
+  accessMode String
+  /// Exact decimal text; money is never a float.
+  priceUsdc  String?
+  updatedAt  DateTime
+  updatedBy  String
+}
+
+/// The one external Stellar Testnet wallet linked to an account. Public data only.
+model AccountWallet {
+  accountId String   @id @db.Uuid
+  publicKey String   @unique
+  network   String
+  linkedAt  DateTime
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model WalletChallenge {
+  id         String    @id @db.Uuid
+  accountId  String    @db.Uuid
+  publicKey  String
+  message    String
+  createdAt  DateTime
+  expiresAt  DateTime
+  consumedAt DateTime?
+  account    Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
+
+model PaymentIntent {
+  id          String    @id @db.Uuid
+  accountId   String    @db.Uuid
+  subjectId   String
+  amount      String
+  assetCode   String
+  assetIssuer String
+  network     String
+  payer       String
+  destination String
+  reference   String    @unique
+  /// Hash of the transaction the server built, known before it is signed.
+  txHash      String    @unique
+  status      String
+  failureCode String?
+  createdAt   DateTime
+  expiresAt   DateTime
+  submittedAt DateTime?
+  verifiedAt  DateTime?
+  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
+
+/// A verified payment. The permanent entitlement to every unit of the subject.
+model Purchase {
+  id          String   @id @db.Uuid
+  accountId   String   @db.Uuid
+  subjectId   String
+  intentId    String   @unique @db.Uuid
+  amount      String
+  assetCode   String
+  network     String
+  txHash      String   @unique
+  purchasedAt DateTime
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, subjectId])
 }

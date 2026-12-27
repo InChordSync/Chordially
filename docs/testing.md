@@ -1,58 +1,23 @@
 # Testing
 
-## Running tests
-
 ```bash
-# everything (via turbo)
-pnpm test
-
-# a single package
-pnpm --filter @chordially/api test
-pnpm --filter @chordially/web test
-pnpm --filter @chordially/mobile test
-pnpm --filter @chordially/shared test
+pnpm check                                  # lint, typecheck, tests, build
+pnpm --filter @chordially/api test          # also web, staff
 ```
 
-## apps/api
+- API, web and staff use Vitest; the API tests run against the app with the in-memory store.
+- Tests that need PostgreSQL run when `TEST_DATABASE_URL` points at a disposable database, and are skipped otherwise.
+  Start from a freshly migrated, empty database: the suites leave releases and accounts behind and do not all pass a
+  second time on the same one. The purchase suite makes its own schema.
+- End-to-end tests are Playwright, in `apps/web/e2e` and `apps/staff/e2e`.
+- Payment tests use a Horizon stand-in that exists only in the test code. They do not prove a real Testnet payment; the
+  manual steps for that are in [stellar-testnet-demo.md](./stellar-testnet-demo.md).
 
-- **Runner**: vitest + supertest, against the Express app (no real HTTP
-  server is started).
-- **Database**: tests run against a dedicated SQLite database configured via
-  `apps/api/.env.test`. The `test` script runs `prisma db push` against that
-  database before running vitest, and a global `beforeEach` hook
-  (`tests/setup.ts`) clears the `User` table between tests.
-- **Coverage**: registration (success, duplicate email, invalid input), login
-  (success, invalid credentials, unknown account), and the `requireAuth`
-  middleware (valid token, missing token, invalid token).
-- Test files run sequentially (`fileParallelism: false`) to avoid SQLite lock
-  contention.
+CI is `.github/workflows/ci.yml`.
 
-## apps/web
+## Local demo
 
-- **Runner**: vitest + @testing-library/react + jsdom.
-- Tests render the `/login` and `/register` pages inside `AuthProvider`,
-  mocking `lib/auth-client` so no real network calls are made, and assert
-  that the expected fields render and that client-side validation errors
-  (from the shared zod schemas) are shown.
+`pnpm test:demo` checks the demo scripts; `apps/api/test/demo-seed.test.ts` runs the seed against the real API;
+`pnpm demo:test` drives the running demo in Chrome.
 
-## apps/mobile
-
-- **Runner**: Jest with the `jest-expo` preset and
-  `@testing-library/react-native`.
-- Currently contains a single smoke test that renders `App` and asserts it
-  mounts without crashing.
-
-## packages/shared
-
-- **Runner**: vitest.
-- Tests cover the `registerSchema` and `loginSchema` validation rules
-  (valid/invalid emails, password complexity, required fields).
-
-## What CI runs
-
-Each package has its own GitHub Actions workflow under
-`.github/workflows/` that installs dependencies and runs the relevant
-`turbo run` tasks (`lint`, `test`, and `build` where applicable) scoped to
-that package with `--filter`. A pull request only needs to pass the
-workflows for the packages it touches (plus any packages that depend on
-them, via turbo's dependency graph).
+`apps/web/e2e/session-recovery.spec.ts` covers an offline browser restart while another Chordially runs on the same host.

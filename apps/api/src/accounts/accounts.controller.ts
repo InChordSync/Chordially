@@ -27,10 +27,9 @@ import type { AuthedRequest } from '../auth/auth.guard';
 import { fromZod } from '../common/problem.filter';
 import { CONFIG } from '../common/tokens';
 import type { AppConfig } from '../config/config';
-import { AccountsService } from './accounts.service';
+import { AccountsService, SessionEnded } from './accounts.service';
 import type { IssuedSession } from './accounts.service';
 
-const COOKIE = 'chordially_rt';
 /** The cookie is only sent to the auth endpoints, never with evidence or content requests. */
 const COOKIE_PATH = '/v1/auth';
 
@@ -50,8 +49,12 @@ export class AuthController {
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
+  private get cookie() {
+    return this.config.ACCOUNT_COOKIE_NAME;
+  }
+
   private send(res: Response, issued: IssuedSession): AuthResponse {
-    res.cookie(COOKIE, issued.refreshToken, {
+    res.cookie(this.cookie, issued.refreshToken, {
       httpOnly: true,
       sameSite: 'lax',
       secure: this.config.NODE_ENV === 'production',
@@ -62,7 +65,7 @@ export class AuthController {
     return issued.body;
   }
   private clear(res: Response) {
-    res.clearCookie(COOKIE, { path: COOKIE_PATH });
+    res.clearCookie(this.cookie, { path: COOKIE_PATH });
   }
 
   @Post('register')
@@ -99,9 +102,10 @@ export class AuthController {
   @Throttle({ profiles: {} })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     try {
-      return this.send(res, await this.accounts.refresh(readCookie(req, COOKIE)));
+      return this.send(res, await this.accounts.refresh(readCookie(req, this.cookie)));
     } catch (e) {
-      this.clear(res);
+      // Only a session that is over loses its cookie. Any other refusal leaves whatever the browser holds.
+      if (e instanceof SessionEnded) this.clear(res);
       throw e;
     }
   }
@@ -109,7 +113,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.accounts.logout(readCookie(req, COOKIE));
+    await this.accounts.logout(readCookie(req, this.cookie));
     this.clear(res);
   }
 
@@ -128,7 +132,10 @@ export class AuthController {
 @Controller('v1/me')
 @UseGuards(AuthGuard, AccountGuard)
 export class MeController {
-  constructor(@Inject(AccountsService) private readonly accounts: AccountsService) {}
+  constructor(
+    @Inject(AccountsService) private readonly accounts: AccountsService,
+    @Inject(CONFIG) private readonly config: AppConfig,
+  ) {}
 
   @Get()
   async me(@Req() req: AuthedRequest) {
@@ -207,7 +214,7 @@ export class MeController {
     const p = PasswordConfirmRequest.safeParse(body);
     if (!p.success) throw fromZod(p.error);
     const gone = await this.accounts.erase(req.accountId as string, p.data.password);
-    res.clearCookie(COOKIE, { path: COOKIE_PATH });
+    res.clearCookie(this.config.ACCOUNT_COOKIE_NAME, { path: COOKIE_PATH });
     return { deleted: true, ...gone };
   }
 }

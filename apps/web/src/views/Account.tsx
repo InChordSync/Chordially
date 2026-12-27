@@ -6,6 +6,7 @@ import { ApiError } from '../lib/api';
 import type { DeviceInfo, SessionInfo } from '../lib/api';
 import type { MergeNote } from '../lib/account';
 import { useApp } from '../state';
+import { WalletAndPurchases } from './Purchase';
 
 const when = (iso: string) => new Date(iso).toLocaleString();
 
@@ -346,6 +347,8 @@ function Manage({ note }: { note?: MergeNote | undefined }) {
           ))}
         </ul>
       </section>
+
+      <WalletAndPurchases />
 
       <section className="card pad stack-sm" aria-labelledby="data-h">
         <h2 id="data-h" className="h3">

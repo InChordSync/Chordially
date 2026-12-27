@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   'support.read',
   'analytics.read',
   'billing.read',
+  'billing.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -31,7 +32,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   sme: ['content.read', 'content.review'],
   editor: ['content.read', 'content.edit', 'content.review', 'content.publish'],
   support: ['support.read'],
-  finance: ['billing.read'],
+  finance: ['billing.read', 'billing.manage'],
   analyst: ['analytics.read'],
   platform_admin: ['staff.manage', 'audit.read', 'flags.manage', 'content.read'],
 };

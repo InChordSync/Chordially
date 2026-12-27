@@ -1,0 +1,27 @@
+{
+  "id": "mathematics.fractions-and-decimals",
+  "subject": {
+    "id": "mathematics",
+    "name": "Mathematics"
+  },
+  "title": "Fractions and Decimals",
+  "locale": "en-NG",
+  "status": "draft",
+  "statusNote": "Synthetic demonstration content for local testing. It is machine-checked only and has not had human review.",
+  "objectives": [
+    {
+      "id": "FD1",
+      "title": "Add and subtract fractions",
+      "evidenceTier": "unmapped",
+      "extension": false
+    },
+    {
+      "id": "FD2",
+      "title": "Move between fractions and decimals and calculate with them",
+      "evidenceTier": "unmapped",
+      "extension": false
+    }
+  ],
+  "examSets": [],
+  "packVersion": "1.0.0-demo.1"
+}

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mark } from '@chordially/assessment-core';
 import { EvidenceRecord } from '@chordially/contracts';
 import type { IngestRequest, IngestResponse, IngestResult } from '@chordially/contracts';
+import { SubjectAccessService } from '../commerce/access.service';
 import { canonical, sha256Hex } from '../common/canonical';
 import type { Clock } from '../common/clock';
 import { CLOCK, CONFIG, STORE } from '../common/tokens';
@@ -77,6 +78,7 @@ export class EvidenceService {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(ProgressService) private readonly progress: ProgressService,
+    @Inject(SubjectAccessService) private readonly access: SubjectAccessService,
   ) {
     this.settings = {
       receiptWindowMs: config.EVIDENCE_RECEIPT_WINDOW_MINUTES * 60_000,
@@ -97,7 +99,11 @@ export class EvidenceService {
    * Records without `releaseId` (clients that predate it) are marked against the live release. A release is not tied
    * to the environment it was promoted to, so a staging-only release older than the live one can still be named.
    */
-  async ingest(profileId: string, request: IngestRequest): Promise<IngestResponse> {
+  async ingest(
+    profileId: string,
+    request: IngestRequest,
+    accountId?: string,
+  ): Promise<IngestResponse> {
     const receivedAt = this.clock.now();
     // One release per unit is used for the whole batch, so every record of a unit is marked against the same content.
     // `active` is the deployment's own unit, for records that name no release.
@@ -131,6 +137,14 @@ export class EvidenceService {
         .map((r) => (r as { evidenceId?: unknown } | null)?.evidenceId)
         .filter((id): id is string => typeof id === 'string'),
     );
+
+    const allowed = new Map<string, boolean>();
+    const mayUse = async (subjectId: string) => {
+      let ok = allowed.get(subjectId);
+      if (ok === undefined)
+        allowed.set(subjectId, (ok = await this.access.canAccess(subjectId, accountId)));
+      return ok;
+    };
 
     for (const [index, raw] of request.records.entries()) {
       const parsed = EvidenceRecord.safeParse(raw);
@@ -206,6 +220,17 @@ export class EvidenceService {
           evidenceId: record.evidenceId,
           status: 'release_mismatch',
           reasonCode: 'pack_version_mismatch',
+          retryable: false,
+        };
+        continue;
+      }
+      // Marking says whether an answer is right, so it needs the same access as reading the answer key. The device
+      // keeps the record aside and sends it again once its account owns the subject.
+      if (content && !(await mayUse(content.subjectId))) {
+        results[index] = {
+          evidenceId: record.evidenceId,
+          status: 'release_mismatch',
+          reasonCode: 'subject_locked',
           retryable: false,
         };
         continue;
