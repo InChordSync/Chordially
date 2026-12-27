@@ -7,20 +7,29 @@ import { parseEnv } from 'node:util';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const LOCAL = join(ROOT, '.local');
-export const STATE = join(LOCAL, 'demo');
-export const SECRETS_FILE = join(STATE, 'secrets.json');
-export const CREDENTIALS_FILE = join(LOCAL, 'demo-credentials.txt');
 export const CONFIG_FILE = join(ROOT, '.env.demo.local');
 export const COMPOSE_FILE = join(ROOT, 'deploy', 'demo', 'compose.yml');
 
-/** The only database the demo ever touches. */
-export const DB = {
-  name: 'chordially_demo',
-  user: 'chordially_demo',
-  host: '127.0.0.1',
-  container: 'chordially-demo-postgres',
-  label: 'com.chordially.demo',
-};
+/**
+ * The names one demo owns. `DEMO_INSTANCE` in .env.demo.local gives a second checkout on the same machine
+ * its own Compose project, container, volume, database and sign-in cookie. Empty keeps the plain names.
+ */
+export function demoNames(instance = '') {
+  if (!/^[a-z0-9]{0,20}$/.test(instance))
+    throw new Error('DEMO_INSTANCE must be up to 20 lowercase letters and digits');
+  const dash = instance && `-${instance}`;
+  const under = instance && `_${instance}`;
+  return {
+    name: `chordially_demo${under}`,
+    user: 'chordially_demo',
+    host: '127.0.0.1',
+    project: `chordially-demo${dash}`,
+    container: `chordially-demo${dash}-postgres`,
+    volume: `chordially-demo${dash}-pgdata`,
+    cookie: `chordially_demo${under}_rt`,
+    label: 'com.chordially.demo',
+  };
+}
 
 export const ACCOUNTS = {
   admin: 'demo-admin@chordially.test',
@@ -37,6 +46,7 @@ const DEFAULTS = {
   DEMO_WEB_PORT: '4300',
   DEMO_STUDIO_PORT: '4301',
   DEMO_DB_PORT: '55432',
+  DEMO_INSTANCE: '',
   STELLAR_TREASURY_PUBLIC_KEY: '',
 };
 
@@ -53,18 +63,27 @@ export function readConfig(file = CONFIG_FILE) {
   return out;
 }
 
+/** The only database this checkout's demo ever touches. */
+export const DB = demoNames(readConfig().DEMO_INSTANCE);
+
+// Each named instance keeps its own secrets, builds, logs and process records, so switching never mixes them.
+const suffix = DB.project.slice('chordially-demo'.length);
+export const STATE = join(LOCAL, `demo${suffix}`);
+export const SECRETS_FILE = join(STATE, 'secrets.json');
+export const CREDENTIALS_FILE = join(LOCAL, `demo-credentials${suffix}.txt`);
+
 export const databaseUrl = (config, password) =>
   `postgresql://${DB.user}:${password}@${DB.host}:${config.DEMO_DB_PORT}/${DB.name}?schema=public`;
 
 /** Refuses anything but the isolated, loopback demo database. Called before every write or destructive step. */
-export function assertDemoDatabase(url, env = process.env) {
+export function assertDemoDatabase(url, env = process.env, db = DB) {
   if (env.NODE_ENV === 'production')
     throw new Error('Refusing to run the demo with NODE_ENV=production');
   const u = new URL(url);
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname))
     throw new Error(`Refusing: the database host ${u.hostname} is not this machine`);
-  if (u.pathname !== `/${DB.name}` || u.username !== DB.user)
-    throw new Error(`Refusing: only the ${DB.name} database, owned by ${DB.user}, may be used`);
+  if (u.pathname !== `/${db.name}` || u.username !== db.user)
+    throw new Error(`Refusing: only the ${db.name} database, owned by ${db.user}, may be used`);
 }
 
 const random = (bytes = 18) => randomBytes(bytes).toString('base64url');

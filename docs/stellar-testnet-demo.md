@@ -1,18 +1,24 @@
 # Selling a subject on Stellar Testnet: setup and demo
 
+For the full sequence from an empty machine to a recorded presentation, use the
+[fresh clone and demo runbook](./FRESH-CLONE-AND-DEMO-RUNBOOK.md).
+
 Testnet only. The USDC here is test money with no value. Never paste a secret key or recovery phrase into Chordially,
 a file in this repository or a chat: Chordially only ever needs public addresses.
 
 ## 1. Start the demo
 
 ```bash
-pnpm install
+git clone https://github.com/InChordSync/Chordially.git
+cd Chordially
+pnpm install --frozen-lockfile
 pnpm demo:up
 ```
 
 This needs Node 22+, pnpm 10 and Docker. It uses its own container (`chordially-demo-postgres`), volume
 (`chordially-demo-pgdata`) and loopback port, and never touches another database. It builds the apps, applies the
-migrations, seeds the demo and prints:
+migrations, seeds the demo and prints the addresses below. A second copy on the same machine needs `DEMO_INSTANCE` and
+its own ports ([runbook](./FRESH-CLONE-AND-DEMO-RUNBOOK.md#b-clone-and-start)).
 
 | Thing       | Default                        |
 | ----------- | ------------------------------ |
@@ -60,8 +66,9 @@ in code and cannot be configured.
 4. Mathematics opens; Chemistry stays locked. Account shows the receipt with a Testnet explorer link.
 5. Open both Mathematics units once so they download, then answer a question.
 6. Run `pnpm demo:down`, turn the network off, quit and reopen the browser: Mathematics and practice still work.
-7. Turn the network on, run `pnpm demo:up` and reload the app: the saved answers synchronise without signing in. If it
-   does say your session ended (it was revoked or has expired), sign in as the same learner; the answers are kept.
+7. Turn the network on and run `pnpm demo:up` straight away, leaving the app open: the saved answers synchronise by
+   themselves, with no reload or sign-in. If it does say your session ended, sign in as the same learner; the answers
+   are kept.
 8. Sign out and sign in as Learner 2: Mathematics is locked.
 9. In Studio as Finance, **Subject access & pricing**: change a price. Learner 1 keeps access, and the receipt keeps
    the old amount.

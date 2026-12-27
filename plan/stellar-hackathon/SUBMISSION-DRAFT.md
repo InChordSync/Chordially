@@ -5,9 +5,20 @@
 **One line:** An offline-first learning platform where a learner buys a subject once with USDC on Stellar and keeps
 studying without a connection.
 
-**Public repository:** `<REPOSITORY URL>` (the work is not yet committed or published)
+**Public repository:** https://github.com/InChordSync/Chordially (branch `develop`, the default; MIT)
 
-**Application URL:** `<APPLICATION URL>` (paid subjects run locally; nothing with payments is deployed)
+**How judges run it:** locally, from the README. A live link is not required by the rules; clear run instructions are.
+
+**Hosted app:** https://chordially-learn.vercel.app/app/ shows free learning only. It has **no** Stellar payment flow;
+do not present it as the payment demo.
+
+## What was built during the hackathon
+
+Only work from the submission period (from 2026-12-14) is scored. The learning platform (learner PWA, Studio,
+authoring and review pipeline, offline sync, mastery) existed before it. Built in the period, in
+[pull request 1667](https://github.com/InChordSync/Chordially/pull/1667): subject pricing in Studio, Varial wallet
+linking, the USDC Testnet payment and its Horizon verification, permanent entitlements and receipts, paid content that
+works offline, session-recovery and device-registration fixes, and the one-command demo.
 
 ## Problem
 
@@ -57,8 +68,9 @@ Prisma; `@stellar/stellar-sdk` and `@stellar/varial-sdk`; Stellar Testnet Horizo
 
 ## Demo and setup
 
-`pnpm install && pnpm demo:up`, then follow [docs/stellar-testnet-demo.md](../../docs/stellar-testnet-demo.md). The
-recording script is [DEMO-SCRIPT.md](./DEMO-SCRIPT.md). No video is recorded yet.
+`pnpm install --frozen-lockfile && pnpm demo:up`, then follow the
+[runbook](../../docs/FRESH-CLONE-AND-DEMO-RUNBOOK.md). Recording script: [DEMO-SCRIPT.md](./DEMO-SCRIPT.md). A video is
+optional; none is recorded yet.
 
 ## Judging criteria
 
@@ -78,4 +90,4 @@ recording script is [DEMO-SCRIPT.md](./DEMO-SCRIPT.md). No video is recorded yet
 - No refunds, subscriptions, split payouts or sponsorship.
 - Offline protection is limited: content downloaded to a device can be read by someone who inspects that device.
 - Demo content is synthetic and has had no human subject-matter review.
-- WebKit/Safari and physical Android devices are not yet tested.
+- WebKit and emulated Android run in CI; Safari itself and physical Android devices are not tested.

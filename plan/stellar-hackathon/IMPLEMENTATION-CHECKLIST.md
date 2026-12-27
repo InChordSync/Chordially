@@ -226,3 +226,15 @@ After a full Chrome restart (new process at 11:21 on 2026-12-25) with Wi-Fi off 
 - [x] No secrets in source control or client bundles.
 - [x] No destructive production DB changes.
 - [x] No commit, push, merge, PR, deploy or production migration without separate instruction.
+
+## Fresh clone verification (2026-12-27, `develop` at 80a643b)
+
+- [x] Anonymous HTTPS clone; `pnpm install --frozen-lockfile` from an empty package store (one registry timeout, passed on retry).
+- [x] `demo:up` from an empty environment: ten migrations, accounts, content, prices, health checks. Used a separate instance.
+- [x] `demo:status`, `demo:code`, `demo:down` (data kept), `demo:up` again (same passwords, nothing duplicated).
+- [x] Roles, prices, Studio sign-in, pricing page; paid content and keys refused to anonymous and unpaid learners.
+- [x] Servers stopped, browser restarted offline, reconnected: answers synced once each with no reload or sign-in; second learner isolated. Internet loss was emulated in the browser, not by switching Wi-Fi off.
+- [x] `demo:test` 13/13, six runs, after fixing a race in the script's browser close.
+- [ ] Real Varial purchase in the fresh clone (needs the owner's wallet approval).
+- [ ] Paid Mathematics offline after that purchase.
+- [ ] DoraHacks submission form fields (needs the owner signed in).

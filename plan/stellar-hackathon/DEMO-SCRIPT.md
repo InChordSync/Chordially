@@ -1,6 +1,8 @@
 # Chordially demo script (about 4 minutes)
 
-Set-up is in [docs/stellar-testnet-demo.md](../../docs/stellar-testnet-demo.md). Testnet only: the money is test money.
+Set-up is in the [fresh clone and demo runbook](../../docs/FRESH-CLONE-AND-DEMO-RUNBOOK.md); the on-camera checks are in
+the [recording checklist](./RECORDING-CHECKLIST.md). Repository: https://github.com/InChordSync/Chordially. Testnet
+only: the money is test money.
 
 ## Before recording
 
@@ -21,10 +23,12 @@ Set-up is in [docs/stellar-testnet-demo.md](../../docs/stellar-testnet-demo.md).
 | 1:45 | Buy, show the amount and Testnet, approve in Varial | "The server built this payment. My wallet signs it; Chordially never sees my key." |
 | 2:15 | Unlocked subject; Account receipt; open the explorer link | "The backend checked the transaction on Horizon before unlocking: payer, treasury, issuer, amount and memo." |
 | 2:35 | Mathematics open, Chemistry paywall | "One purchase, one subject, every unit in it." |
-| 2:50 | Open both Mathematics units; `pnpm demo:down`; Wi-Fi off; quit and reopen the browser | "Now no server and no internet." |
-| 3:10 | Open a lesson, answer two questions | "Lessons, practice and feedback all work. Answers wait on the device." |
-| 3:35 | Wi-Fi on; `pnpm demo:up`; Progress (cut the wait) | "Back online, the answers synchronise and the server verifies them." |
-| 3:55 | End | "Real Stellar USDC payments, a learner-held wallet, and learning that survives a bad connection." |
+| 2:50 | Open both Mathematics units and answer one question in each; `pnpm demo:down`; Wi-Fi off; ⌘Q and reopen the same profile | "Now no server and no internet." |
+| 3:10 | Answer questions in both units | "Lessons, practice and feedback all work. Answers wait on the device." |
+| 3:35 | Wi-Fi on; `pnpm demo:up` at once; app left open, no reload or sign-in (cut the wait) | "Back online, the session renews and the answers synchronise by themselves." |
+| 3:55 | Sign out, sign in as Learner 2: Mathematics locked | "A purchase and its answers belong to one account." |
+| 4:10 | Explore subjects | "One payment unlocks an entire subject. Learners keep studying offline, and their work synchronises when they reconnect." |
+| 4:20 | End | "Real Stellar USDC payments, a learner-held wallet, and learning that survives a bad connection." |
 
 ## Existing evidence, if the live purchase cannot be shown
 
